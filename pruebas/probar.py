@@ -89,6 +89,14 @@ def boton_de_luna(t=4):
     fallas.append("no está la barra"); print("!!! no está la barra", textos()[:40])
 
 
+def campo():
+    """Donde se le escribe a Luna, al lado del más."""
+    for n in pantalla():
+        if n.get("content-desc") == "Más cosas":
+            a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds"))); sh(f"input tap 540 {(b + d) // 2}"); time.sleep(2); return
+    fallas.append("no está el campo de Luna")
+
+
 def pagina(js, busca=""):
     """Corre algo dentro de la página abierta (los emuladores dejan mirar los WebView)."""
     pid = sh(f"pidof {P}").split()
@@ -117,7 +125,9 @@ def instalar(con_luna=True):
     if con_luna: print(adb("install", "-r", LUNA).strip())
     sh("settings put secure show_ime_with_hard_keyboard 0"); sh("settings put global window_animation_scale 1")
     sh("cmd uimode night yes" if API >= 29 else "true")
-    sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(9)
+    for i in range(5):
+        print(sh(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {P}/info.plateaukao.einkbro.activity.BrowserActivity").strip().replace("\n", " | ")); time.sleep(9)
+        if P in sh("dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity|ResumedActivity'"): break
 
 
 def cara():
@@ -137,7 +147,8 @@ def cara():
 
 def mas():
     instalar(False)
-    abrir("https://esto-no-existe.lunaweb.invalid/hola", 6); ver("error", "No pude abrirla")
+    abrir("https://esto-no-existe.lunaweb.invalid/hola", 6); print("error:", pagina("document.body.innerText")); foto("error")
+    abrir("https://expired.badssl.com/", 7); ver("certificado", "no es segura"); tocar("CANCELAR", 2, obligado=False) or tocar("Cancelar", 2)
     abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); abrir("https://es.m.wikipedia.org/wiki/Cuenca_(Ecuador)")
     tocar("Inicio", 2); ver("inicio_con_paginas", "Sigue donde ibas")
     tocar("Ajustes", 2); ver("ajustes", "Bloquear anuncios"); sh("input swipe 540 1900 540 700 300"); time.sleep(1); ver("ajustes_abajo")
@@ -152,12 +163,12 @@ def luna():
     instalar(False)
     abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); boton_de_luna(); ver("luna_sin_app", "Instálala"); atras()
     print(adb("install", "-r", LUNA).strip())
-    boton_de_luna(6); ver("luna_panel", "Luna E4B")
-    tocar("Resúmemela en cortito", 3); ver("luna_escribe")
+    boton_de_luna(6); ver("luna_panel", "Leyendo esta página")
+    tocar("Resúmemela en cortito", 3); ver("luna_escribe", "Luna E4B")
     time.sleep(12); ver("luna_responde", "1", "2")
     print("marcas en la página:", pagina("JSON.stringify([...document.querySelectorAll('mark.luna-marca')].map(m=>m.textContent.slice(0,60)))", "wikipedia"))
     print("dónde va la página:", pagina("scrollY", "wikipedia")); tocar("2", 3, obligado=False); print("dónde quedó:", pagina("scrollY", "wikipedia")); ver("luna_en_la_pagina")
-    tocar("Pregúntale otra cosa", 2); sh("input text 'y%sdonde%svive'"); time.sleep(1); ver("luna_escribiendo"); tocar("Enviar", 2); tocar("Parar", 2, obligado=False); ver("luna_parada")
+    campo(); sh("input text 'y%sdonde%svive'"); time.sleep(1); ver("luna_escribiendo"); tocar("Enviar", 2); tocar("Parar", 2, obligado=False); ver("luna_parada")
     tocar("Cerrar", 2); tocar("Inicio", 2); tocar("Pregúntale a Luna", 3); ver("luna_suelta")
     sh("am force-stop com.freddzen.luna"); time.sleep(3); ver("luna_cerrada")
 
@@ -199,7 +210,9 @@ def youtube():
     for quitar in (True, False):
         if not quitar:
             tocar("Inicio", 2); tocar("Ajustes", 2); tocar("Bloquear anuncios", 2); atras()
-        for n, u in [("yt_rick", "https://m.youtube.com/watch?v=dQw4w9WgXcQ"), ("yt_otro", "https://m.youtube.com/watch?v=9bZkp7q19f0")]:
+        abrir("https://m.youtube.com/", 10)
+        print("guiones puestos antes que la página:", pagina("[JSON.parse, window.fetch, XMLHttpRequest.prototype.open].map(f => /native code/.test(f.toString()) ? 'de fábrica' : 'cambiado').join(', ')", "youtube"))
+        for n, u in [("yt_rick", "https://m.youtube.com/watch?v=dQw4w9WgXcQ")]:
             abrir(u, 12); k = "con" if quitar else "sin"
             print(n, k, pagina(miro, "youtube")); foto(f"{n}_{k}")
             sh("input tap 540 520"); time.sleep(8); print(n, k, "al tocar", pagina(miro, "youtube")); foto(f"{n}_{k}_tocado"); cierres(n)

@@ -31,6 +31,8 @@ jobs:
           - {android: nuevo, parte: anuncios}
           - {android: nuevo, parte: anuncios2}
           - {android: nuevo, parte: youtube}
+          - {android: nuevo, parte: youtube, vez: 2}
+          - {android: nuevo, parte: youtube, vez: 3}
           - {android: 29, parte: cara}
     steps:
       - uses: actions/checkout@v4
@@ -48,11 +50,12 @@ jobs:
           # Si este mismo cambio se está compilando, esperar a que salga.
           sleep 20
           for i in $(seq 1 60); do
-            r=$(gh run list -R "$GITHUB_REPOSITORY" --workflow apk.yml --commit "$GITHUB_SHA" --limit 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
-            case "$r" in ""|"completed success"|"null null") break;; completed*) echo "no compiló"; exit 1;; esac
+            read -r estado final propio <<< "$(gh run list -R "$GITHUB_REPOSITORY" --workflow apk.yml --commit "$GITHUB_SHA" --limit 1 --json status,conclusion,databaseId --jq '.[] | "\(.status) \(.conclusion | if . == "" or . == null then "-" else . end) \(.databaseId)"')"
+            [ -z "$estado" ] && break
+            [ "$estado" = completed ] && { [ "$final" = success ] || { echo "no compiló"; exit 1; }; id=$propio; break; }
             sleep 15
           done
-          id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow apk.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          id=${id:-$(gh run list -R "$GITHUB_REPOSITORY" --workflow apk.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')}
           echo "compilación $id"
           gh run download "$id" -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk
           mv apk/*.apk apk/luna_web.apk; ls -la apk

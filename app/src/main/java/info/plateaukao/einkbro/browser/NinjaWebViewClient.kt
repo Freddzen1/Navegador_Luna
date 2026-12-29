@@ -437,8 +437,14 @@ class EBWebViewClient(
         return url.contains("translate.goog") || url.contains("translate.google.com")
     }
 
-    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
-        handleUri(view, request.url, request.isForMainFrame)
+    /** El sitio de la última página pedida, también después de una redirección. */
+    @Volatile
+    private var sitioPedido: String? = null
+
+    override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+        if (request.isForMainFrame) sitioPedido = request.url.host
+        return handleUri(view, request.url, request.isForMainFrame)
+    }
 
     private fun handleUri(
         webView: WebView,
@@ -633,7 +639,10 @@ class EBWebViewClient(
         }
 
         // Fast analytics/tracker blocking (lightweight check before expensive ad-filter)
-        if (request.isForMainFrame) ebWebView.empezarCuentaDeAnuncios()
+        if (request.isForMainFrame) {
+            sitioPedido = request.url.host
+            ebWebView.empezarCuentaDeAnuncios()
+        }
         if (config.browser.blockAnalytics && isAnalyticsUrl(request.url.toString())) {
             ebWebView.anuncioBloqueado()
             return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
@@ -802,7 +811,7 @@ class EBWebViewClient(
     }
 
     override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) =
-        sslHandler.onReceivedSslError(view, handler, error)
+        sslHandler.onReceivedSslError(handler, error, Uri.parse(error.url).host.let { it == sitioPedido || it == Uri.parse(view.url.orEmpty()).host })
 
     companion object {
         // A valid transparent 1x1 GIF prevents Chromium from drawing its broken-image icon.

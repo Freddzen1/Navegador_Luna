@@ -2,6 +2,7 @@ package info.plateaukao.einkbro.browser
 
 import android.app.Activity
 import android.content.Context
+import android.net.Uri
 import android.net.http.SslError
 import android.security.KeyChain
 import android.util.Log
@@ -58,31 +59,26 @@ class WebViewSslHandler(
         )
     }
 
-    fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
-        val title = "An Error Occurred!!!"
-        var message =
-            "The page you are trying to view cannot be shown because the connection isn't private or the authenticity of the received data could not be verified. \n\nIf you want to take the risk and continue viewing the page, please press OK.\n\n\nReason: "
-        when (error.primaryError) {
-            SslError.SSL_UNTRUSTED -> message += """"Certificate authority is not trusted.""""
-            SslError.SSL_EXPIRED -> message += """"Certificate has expired.""""
-            SslError.SSL_IDMISMATCH -> message += """"Certificate Hostname mismatch.""""
-            SslError.SSL_NOTYETVALID -> message += """"Certificate is not yet valid.""""
-            SslError.SSL_DATE_INVALID -> message += """"Certificate date is invalid.""""
-            SslError.SSL_INVALID -> message += """"Certificate is invalid.""""
+    /** Solo se pregunta por la página misma; una pieza suya con mal certificado no se carga y ya. */
+    fun onReceivedSslError(handler: SslErrorHandler, error: SslError, esLaPagina: Boolean) {
+        Log.e(TAG, "onReceivedSslError: ${error.primaryError} ${error.url}")
+        if (!esLaPagina) return handler.cancel()
+        if (!config.browser.enableCertificateErrorDialog) return handler.proceed()
+        val motivo = when (error.primaryError) {
+            SslError.SSL_UNTRUSTED -> "nadie de confianza respalda su certificado"
+            SslError.SSL_EXPIRED -> "su certificado ya venció"
+            SslError.SSL_IDMISMATCH -> "su certificado es de otro sitio"
+            SslError.SSL_NOTYETVALID -> "su certificado todavía no empieza a valer; mira si el celular tiene bien la fecha"
+            SslError.SSL_DATE_INVALID -> "la fecha de su certificado está mal"
+            else -> "su certificado no es válido"
         }
-
-        Log.e(TAG, "onReceivedSslError: $message")
-        if (config.browser.enableCertificateErrorDialog) {
-            dialogManager.showOkCancelDialog(
-                title = title,
-                message = message,
-                showInCenter = true,
-                okAction = { handler.proceed() },
-                cancelAction = { handler.cancel() }
-            )
-        } else {
-            handler.proceed()
-        }
+        dialogManager.showOkCancelDialog(
+            title = "Esta página no es segura",
+            message = "${Uri.parse(error.url).host}: $motivo. Alguien podría ver o cambiar lo que escribas ahí.\n\nPara entrar igual, toca Aceptar.",
+            showInCenter = true,
+            okAction = { handler.proceed() },
+            cancelAction = { handler.cancel() }
+        )
     }
 
     companion object {
