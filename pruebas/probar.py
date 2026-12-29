@@ -242,11 +242,15 @@ def logos():
     sh("svc wifi enable; svc data enable")
 
 
-def apretar_imagen(cual=0):
-    """Deja apretada una imagen de la página, como con el dedo."""
-    r = json.loads(pagina(f"""(() => {{ const i = [...document.images].filter(e => e.offsetWidth > 120 && e.offsetHeight > 80)[{cual}]; i.scrollIntoView({{block: 'center'}});
-      const b = i.getBoundingClientRect(); return JSON.stringify([(b.left + b.width / 2) * devicePixelRatio, (b.top + b.height / 2) * devicePixelRatio, i.currentSrc]) }})()"""))
-    x, y = int(r[0]), int(r[1]) + 142; print("imagen en", x, y, r[2]); time.sleep(1.5); sh(f"input swipe {x} {y} {x} {y} 1200"); time.sleep(4)
+def apretar_imagen(busca="wikipedia"):
+    """Deja apretada la primera imagen grande de la página, como con el dedo."""
+    r = str(pagina("""(() => { const i = [...document.images].find(e => e.offsetWidth > 90 && e.offsetHeight > 70); if (!i) return 'sin imagen de ' + document.images.length;
+      i.scrollIntoView({block: 'center'}); const b = i.getBoundingClientRect();
+      return JSON.stringify([(b.left + b.width / 2) * devicePixelRatio, (b.top + b.height / 2) * devicePixelRatio, i.currentSrc]) })()""", busca))
+    print("imagen:", r)
+    if not r.startswith("["): fallas.append("no encontré una imagen"); return
+    x, y, _ = json.loads(r); time.sleep(1.5); x, y = int(x), int(y) + 142
+    sh(f"input swipe {x} {y} {x} {y} 1200"); time.sleep(4)
 
 
 def lens():
