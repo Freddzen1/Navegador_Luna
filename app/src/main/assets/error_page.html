@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sin conexión</title>
 <style>
-  :root { --fondo:#fbf7fc; --tarjeta:#ebe4ee; --texto:#1d1b20; --tenue:#625d68; --pri:#6a519c; --sobre:#fff; }
+  :root { --fondo:#fbf7fc; --tarjeta:#ebe4ee; --texto:#1d1b20; --tenue:#625d68; --pri:#6a519c; --caja:#ece0fb; --sobre:#fff; }
   * { box-sizing: border-box; }
   body {
     margin: 0; min-height: 100vh; padding: 0 32px 18vh; background: var(--fondo); color: var(--texto);
@@ -13,7 +13,11 @@
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     -webkit-tap-highlight-color: transparent;
   }
-  svg { width: 132px; height: 132px; margin-bottom: 28px; }
+  #galleta { width: 132px; height: 132px; margin-bottom: 28px; }
+  #luna { position: relative; width: min(330px, 84vw, 70vh); aspect-ratio: 330 / 296; margin-bottom: 26px; }
+  #luna svg { position: absolute; left: 5.15%; top: 0; height: 100%; }
+  #luna img { position: absolute; left: .6%; top: 50%; width: 98.8%; transform: translateY(-49%); }
+  [hidden] { display: none !important; }
   h1 { font-size: 26px; font-weight: 500; letter-spacing: -.4px; margin: 0 0 10px; }
   p { font-size: 16px; line-height: 1.45; color: var(--tenue); margin: 0; max-width: 340px; }
   .sitio { font-size: 14px; margin-top: 6px; word-break: break-word; }
@@ -26,7 +30,11 @@
 </style>
 </head>
 <body>
-  <svg viewBox="0 0 100 100" aria-hidden="true">
+  <div id="luna" hidden>
+    <svg viewBox="0 0 100 100" aria-hidden="true"><path fill="var(--caja)" d="M50.0 0.0L52.2 0.3L54.3 1.3L56.2 2.7L58.1 4.1L59.9 5.3L61.8 6.1L63.8 6.3L65.9 6.2L68.3 5.9L70.7 5.7L72.9 5.9L75.0 6.7L76.7 8.1L78.0 10.0L79.1 12.1L80.0 14.3L80.9 16.2L82.2 17.8L83.8 19.1L85.7 20.0L87.9 20.9L90.0 22.0L91.9 23.3L93.3 25.0L94.1 27.1L94.3 29.3L94.1 31.7L93.8 34.1L93.7 36.2L93.9 38.2L94.7 40.1L95.9 41.9L97.3 43.8L98.7 45.7L99.7 47.8L100.0 50.0L99.7 52.2L98.7 54.3L97.3 56.2L95.9 58.1L94.7 59.9L93.9 61.8L93.7 63.8L93.8 65.9L94.1 68.3L94.3 70.7L94.1 72.9L93.3 75.0L91.9 76.7L90.0 78.0L87.9 79.1L85.7 80.0L83.8 80.9L82.2 82.2L80.9 83.8L80.0 85.7L79.1 87.9L78.0 90.0L76.7 91.9L75.0 93.3L72.9 94.1L70.7 94.3L68.3 94.1L65.9 93.8L63.8 93.7L61.8 93.9L59.9 94.7L58.1 95.9L56.2 97.3L54.3 98.7L52.2 99.7L50.0 100.0L47.8 99.7L45.7 98.7L43.8 97.3L41.9 95.9L40.1 94.7L38.2 93.9L36.2 93.7L34.1 93.8L31.7 94.1L29.3 94.3L27.1 94.1L25.0 93.3L23.3 91.9L22.0 90.0L20.9 87.9L20.0 85.7L19.1 83.8L17.8 82.2L16.2 80.9L14.3 80.0L12.1 79.1L10.0 78.0L8.1 76.7L6.7 75.0L5.9 72.9L5.7 70.7L5.9 68.3L6.2 65.9L6.3 63.8L6.1 61.8L5.3 59.9L4.1 58.1L2.7 56.2L1.3 54.3L0.3 52.2L0.0 50.0L0.3 47.8L1.3 45.7L2.7 43.8L4.1 41.9L5.3 40.1L6.1 38.2L6.3 36.2L6.2 34.1L5.9 31.7L5.7 29.3L5.9 27.1L6.7 25.0L8.1 23.3L10.0 22.0L12.1 20.9L14.3 20.0L16.2 19.1L17.8 17.8L19.1 16.2L20.0 14.3L20.9 12.1L22.0 10.0L23.3 8.1L25.0 6.7L27.1 5.9L29.3 5.7L31.7 5.9L34.1 6.2L36.2 6.3L38.2 6.1L40.1 5.3L41.9 4.1L43.8 2.7L45.7 1.3L47.8 0.3Z"/></svg>
+    <img id="estampa" alt="" src="">
+  </div>
+  <svg id="galleta" viewBox="0 0 100 100" aria-hidden="true">
     <path fill="var(--tarjeta)" d="M50 2c7 0 10 7 16 9s13-1 18 4 2 12 4 18 10 10 10 17-8 11-10 17 1 13-4 18-12 2-18 4-9 9-16 9-10-7-16-9-13 1-18-4-2-12-4-18S2 57 2 50s8-11 10-17-1-13 4-18 12-2 18-4 9-9 16-9z"/>
     <g transform="translate(20 21) scale(1.5)" fill="var(--pri)">
       <path d="M25 3.6A17 17 0 1 0 36.6 25.2 14.2 14.2 0 0 1 25 3.6Z"/>
@@ -40,12 +48,21 @@
 <script>
 (function () {
   var q = new URLSearchParams(location.search), e = function (id) { return document.getElementById(id); };
-  ['fondo', 'tarjeta', 'texto', 'tenue', 'pri', 'sobre'].forEach(function (n) {
+  ['caja', 'fondo', 'tarjeta', 'texto', 'tenue', 'pri', 'sobre'].forEach(function (n) {
     if (q.get(n)) document.documentElement.style.setProperty('--' + n, '#' + q.get(n));
   });
-  if (navigator.onLine === false || q.get('sinred')) e('titulo').textContent = 'Estás sin internet';
+  if (q.get('sinred')) e('titulo').textContent = 'Estás sin internet';
   e('motivo').textContent = q.get('reason') || 'Revisa tu conexión e inténtalo otra vez.';
   try { e('sitio').textContent = new URL(q.get('url')).host; } catch (x) {}
+  // La imagen de Luna viene de su app; si no ha llegado o no se puede abrir, queda la galleta.
+  window.ponerLuna = function (imagen) {
+    var i = e('estampa');
+    i.onload = function () { e('luna').hidden = false; e('galleta').style.display = 'none'; };
+    i.onerror = function () { e('luna').hidden = true; e('galleta').style.display = ''; };
+    i.src = imagen;
+  };
+  var luna = '__LUNA__';
+  if (luna) ponerLuna(luna);
   var ya = false;
   function otra() {
     if (ya) return;

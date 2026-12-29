@@ -803,6 +803,53 @@ def pdf():
     tocar("Inicio", 2.5); tocar("Menú", 2, obligado=False); foto("menu_en_el_inicio")
 
 
+def red(si):
+    """Con internet o sin nada, como el modo avión."""
+    sh("svc wifi enable; svc data enable" if si else "svc wifi disable; svc data disable")
+    for _ in range(20):
+        time.sleep(1.5)
+        if ("Active default network: none" in sh("dumpsys connectivity | grep 'Active default network'")) != si: break
+    time.sleep(6 if si else 1.5)
+
+
+figura = "JSON.stringify([!document.getElementById('luna').hidden, document.getElementById('estampa').naturalWidth, getComputedStyle(document.getElementById('galleta')).display != 'none', document.getElementById('titulo').textContent, document.getElementById('motivo').textContent])"
+
+
+def no_abre(nombre, imagen, titulo, motivo):
+    """La página de cuando algo no abre: con la imagen de Luna o con la galleta, pero nunca vacía."""
+    foto(nombre); hay = pagina(figura); print("«" + nombre + "»", hay); hay = json.loads(hay) if str(hay).startswith("[") else [None] * 5
+    igual(nombre + ": la imagen", hay[:3], [True, 1124, False] if imagen else [False, 0, True]); igual(nombre + ": el título", hay[3], titulo)
+    if motivo not in (hay[4] or ""): falla(f"{nombre}: dice «{hay[4]}»")
+    cierres(nombre)
+
+
+def sinred():
+    """Sin internet, con una página que no existe, con el wifi que no lleva a nada, y sin la app de Luna."""
+    instalar(); con_sitio(); raiz(); wiki = "https://es.wikipedia.org/wiki/Vultur_gryphus"
+    print("guardadas:", sh(f"ls -la /data/data/{P}/files | grep luna_").strip()); print("pidió:", adb("logcat", "-d", "-s", "prueba:I").strip()[-500:])
+    red(False); abrir(wiki, 5); no_abre("sinred", True, "Estás sin internet", "Revisa el Wi-Fi o los datos")
+    sh("cmd uimode night no"); time.sleep(3); tocar("Intentar otra vez", 4); no_abre("sinred_claro", True, "Estás sin internet", "Revisa el Wi-Fi"); sh("cmd uimode night yes" if API >= 29 else "true")
+    sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(4); foto("sinred_acostado", ancho=900); sh("settings put system user_rotation 0"); time.sleep(3)
+    red(True); time.sleep(4); print("al volver la red:", pagina("location.host + ' ' + document.title")); foto("sinred_vuelve")
+    if "wikipedia" not in str(pagina("location.host")): falla("al volver la red no la abrió sola")
+    abrir("https://esto-no-existe.lunaweb.invalid/hola", 6); no_abre("noabre", True, "No pude abrirla", "No encuentro ese sitio")
+    abrir("http://localhost:1/", 5); no_abre("noabre_casa", True, "No pude abrirla", "no quiso conectarse")
+    # El wifi está, pero Android ya vio que no lleva a internet.
+    antes = {k: sh(f"settings get global {k}").strip() for k in ("captive_portal_https_url", "captive_portal_http_url", "captive_portal_fallback_url", "captive_portal_other_fallback_urls", "captive_portal_other_https_urls", "captive_portal_other_http_urls")}
+    for k in antes: sh(f"settings put global {k} {'https' if 'https' in k else 'http'}://nada.lunaweb.invalid/generate_204")
+    sh("svc data disable"); red(False); sh("svc wifi enable"); time.sleep(25); print("wifi:", sh("dumpsys connectivity | grep -E 'NetworkAgentInfo.*WIFI' | head -2").strip()[:900])
+    abrir("https://esto-tampoco.lunaweb.invalid/", 8); no_abre("sinred_wifi", True, "Estás sin internet", "Wi-Fi está conectado, pero no tiene internet")
+    for k, v in antes.items(): sh(f"settings delete global {k}" if v == "null" else f"settings put global {k} {v}")
+    red(False); red(True)
+    # La primera vez: la imagen llega cuando la página ya está puesta.
+    sh(f"pm clear {P}"); time.sleep(2); red(False); abrir(wiki, 9); no_abre("sinred_primera_vez", True, "Estás sin internet", "Revisa")
+    # Una app de Luna de antes, que todavía no las tiene; su carita no se toca.
+    sh("setprop debug.luna.vieja 1"); sh(f"pm clear {P}"); time.sleep(2); abrir(wiki, 9); no_abre("sinred_luna_vieja", False, "Estás sin internet", "Revisa"); boton_de_luna(6); ver("sinred_luna_contesta", "Luna"); atras()
+    print("archivos:", sh(f"ls /data/data/{P}/files | grep luna_").split())
+    # Sin la app de Luna.
+    print(adb("uninstall", "com.freddzen.luna").strip()); sh(f"pm clear {P}"); time.sleep(2); abrir(wiki, 8); no_abre("sinred_sin_luna", False, "Estás sin internet", "Revisa"); red(True)
+
+
 def centro(texto, cual=0):
     for _ in range(4):
         ns = [n for n in pantalla() if texto in (n.get("text"), n.get("content-desc"))]

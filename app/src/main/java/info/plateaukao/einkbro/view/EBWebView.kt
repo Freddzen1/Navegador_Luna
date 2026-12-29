@@ -369,15 +369,15 @@ open class EBWebView(
      * than navigating to the asset file so the WebView's logical URL stays the failed URL:
      * the toolbar reload and the page's own Retry button then re-fetch the real site
      * instead of reloading file:///android_asset/error_page.html. [pageBaseUrl] carries the
-     * url/reason query the page's script reads from location.search.
+     * url/reason query the page's script reads from location.search; [picture] goes inside the page.
      */
-    fun showOfflineErrorPage(failedUrl: String, pageBaseUrl: String) {
+    fun showOfflineErrorPage(failedUrl: String, pageBaseUrl: String, picture: String?) {
         album.isLoaded = true
         // The error page needs JS for the Retry button and the mini-game; the failed
         // site may have had JS disabled. loadUrl() restores the per-site setting on retry.
         settings.javaScriptEnabled = true
         val html = runCatching {
-            context.assets.open("error_page.html").bufferedReader().use { it.readText() }
+            context.assets.open("error_page.html").bufferedReader().use { it.readText() }.replace("__LUNA__", picture.orEmpty())
         }.getOrNull() ?: return
         errorPageUrl = failedUrl
         loadDataWithBaseURL(pageBaseUrl, html, "text/html", "UTF-8", failedUrl)

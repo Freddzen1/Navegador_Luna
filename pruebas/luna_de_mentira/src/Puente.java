@@ -20,8 +20,13 @@ public class Puente extends Service {
     @Override public IBinder onBind(Intent i) { return buzon.getBinder(); }
 
     private void recibir(Message m) {
-        cliente = m.replyTo;
         Bundle d = m.getData();
+        if (m.what == 5) {  // las de cuando una página no abre; con «vieja», como las versiones que todavía no las tienen
+            Log.i("prueba", "pide " + d.getString("cual"));
+            if (!vieja()) estampa(d.getString("cual"), m.replyTo);
+            return;
+        }
+        cliente = m.replyTo;
         Log.i("prueba", "recado " + m.what + " de " + Arrays.toString(getPackageManager().getPackagesForUid(m.sendingUid)));
         switch (m.what) {
             case 1: imagen("carita", 256, 256); imagen("saludo", 400, 600); estado(); break;
@@ -35,6 +40,25 @@ public class Puente extends Service {
         if (estado.equals("lista")) { luego.run(); return; }
         estado = "cargando"; estado();
         h.postDelayed(() -> { estado = "lista"; estado(); luego.run(); }, 2500 * lenta());
+    }
+
+    private static boolean vieja() {
+        try (Scanner l = new Scanner(Runtime.getRuntime().exec("getprop debug.luna.vieja").getInputStream())) { return l.hasNextInt() && l.nextInt() == 1; }
+        catch (Exception e) { return false; }
+    }
+
+    /** Un dibujo de relleno del mismo tamaño que las de verdad, que no viven en este repo. */
+    private void estampa(String cual, Messenger para) {
+        Bitmap o = Bitmap.createBitmap(1124, 644, Bitmap.Config.ARGB_8888); Canvas c = new Canvas(o); Paint p = new Paint(1);
+        p.setColor(0xFFFF8A3C); c.drawOval(20, 120, 540, 630, p);
+        p.setColor(0xFF3A3240); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(46);
+        if (cual.equals("sin_internet")) for (int r = 90; r <= 230; r += 70) c.drawArc(280 - r, 520 - r, 280 + r, 520 + r, 215, 110, false, p);
+        else { c.drawCircle(280, 420, 130, p); c.drawLine(150, 420, 410, 420, p); c.drawLine(280, 290, 280, 550, p); }
+        p.setStyle(Paint.Style.FILL); p.setColor(0xFFB79AF0); c.drawRoundRect(580, 20, 1104, 630, 250, 250, p);
+        p.setColor(0xFFF3EAFF); c.drawCircle(842, 270, 130, p);
+        ByteArrayOutputStream s = new ByteArrayOutputStream(); o.compress(Bitmap.CompressFormat.PNG, 90, s);
+        Bundle b = new Bundle(); b.putString("cual", cual); b.putByteArray("datos", s.toByteArray());
+        try { Message r = Message.obtain(null, 102); r.setData(b); para.send(r); } catch (Exception e) { Log.w("prueba", "no llegó", e); }
     }
 
     /** Para grabar las animaciones despacio: adb shell setprop debug.luna.lenta 4. */

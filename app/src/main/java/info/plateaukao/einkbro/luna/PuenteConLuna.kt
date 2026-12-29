@@ -179,8 +179,8 @@ class PuenteConLuna(private val context: Context) {
         runCatching { BitmapFactory.decodeFile(File(context.filesDir, cual).path)?.asImageBitmap() }.getOrNull()
 
     companion object {
-        private const val APP = "com.freddzen.luna"
-        private const val ACCION = "com.freddzen.luna.action.PUENTE"
+        const val APP = "com.freddzen.luna"
+        const val ACCION = "com.freddzen.luna.action.PUENTE"
         private const val CARITA = "luna_carita.webp"
         private const val SALUDO = "luna_saludo.webp"
 

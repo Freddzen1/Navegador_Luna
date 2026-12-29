@@ -342,7 +342,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         version++
         scope.launch { logos.traer(elegido()) }
         if (enInicio) cargarInicio()
-        if (panel != null) puente.conectar()
+        if (panel != null) puente.conectar() else Estampas.traer(activity)
     }
 
     fun alSalir() {
