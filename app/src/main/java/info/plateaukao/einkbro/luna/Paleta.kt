@@ -23,6 +23,7 @@ import info.plateaukao.einkbro.luna.ui.LilaOscuro
 import info.plateaukao.einkbro.luna.ui.LocalCarita
 import info.plateaukao.einkbro.luna.ui.LocalColores
 import info.plateaukao.einkbro.luna.ui.LocalLetra
+import info.plateaukao.einkbro.luna.ui.LocalLogo
 import info.plateaukao.einkbro.view.compose.MyTheme
 import info.plateaukao.einkbro.view.compose.isAppInDarkTheme
 
@@ -113,11 +114,12 @@ fun coloresDeLuna(oscuro: Boolean = isAppInDarkTheme()): Colores {
 }
 
 @Composable
-fun TemaDeLuna(carita: ImageBitmap?, contenido: @Composable () -> Unit) = MyTheme {
+fun TemaDeLuna(carita: ImageBitmap?, logo: ImageBitmap?, contenido: @Composable () -> Unit) = MyTheme {
     CompositionLocalProvider(
         LocalColores provides coloresDeLuna(),
         LocalLetra provides Paleta.letra,
         LocalCarita provides carita,
+        LocalLogo provides logo,
         content = contenido,
     )
 }

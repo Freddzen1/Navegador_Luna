@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.input.KeyboardType
@@ -223,6 +224,7 @@ private fun Campo(nombre: String, valor: String, teclado: KeyboardType = Keyboar
 data class DatosDeAjustes(
     val buscador: String,
     val buscadores: List<String>,
+    val logos: Map<String, ImageBitmap> = emptyMap(),
     val bloqueador: Boolean,
     val listas: String,
     val tema: Int,
@@ -271,7 +273,7 @@ fun PantallaDeAjustes(d: DatosDeAjustes, a: AccionesDeAjustes, arriba: Dp, abajo
             Caja("Buscador") {
                 for (b in d.buscadores) {
                     val si = b == d.buscador
-                    Fila(Iconos.buscar, b, null, if (si) c.pri else c.alto, if (si) c.sobrePri else c.tenue, derecha = {
+                    Fila(Iconos.buscar, b, null, c.alto, c.tenue, d.logos[b], derecha = {
                         if (si) Icono(Iconos.listo, 22.dp, c.pri, Modifier.padding(end = 10.dp))
                     }) { a.buscador(b) }
                 }

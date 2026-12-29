@@ -68,7 +68,8 @@ fun PantallaDeBuscar(
             Arrangement.spacedBy(2.dp), Alignment.CenterVertically,
         ) {
             BotonRedondo(Iconos.atras, "Volver", tamIcono = 24.dp, alTocar = a::volver)
-            Box(Modifier.weight(1f).padding(start = 4.dp), Alignment.CenterStart) {
+            LogoDelBuscador(24.dp)
+            Box(Modifier.weight(1f).padding(start = 10.dp), Alignment.CenterStart) {
                 if (texto.text.isEmpty()) {
                     Texto(if (incognito) "Busca sin dejar rastro" else "Busca o escribe una web", 17.5, c.tenue, lineas = 1)
                 }

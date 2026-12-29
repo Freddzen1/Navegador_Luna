@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -112,7 +113,9 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     private val estado = activity.browserState
     private val scope = activity.lifecycleScope
-    private val recuerdos = Recuerdos(activity.applicationContext, sp, org.koin.java.KoinJavaComponent.get(okhttp3.OkHttpClient::class.java))
+    private val red: okhttp3.OkHttpClient by inject()
+    private val recuerdos = Recuerdos(activity.applicationContext, sp, red)
+    private val logos = Logos(activity.applicationContext, red)
     private val buscador = Buscador(activity, sugeridor, marcadores)
     private val puente = PuenteConLuna(activity.applicationContext)
 
@@ -168,7 +171,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         activity.findViewById<ViewGroup>(android.R.id.content).addView(
             capa, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
-        capa.setContent { TemaDeLuna(puente.carita) { Todo() } }
+        capa.setContent { version; TemaDeLuna(puente.carita, logos.listos[elegido()]) { Todo() } }
+        scope.launch { logos.traer(elegido()) }
         bordes()
         refrescar()
         if (estado.isWebViewInitialized) activity.engancharDeslizar()
@@ -763,6 +767,9 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         )
     }
 
+    /** El nombre del buscador puesto, o nada si es uno propio. */
+    private fun elegido() = BUSCADORES.entries.firstOrNull { "${it.value.ordinal}" == config.browser.searchEngine }?.key.orEmpty()
+
     private fun pestanas(): List<Pestana> {
         version
         return albumes.albums.value.map { a ->
@@ -777,12 +784,14 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     @Composable
     private fun Ajustes(arriba: Dp, abajo: Dp) {
         version
+        LaunchedEffect(Unit) { BUSCADORES.keys.forEach { launch { logos.traer(it) } } }
         val filtros = AdFilter.get().viewModel.filters.value.values.filter { it.isEnabled }
         val fecha = filtros.maxOfOrNull { it.updateTime } ?: 0L
         PantallaDeAjustes(
             DatosDeAjustes(
-                BUSCADORES.entries.firstOrNull { "${it.value.ordinal}" == config.browser.searchEngine }?.key.orEmpty(),
+                elegido(),
                 BUSCADORES.keys.toList(),
+                logos.listos.toMap(),
                 config.browser.adBlock,
                 if (fecha <= 0) "Todavía sin listas, toca para bajarlas"
                 else "%,d reglas, del %s".format(Locale("es"), filtros.sumOf { it.filtersCount }, SimpleDateFormat("d 'de' MMMM", Locale("es")).format(Date(fecha))),

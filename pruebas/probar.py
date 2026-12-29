@@ -2,7 +2,7 @@
 
 Uso: probar.py <luna_web.apk> <luna_de_mentira.apk> <parte>. Las capturas salen en el registro.
 """
-import json, os, re, subprocess, sys, time, urllib.request
+import json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 import websocket
 
@@ -38,7 +38,7 @@ def cierres(donde):
     if P in c:
         fallas.append(f"se cerró en {donde}"); print(f"### CIERRE en {donde}\n" + c[:7000])
     adb("logcat", "-b", "crash", "-c")
-    w = [l for l in adb("logcat", "-d", "-v", "brief", "prueba:V", "AndroidRuntime:E", "ActivityManager:E", "*:S").splitlines() if l and "beginning of" not in l]
+    w = [l for l in adb("logcat", "-d", "-v", "brief", "prueba:V", "Logos:V", "AndroidRuntime:E", "ActivityManager:E", "*:S").splitlines() if l and "beginning of" not in l]
     if w: print(f"--- registro en {donde}\n" + "\n".join(w[:30]))
     adb("logcat", "-c")
 
@@ -224,6 +224,38 @@ def youtube():
             abrir(u, 12); k = "con" if quitar else "sin"
             print(n, k, pagina(miro, "youtube")); foto(f"{n}_{k}")
             sh("input tap 540 520"); time.sleep(8); print(n, k, "al tocar", pagina(miro, "youtube")); foto(f"{n}_{k}_tocado"); cierres(n)
+
+
+def logos():
+    """El logo del buscador elegido en la barra, y el de cada uno en Ajustes."""
+    instalar(False); foto("logo_google", (0, .12, 1, .4), 900)
+    tocar("Busca o escribe una web", 2); foto("logo_al_escribir", (0, 0, 1, .2), 900); atras(); atras()
+    tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(9); foto("logos_en_ajustes", (0, .3, 1, 1), 900)
+    for b in ("DuckDuckGo", "Bing", "Startpage", "Ecosia"):
+        tocar(b, 2); atras(2); foto("logo_" + b, (0, .12, 1, .4), 900); cierres(b)
+        tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(1)
+    tocar("Google", 2); atras(2); sh("svc wifi disable; svc data disable"); sh(f"am force-stop {P}"); time.sleep(2)
+    sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(8); ver("logo_sin_internet", "Luna Web")
+    sh("svc wifi enable; svc data enable")
+
+
+def lens():
+    """Por dónde se abre Google Lens en este celular, y qué da en la web."""
+    instalar(False); G = "com.google.android.googlequicksearchbox"
+    print("app de Google:", sh(f"dumpsys package {G} | grep -m1 versionName").strip() or "no está")
+    for q in ("-a android.intent.action.SEND -t image/png", "-a android.intent.action.VIEW -d google://lens", "-a android.intent.action.VIEW -d googleapp://lens"):
+        print("quién abre", q, "\n", "\n ".join(l.strip() for l in sh(f"cmd package query-activities --brief {q}").splitlines() if "/" in l))
+    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus")
+    img = str(pagina("[...document.images].map(i => i.src).filter(s => /jpe?g/i.test(s))[0]", "wikipedia")); print("imagen:", img)
+    abrir("https://lens.google.com/uploadbyurl?url=" + urllib.parse.quote(img, safe=""), 15); foto("lens_web", ancho=600)
+    print("lens en la web:", pagina("location.href.slice(0, 200) + ' | ' + document.body.innerText.slice(0, 1200)", "google"))
+    sh("am start -a android.intent.action.VIEW -d google://lens"); time.sleep(12); foto("lens_app", ancho=600); print(textos()[:40]); atras(); atras()
+    foto("pantalla_para_lens"); adb("push", "/tmp/pantalla_para_lens.png", "/sdcard/Pictures/p.png")
+    sh("content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(3)
+    n = re.findall(r"_id=(\d+)", sh("content query --uri content://media/external/images/media --projection _id")); print("fotos", n)
+    if n:
+        print(sh(f"am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/{n[-1]} --grant-read-uri-permission -p {G}"))
+        time.sleep(14); foto("lens_app_con_imagen", ancho=600); print(textos()[:60])
 
 
 globals()[PARTE]()

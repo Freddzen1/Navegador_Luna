@@ -82,9 +82,10 @@ fun PantallaDeInicio(d: DatosDeInicio, a: AccionesDeInicio, arriba: Dp, abajo: D
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(74.dp)
                     .background(c.tarjeta, CircleShape).toque(CircleShape, alTocar = a::buscar)
-                    .padding(start = 26.dp, end = 12.dp),
-                Arrangement.SpaceBetween, Alignment.CenterVertically,
+                    .padding(start = 22.dp, end = 12.dp),
+                Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
             ) {
+                LogoDelBuscador(27.dp)
                 Texto("Busca o escribe una web", 19.5, c.tenue, Modifier.weight(1f), lineas = 1)
                 BotonRedondo(Iconos.microfono, "Dictar", tam = 50.dp, tamIcono = 25.dp, fondo = c.alto, alTocar = a::dictar)
             }

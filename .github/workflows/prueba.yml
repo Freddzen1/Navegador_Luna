@@ -8,6 +8,9 @@ on:
     branches: [main]
     paths: ['pruebas/**', '.github/workflows/prueba.yml']
   workflow_dispatch:
+    inputs:
+      partes:
+        description: 'Solo estas partes, por ejemplo [{"android":"nuevo","parte":"logos"}]'
 
 permissions:
   contents: read
@@ -24,16 +27,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {android: nuevo, parte: cara}
-          - {android: nuevo, parte: mas}
-          - {android: nuevo, parte: luna}
-          - {android: nuevo, parte: anuncios}
-          - {android: nuevo, parte: anuncios2}
-          - {android: nuevo, parte: youtube}
-          - {android: nuevo, parte: youtube, vez: 2}
-          - {android: 29, parte: cara}
-          - {android: 29, parte: luna}
+        include: ${{ fromJson(inputs.partes || '[
+          {"android":"nuevo","parte":"cara"}, {"android":"nuevo","parte":"mas"}, {"android":"nuevo","parte":"luna"},
+          {"android":"nuevo","parte":"logos"}, {"android":"nuevo","parte":"anuncios"}, {"android":"nuevo","parte":"anuncios2"},
+          {"android":"nuevo","parte":"youtube"}, {"android":"nuevo","parte":"youtube","vez":2},
+          {"android":"29","parte":"cara"}, {"android":"29","parte":"luna"}]') }}
     steps:
       - uses: actions/checkout@v4
 

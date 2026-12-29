@@ -36,6 +36,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -107,6 +108,15 @@ val LocalLetra = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 
 /** La carita de Luna la manda su app; mientras no llegue se ve una lunita. */
 val LocalCarita = staticCompositionLocalOf<ImageBitmap?> { null }
+
+/** El logo del buscador elegido, como lo da su propia página. Sin él, la lupa. */
+val LocalLogo = staticCompositionLocalOf<ImageBitmap?> { null }
+
+@Composable
+fun LogoDelBuscador(tam: Dp) {
+    val logo = LocalLogo.current
+    if (logo != null) Image(logo, null, Modifier.size(tam).clip(RoundedCornerShape(tam * .25f)), filterQuality = FilterQuality.High) else Icono(Iconos.buscar, tam, LocalColores.current.tenue)
+}
 
 @Composable
 fun Texto(
