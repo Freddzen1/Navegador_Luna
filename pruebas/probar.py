@@ -316,7 +316,7 @@ def graba(nombre, hacer, seg, lento=4):
     """Graba con las animaciones más lentas, para que el emulador alcance a dibujarlas; después el video se acelera igual."""
     escala(lento)
     r = subprocess.Popen(["adb", "shell", f"screenrecord --bit-rate 6000000 --time-limit 90 /sdcard/{nombre}.mp4"]); time.sleep(2)
-    hacer(lento); time.sleep(seg * lento); sh("pkill -INT screenrecord")
+    hacer(lento); time.sleep(seg * lento + 5); sh("pkill -INT screenrecord")  # la grabación va atrasada: sin ese rato pierde el final
     try: r.wait(15)
     except subprocess.TimeoutExpired: r.kill()
     time.sleep(1); d = base64.b64encode(adb("exec-out", "cat", f"/sdcard/{nombre}.mp4", bytes_=True)).decode()
@@ -336,9 +336,9 @@ def recorrido(toma, *medidas):
     perfil = [n for n in zipfile.ZipFile(APK).namelist() if "baseline.prof" in n]; print("perfil de arranque en el APK:", perfil)
     print("compilada:", sh(f"cmd package compile -m speed -f {P}", t=180).strip())
     for x in ("Cuenca_(Ecuador)", "Trochilidae", "Cometa"): abrir("https://es.m.wikipedia.org/wiki/" + x, 7)
-    tocar("Inicio", 3); sh(f"am force-stop {P}"); time.sleep(2)
+    xy = centro("Inicio"); toma("1_vuelve", lambda x: dedo(xy), 1.3, 8); time.sleep(2); sh(f"am force-stop {P}"); time.sleep(2)
     toma("1_inicio", lambda x: sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"), 4, 8); time.sleep(3)
-    xy = centro("Busca o escribe una web"); toma("2_buscar", lambda x: dedo(xy), 1.3, 8); time.sleep(2)
+    xy1 = centro("Busca o escribe una web"); toma("2_buscar", lambda x: dedo(xy1), 1.3, 8); time.sleep(2)
     sh("input text 'es.m.wikipedia.org/wiki/Vultur_gryphus'"); time.sleep(3)
     toma("3_pagina", lambda x: sh("input keyevent ENTER"), 2.5); time.sleep(8)
     a, b = centro("Menú"); luna_ = (a - int(89 * PUNTO), b); toma("4_luna", lambda x: dedo(luna_), 2); time.sleep(2)
