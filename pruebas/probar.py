@@ -286,7 +286,7 @@ def enlaces():
     donde = pagina("(() => { const h = [...document.querySelectorAll('a h3, a [role=heading]')].find(x => x.getBoundingClientRect().top > 60 && x.getBoundingClientRect().height); if (!h) return ''; const r = h.getBoundingClientRect(); return JSON.stringify([r.left + r.width / 3, r.top + r.height / 2, h.innerText]) })()", "google"); print("primero", donde)
     d = json.loads(donde or "null")
     if isinstance(d, str): d = json.loads(d or "null")
-    if d: x, y = int(d[0] * PUNTO), int(d[1] * PUNTO); sh(f"input swipe {x} {y} {x} {y} 1000"); time.sleep(2); ver("enlaces_apretado")
+    if d: x, y = int(d[0] * PUNTO), int(d[1] * PUNTO) + 142; sh(f"input swipe {x} {y} {x} {y} 1000"); time.sleep(2); ver("enlaces_apretado")
 
 
 def viejos():
