@@ -345,6 +345,9 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         return true
     }
 
+    /** Llega un enlace de otra app: se quita todo lo de encima para que se vea la página. */
+    fun despejar() { while (atras()) Unit }
+
     // ── Ir a cada lugar ──────────────────────────────────────────────────
 
     fun verMenu() { esconderTeclado(); hoja = Abierta.Menu }

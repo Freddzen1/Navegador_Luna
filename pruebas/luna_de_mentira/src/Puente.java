@@ -70,7 +70,8 @@ public class Puente extends Service {
                 }
                 List<String> trozos = new ArrayList<>();
                 for (int i = 0; i < r.length(); i += 7) trozos.add(r.substring(i, Math.min(r.length(), i + 7)));
-                soltar(id, trozos, 0, r.toString(), (crudo.contains("vive\"}") ? 900 : 60) * lenta());
+                long pausa = (crudo.contains("vive\"}") ? 900 : 60) * lenta();
+                h.postDelayed(() -> soltar(id, trozos, 0, r.toString(), pausa), 1800L * (lenta() - 1));  // despacio, también piensa un rato
             } catch (JSONException e) { Log.e("prueba", "mal", e); }
         });
     }

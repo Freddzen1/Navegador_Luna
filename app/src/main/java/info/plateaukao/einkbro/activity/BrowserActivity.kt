@@ -982,6 +982,8 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         super.onNewIntent(intent)
         if (intent.action == ACTION_READ_ALOUD) {
             tabManager.recoverDeferredCurrentTab()
+        } else if (!intent.action.isNullOrEmpty() && intent.action != Intent.ACTION_MAIN) {
+            browserState.cara?.despejar()
         }
         dispatchIntent(intent)
     }
