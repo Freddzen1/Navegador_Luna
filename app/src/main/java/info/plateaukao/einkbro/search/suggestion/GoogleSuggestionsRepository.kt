@@ -23,7 +23,8 @@ class GoogleSuggestionsRepository(
 
     @Throws(Exception::class)
     private fun parseResults(responseBody: ResponseBody): List<SearchSuggestion> {
-        parser.setInput(responseBody.byteStream(), UTF8)
+        // Google contesta en ISO-8859-1 y lo dice en la cabecera: así la ñ y las tildes llegan bien.
+        parser.setInput(responseBody.charStream())
 
         val suggestions = mutableListOf<SearchSuggestion>()
         var eventType = parser.eventType
