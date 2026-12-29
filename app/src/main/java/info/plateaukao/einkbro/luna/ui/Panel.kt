@@ -116,6 +116,7 @@ fun PanelDeLuna(
 ) {
     val c = LocalColores.current
     val vacio = d.mensajes.isEmpty()
+    val conTeclado = abajo > 120.dp
     Box(modifier.fillMaxSize(), Alignment.BottomCenter) {
         // Recién llega: la página se oscurece un poco y tocarla la despide.
         if (vacio || d.grande) {
@@ -126,7 +127,7 @@ fun PanelDeLuna(
             )
         }
         Column(Modifier.widthIn(max = 600.dp), horizontalAlignment = Alignment.End) {
-            if (vacio && !d.grande && d.figura != null) {
+            if (vacio && !d.grande && !conTeclado && d.figura != null) {
                 // Se asoma de la cintura para arriba; el panel le tapa el resto.
                 Image(
                     d.figura, "Luna te saluda",
@@ -136,10 +137,11 @@ fun PanelDeLuna(
                 )
             }
             val forma = RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp)
-            val alto = if (d.grande) altoPantalla - arriba - 10.dp else altoPantalla * .56f
+            val todo = altoPantalla - arriba - 10.dp
+            val alto = if (d.grande) todo else if (conTeclado) minOf(todo, abajo + 420.dp) else maxOf(altoPantalla * .56f, 340.dp)
             Column(
                 Modifier.fillMaxWidth().shadow(18.dp, forma)
-                    .then(if (d.grande) Modifier.height(alto) else Modifier.heightIn(max = maxOf(alto, 340.dp)))
+                    .then(if (d.grande) Modifier.height(alto) else Modifier.heightIn(max = alto))
                     .background(c.fondo, forma)
                     .background(Brush.verticalGradient(.45f to Color.Transparent, 1f to c.brillo.copy(alpha = if (c.oscuro) .72f else .6f)), forma)
                     .clickable(remember { MutableInteractionSource() }, null) {}
@@ -147,7 +149,7 @@ fun PanelDeLuna(
             ) {
                 Cabecera(d, a, vacio)
                 if (d.aviso != null) Aviso(d, a)
-                else if (vacio) Sugerencias(d, a)
+                else if (vacio) Sugerencias(d, a, Modifier.weight(1f, d.grande))
                 else Charla(d, a, Modifier.weight(1f, d.grande))
                 if (d.aviso == null || !vacio) Redactar(d, a, dictado)
             }
@@ -196,7 +198,7 @@ private fun Cabecera(d: DatosDelPanel, a: AccionesDelPanel, vacio: Boolean) {
 }
 
 @Composable
-private fun Sugerencias(d: DatosDelPanel, a: AccionesDelPanel) {
+private fun Sugerencias(d: DatosDelPanel, a: AccionesDelPanel, modifier: Modifier) = Column(modifier.verticalScroll(rememberScrollState())) {
     val c = LocalColores.current
     Texto(
         if (d.conPagina) "¿Qué hacemos con esta página?" else "¿Qué quieres saber hoy?",
