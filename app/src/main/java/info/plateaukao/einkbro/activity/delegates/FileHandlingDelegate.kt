@@ -382,9 +382,14 @@ class FileHandlingDelegate(
 
     fun savePageForLater() {
         val ebWebView = state.ebWebView
-        val title = ebWebView.title.orEmpty()
-        val url = ebWebView.url.orEmpty()
-        if (url.isBlank()) return
+        savePageForLater(ebWebView, ebWebView.title.orEmpty(), ebWebView.url.orEmpty()) { saved ->
+            EBToast.show(activity, if (saved) R.string.toast_saved_page else R.string.toast_save_page_failed)
+        }
+    }
+
+    /** [onDone] runs on the main thread, with whether the page was saved. */
+    fun savePageForLater(ebWebView: EBWebView, title: String, url: String, onDone: (Boolean) -> Unit) {
+        if (url.isBlank()) return onDone(false)
 
         val savedPagesDir = File(activity.filesDir, "saved_pages")
         if (!savedPagesDir.exists()) savedPagesDir.mkdirs()
@@ -392,8 +397,8 @@ class FileHandlingDelegate(
         val filePath = File(savedPagesDir, fileName).absolutePath
 
         ebWebView.saveWebArchive(filePath, false) { savedPath ->
-            activity.lifecycleScope.launch(Dispatchers.IO) {
-                if (savedPath != null) {
+            activity.lifecycleScope.launch {
+                if (savedPath != null) withContext(Dispatchers.IO) {
                     bookmarkManager.insertSavedPage(
                         SavedPage(
                             title = title,
@@ -402,14 +407,8 @@ class FileHandlingDelegate(
                             savedAt = System.currentTimeMillis(),
                         )
                     )
-                    withContext(Dispatchers.Main) {
-                        EBToast.show(activity, R.string.toast_saved_page)
-                    }
-                } else {
-                    withContext(Dispatchers.Main) {
-                        EBToast.show(activity, R.string.toast_save_page_failed)
-                    }
                 }
+                onDone(savedPath != null)
             }
         }
     }

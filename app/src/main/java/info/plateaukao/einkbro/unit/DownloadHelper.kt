@@ -7,8 +7,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Context.DOWNLOAD_SERVICE
 import android.content.Intent
-import android.content.Intent.ACTION_VIEW
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -17,16 +15,15 @@ import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebSettings
-import androidx.activity.result.ActivityResultLauncher
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import info.plateaukao.einkbro.R
+import info.plateaukao.einkbro.activity.BrowserActivity
+import info.plateaukao.einkbro.luna.Bajadas
+import info.plateaukao.einkbro.luna.Cara
 import info.plateaukao.einkbro.unit.HelperUnit.needGrantStoragePermission
-import info.plateaukao.einkbro.util.Constants
 import info.plateaukao.einkbro.view.EBWebView
-import info.plateaukao.einkbro.view.EBToast
 import info.plateaukao.einkbro.view.EBToast.showShort
-import info.plateaukao.einkbro.view.dialog.DialogManager
 import info.plateaukao.einkbro.view.dialog.TextInputDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,8 +40,6 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
 object DownloadHelper {
-
-    var downloadFileId = -1L
 
     private const val SUPERNOTE_DOCUMENT_DIR = "Document"
     private const val MAX_BLOB_BASE64_LENGTH = 64 * 1024 * 1024
@@ -107,12 +102,13 @@ object DownloadHelper {
      * so there is no permission left to request. Pre-29 keeps the direct write,
      * guarded by the runtime prompt in [needGrantStoragePermission]. Throws on
      * failure; a partially written MediaStore row is deleted before rethrowing.
+     * Returns where the file ended up.
      */
     private fun writeToPublicDownloads(
         context: Context,
         fileName: String,
         write: (OutputStream) -> Unit,
-    ) {
+    ): Uri {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
             val values = ContentValues().apply {
@@ -135,9 +131,11 @@ object DownloadHelper {
                 resolver.delete(uri, null, null)
                 throw e
             }
-        } else {
-            File(publicDownloadDir(context), fileName).outputStream().use(write)
+            return uri
         }
+        val file = File(publicDownloadDir(context), fileName)
+        file.outputStream().use(write)
+        return Uri.fromFile(file)
     }
 
     private fun guessMime(fileName: String, fallback: String): String {
@@ -178,6 +176,36 @@ object DownloadHelper {
         }
     }
 
+    private fun faceOf(activity: Activity): Cara? = (activity as? BrowserActivity)?.browserState?.cara
+
+    /** Asks for the file name: on Luna's own sheet, or with the plain dialog where there is none (web apps). */
+    private fun askName(
+        activity: Activity,
+        filename: String,
+        mimeType: String,
+        url: String,
+        size: Long,
+        exact: Boolean,
+        onName: (String) -> Unit,
+    ) {
+        val face = faceOf(activity)
+        if (face != null) return face.antesDeBajar(filename, mimeType, url, size) { onName(sanitizeFilename(it)) }
+        if (exact) return onName(filename)
+        (activity as LifecycleOwner).lifecycleScope.launch {
+            TextInputDialog(activity, "", activity.getString(R.string.dialog_title_download), filename).show()?.let(onName)
+        }
+    }
+
+    private fun notifyStarted(activity: Activity, fileName: String) =
+        faceOf(activity)?.empezoDescarga(fileName) ?: showShort(activity, R.string.toast_start_download)
+
+    /** The file was written by us, not by DownloadManager: list it with the other downloads. */
+    private fun notifySaved(activity: Activity, uri: Uri, fileName: String, mimeType: String, url: String) {
+        val face = faceOf(activity)
+        Bajadas.anotar(activity.applicationContext, -1, uri, fileName, Bajadas.tipoDe(fileName, mimeType), url, face?.paginaDeDescarga())
+        activity.runOnUiThread { face?.terminoDescarga(fileName) ?: showShort(activity, R.string.toast_downloadComplete) }
+    }
+
     @JvmStatic
     fun download(
         context: Context,
@@ -185,6 +213,7 @@ object DownloadHelper {
         contentDisposition: String,
         mimeType: String,
         webView: EBWebView? = null,
+        size: Long = -1,
     ) {
         val activity = context as Activity
         if (needGrantStoragePermission(activity)) {
@@ -205,45 +234,19 @@ object DownloadHelper {
             }
             val githubRawUrl = GithubUtil.rawUrlForBlobPage(webView.url)
             if (githubRawUrl != null) {
-                internalDownload(activity, githubRawUrl, mimeType, filename)
+                askName(activity, filename, mimeType, githubRawUrl, size, exact = true) { internalDownload(activity, githubRawUrl, mimeType, it) }
                 return
             }
             // Blob URLs never carry a real filename; the page URL is unreliable too.
             // Always confirm the name with the user before saving (unless the server
             // provided an explicit Content-Disposition).
-            if (hasExactFilename(contentDisposition)) {
-                downloadBlobUrl(activity, webView, url, filename, mimeType)
-            } else {
-                val title = context.getString(R.string.dialog_title_download)
-                (activity as LifecycleOwner).lifecycleScope.launch {
-                    val modifiedFilename = TextInputDialog(
-                        context,
-                        "",
-                        title,
-                        filename
-                    ).show()
-
-                    modifiedFilename?.let { downloadBlobUrl(activity, webView, url, it, mimeType) }
-                }
+            askName(activity, filename, mimeType, webView.url.orEmpty(), size, hasExactFilename(contentDisposition)) {
+                downloadBlobUrl(activity, webView, url, it, mimeType)
             }
             return
         }
 
-        if (hasExactFilename(contentDisposition)) {
-            internalDownload(activity, url, mimeType, filename)
-        } else {
-            val title = context.getString(R.string.dialog_title_download)
-            (activity as LifecycleOwner).lifecycleScope.launch {
-                val modifiedFilename = TextInputDialog(
-                    context,
-                    "",
-                    title,
-                    filename
-                ).show()
-
-                modifiedFilename?.let { internalDownload(activity, url, mimeType, it) }
-            }
-        }
+        askName(activity, filename, mimeType, url, size, hasExactFilename(contentDisposition)) { internalDownload(activity, url, mimeType, it) }
     }
 
     private fun downloadBlobUrl(
@@ -260,7 +263,7 @@ object DownloadHelper {
             fileName = sanitizeFilename(filename),
             fallbackMimeType = mimeType,
         )
-        showShort(activity, R.string.toast_start_download)
+        notifyStarted(activity, filename)
         webView.jsBridge.downloadBlobUrl(blobUrl, mimeType, downloadId)
     }
 
@@ -272,7 +275,7 @@ object DownloadHelper {
             fileName = sanitizeFilename(fileName),
             fallbackMimeType = mimeType,
         )
-        showShort(activity, R.string.toast_start_download)
+        activity.runOnUiThread { notifyStarted(activity, fileName) }
         return downloadId
     }
 
@@ -305,8 +308,8 @@ object DownloadHelper {
             if (useSupernoteStorage(activity)) {
                 writeBytesViaSupernote(activity, filename, effectiveMimeType, bytes)
             } else {
-                writeToPublicDownloads(activity, filename) { it.write(bytes) }
-                showShort(activity, R.string.toast_downloadComplete)
+                val saved = writeToPublicDownloads(activity, filename) { it.write(bytes) }
+                notifySaved(activity, saved, filename, effectiveMimeType, "")
             }
         } catch (e: Exception) {
             Log.w("browser", "Failed to save data URL: $e")
@@ -366,10 +369,8 @@ object DownloadHelper {
                         )
                     }
                 } else {
-                    writeToPublicDownloads(activity, pending.fileName) { it.write(bytes) }
-                    withContext(Dispatchers.Main) {
-                        showShort(activity, R.string.toast_downloadComplete)
-                    }
+                    val saved = writeToPublicDownloads(activity, pending.fileName) { it.write(bytes) }
+                    notifySaved(activity, saved, pending.fileName, effectiveMimeType, "")
                 }
             } catch (e: Exception) {
                 // The link already delivered its bytes at this point — only the local
@@ -391,12 +392,16 @@ object DownloadHelper {
     private fun hasExactFilename(contentDisposition: String): Boolean =
         parseContentDispositionFilename(contentDisposition) != null
 
+    /** Starts a failed download over, under the same name. */
+    fun retry(activity: Activity, url: String, mimeType: String, filename: String) = internalDownload(activity, url, mimeType, filename)
+
     private fun internalDownload(
         activity: Activity,
         url: String,
         mimeType: String,
         filename: String
     ) {
+        val face = faceOf(activity)
         val cookie = CookieManager.getInstance().getCookie(url)
         val userAgent = WebSettings.getDefaultUserAgent(activity)
         if (Uri.parse(url).host == null) {
@@ -409,7 +414,8 @@ object DownloadHelper {
                 addRequestHeader("User-Agent", userAgent)
                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 setTitle(filename)
-                setMimeType(mimeType)
+                setMimeType(Bajadas.tipoDe(filename, mimeType))
+                if (face?.soloConWifi == true) setAllowedOverMetered(false)
                 try {
                     setDestinationInExternalPublicDir(publicDownloadDirName(activity), filename)
                 } catch (e: Exception) {
@@ -417,8 +423,9 @@ object DownloadHelper {
                 }
             }
             val manager = activity.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            downloadFileId = manager.enqueue(request)
-            showShort(activity, R.string.toast_start_download)
+            val id = manager.enqueue(request)
+            Bajadas.anotar(activity.applicationContext, id, null, filename, mimeType, url, face?.paginaDeDescarga())
+            notifyStarted(activity, filename)
         } catch (e: Exception) {
             Log.w("browser", "DownloadManager failed, falling back to direct download: $e")
             directDownload(activity, url, cookie, userAgent, filename, mimeType)
@@ -433,7 +440,7 @@ object DownloadHelper {
         filename: String,
         mimeType: String
     ) {
-        showShort(activity, R.string.toast_start_download)
+        notifyStarted(activity, filename)
         (activity as LifecycleOwner).lifecycleScope.launch(Dispatchers.IO) {
             try {
                 val connection = URL(url).openConnection() as HttpURLConnection
@@ -457,12 +464,10 @@ object DownloadHelper {
                         writeBytesViaSupernote(activity, filename, mimeType, bytes)
                     }
                 } else {
-                    writeToPublicDownloads(activity, filename) { output ->
+                    val saved = writeToPublicDownloads(activity, filename) { output ->
                         connection.inputStream.use { input -> input.copyTo(output) }
                     }
-                    withContext(Dispatchers.Main) {
-                        showShort(activity, R.string.toast_downloadComplete)
-                    }
+                    notifySaved(activity, saved, filename, mimeType, url)
                 }
             } catch (e: Exception) {
                 Log.w("browser", "Direct download also failed: $e")
@@ -553,126 +558,21 @@ object DownloadHelper {
             .ifBlank { "download" }
     }
 
-    // True when this build declares REQUEST_INSTALL_PACKAGES (the playRelease
-    // manifest strips it). Declared is enough: with the permission in the
-    // manifest the system installer takes over, including the one-time
-    // "install unknown apps" grant flow on API 26+.
-    private fun hasInstallPackagesPermission(context: Context): Boolean = try {
-        context.packageManager
-            .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
-            .requestedPermissions
-            ?.contains(android.Manifest.permission.REQUEST_INSTALL_PACKAGES) == true
-    } catch (e: Exception) {
-        false
-    }
-
-    private fun downloadedLocalUri(manager: DownloadManager, id: Long): String? = try {
-        manager.query(DownloadManager.Query().setFilterById(id))?.use { cursor ->
-            if (cursor.moveToFirst()) {
-                cursor.getString(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_LOCAL_URI))
-            } else {
-                null
-            }
-        }
-    } catch (e: Exception) {
-        Log.w("browser", "Failed to query downloaded file uri: $e")
-        null
-    }
-
     fun createDownloadReceiver(activity: Activity): BroadcastReceiver {
         return object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (activity.isFinishing || downloadFileId == -1L) return
-
-                val downloadManager = activity.getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-                val mostRecentDownload: Uri =
-                    downloadManager.getUriForDownloadedFile(downloadFileId) ?: return
-                val mimeType: String? = downloadManager.getMimeTypeForDownloadedFile(downloadFileId)
-                val localUri = downloadedLocalUri(downloadManager, downloadFileId)
-                downloadFileId = -1L
-                val isApk = mimeType == Constants.MIME_TYPE_APK ||
-                    localUri?.endsWith(".apk", ignoreCase = true) == true
-                val fileIntent = when {
-                    // The system installer handles the rest, including walking the
-                    // user through the per-app "install unknown apps" grant.
-                    isApk && hasInstallPackagesPermission(activity) ->
-                        Intent(ACTION_VIEW).apply {
-                            // force the APK mime type: servers often send octet-stream
-                            setDataAndType(mostRecentDownload, Constants.MIME_TYPE_APK)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                    // Without REQUEST_INSTALL_PACKAGES (stripped from the Play build),
-                    // the package installer silently ignores install intents from this
-                    // app. Hand APKs to the system Downloads UI instead, so the Files
-                    // app the user taps the APK in becomes the install source.
-                    isApk ->
-                        Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                    else ->
-                        Intent(ACTION_VIEW).apply {
-                            setDataAndType(mostRecentDownload, mimeType)
-                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                }
-                DialogManager(activity).showOkCancelDialog(
-                    messageResId = R.string.toast_downloadComplete,
-                    okAction = {
-                        try {
-                            activity.startActivity(fileIntent)
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                            EBToast.show(activity, R.string.toast_error)
-                        }
-                    }
-                )
-            }
-        }
-    }
-
-    /**
-     * Download [url] under [fileName] without prompting. For data:image URLs (Android O+),
-     * defer to the SAF picker via [imagePickerLauncher]. For regular URLs, enqueue a
-     * DownloadManager request straight to the public Downloads directory.
-     */
-    fun saveFileWithName(
-        activity: Activity,
-        url: String,
-        fileName: String,
-        imagePickerLauncher: ActivityResultLauncher<Intent>,
-    ) {
-        if (url.startsWith("data:image")) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                BrowserUnit.saveImageFromUrl(url, imagePickerLauncher)
-            } else {
-                EBToast.show(activity, "Not supported dataUrl")
-            }
-            return
-        }
-        if (needGrantStoragePermission(activity)) return
-        val cookie = CookieManager.getInstance().getCookie(url)
-        val userAgent = WebSettings.getDefaultUserAgent(activity)
-        try {
-            val request = DownloadManager.Request(Uri.parse(url)).apply {
-                if (cookie != null) addRequestHeader("Cookie", cookie)
-                addRequestHeader("User-Agent", userAgent)
-                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                try {
-                    setDestinationInExternalPublicDir(publicDownloadDirName(activity), fileName)
-                } catch (e: Exception) {
-                    setDestinationUri(Uri.fromFile(File(publicDownloadDir(activity), fileName)))
+                if (activity.isFinishing) return
+                // The id comes from outside: it only counts if it is one of our own downloads,
+                // which are the only ones DownloadManager lets us see.
+                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1).takeIf { it > 0 } ?: return
+                (activity as LifecycleOwner).lifecycleScope.launch {
+                    val file = withContext(Dispatchers.IO) { Bajadas.una(activity.applicationContext, id) } ?: return@launch
+                    val done = file.estado == Bajadas.Estado.Lista
+                    faceOf(activity)?.terminoDescarga(file.nombre, done)
+                        ?: showShort(activity, if (done) R.string.toast_downloadComplete else R.string.error_download_link_invalid)
                 }
             }
-            (activity.getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-        } catch (e: Exception) {
-            // DownloadManager rejects custom public dirs (e.g. Supernote's "Document"),
-            // fall back to a direct HTTP download into the resolved folder.
-            Log.w("browser", "DownloadManager rejected destination, falling back: $e")
-            directDownload(activity, url, cookie, userAgent, fileName, "")
         }
-        ViewUnit.hideKeyboard(activity)
     }
 
     fun openDownloadFolder(activity: Activity) {

@@ -6,6 +6,14 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.material.MaterialTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.icons.Icons
@@ -147,4 +155,44 @@ private fun BookmarkMenuItem(
         modifier = Modifier.onGloballyPositioned { onPositioned(type, it) },
         cellWidth = cellWidth,
     ) { onClicked(type) }
+}
+
+@Composable
+private fun ContextMenuItem(
+    titleResId: Int,
+    showIcon: Boolean = false,
+    imageVector: ImageVector? = null,
+    iconResId: Int = 0,
+    isHovered: Boolean = false,
+    modifier: Modifier = Modifier,
+    cellWidth: Dp? = null,
+    onLongClicked: () -> Unit = {},
+    onClicked: () -> Unit = {},
+) {
+    Box(modifier) {
+        if (isHovered) {
+            // Top padding keeps the dot clear of the dialog border.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 2.dp)
+                    .size(6.dp)
+                    .background(MaterialTheme.colors.onBackground, shape = CircleShape)
+            )
+        }
+        MenuItem(
+            titleResId = titleResId,
+            iconResId = iconResId,
+            imageVector = imageVector,
+            isLargeType = true,
+            showIcon = showIcon,
+            cellWidth = cellWidth,
+            onLongClicked = onLongClicked,
+            onClicked = onClicked
+        )
+    }
+}
+
+enum class ContextMenuItemType {
+    NewTabForeground, NewTabBackground, SplitScreen, Edit, RefreshIcon, Delete,
 }

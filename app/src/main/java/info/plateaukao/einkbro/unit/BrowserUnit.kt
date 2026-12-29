@@ -78,11 +78,8 @@ object BrowserUnit : KoinComponent {
         contentDisposition: String,
         mimeType: String,
         webView: EBWebView? = null,
-    ) = DownloadHelper.download(context, url, contentDisposition, mimeType, webView)
-
-    var downloadFileId: Long
-        get() = DownloadHelper.downloadFileId
-        set(value) { DownloadHelper.downloadFileId = value }
+        size: Long = -1,
+    ) = DownloadHelper.download(context, url, contentDisposition, mimeType, webView, size)
 
     fun createDownloadReceiver(activity: Activity): BroadcastReceiver =
         DownloadHelper.createDownloadReceiver(activity)

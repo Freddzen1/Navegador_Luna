@@ -67,7 +67,7 @@ object Resorte {
 }
 
 /** Con «Quitar animaciones» puesto en Android. Lo que da vueltas sin fin se queda quieto en vez de parpadear. */
-private suspend fun sinAnimaciones() = currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f
+internal suspend fun sinAnimaciones() = currentCoroutineContext()[MotionDurationScale]?.scaleFactor == 0f
 
 /** Espera con el reloj de las animaciones, así sin animaciones tampoco hay espera. */
 suspend fun esperar(ms: Int) { if (ms > 0 && !sinAnimaciones()) animate(0f, 1f, animationSpec = tween(ms, easing = LinearEasing)) { _, _ -> } }

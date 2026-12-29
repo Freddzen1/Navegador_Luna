@@ -81,7 +81,7 @@ class Imagenes(private val context: Context, red: OkHttpClient) {
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
-    suspend fun guardar(i: Imagen): Boolean = withContext(Dispatchers.IO) {
+    suspend fun guardar(i: Imagen, url: String, pagina: String?): Boolean = withContext(Dispatchers.IO) {
         val r = context.contentResolver
         val ficha = ContentValues().apply {
             put(MediaStore.Images.Media.DISPLAY_NAME, nombreDe(i))
@@ -93,6 +93,7 @@ class Imagenes(private val context: Context, red: OkHttpClient) {
         runCatching {
             r.openOutputStream(sitio)!!.use { it.write(i.datos) }
             r.update(sitio, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null)
+            Bajadas.anotar(context, -1, sitio, nombreDe(i), i.tipo, url, pagina)
         }.onFailure { runCatching { r.delete(sitio, null, null) } }.isSuccess
     }
 

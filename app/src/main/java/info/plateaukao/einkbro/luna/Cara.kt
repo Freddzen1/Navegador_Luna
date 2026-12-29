@@ -1,7 +1,6 @@
 package info.plateaukao.einkbro.luna
 
 import android.app.Activity
-import android.app.DownloadManager
 import android.app.role.RoleManager
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -23,6 +22,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,6 +56,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
@@ -123,17 +124,24 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private val recuerdos = Recuerdos(activity.applicationContext, sp, red)
     private val logos = Logos(activity.applicationContext, red)
     private val imagenes = Imagenes(activity.applicationContext, red)
+    private val enlaces = Enlaces(activity, red)
     private val buscador = Buscador(activity, sugeridor, marcadores)
     private val puente = PuenteConLuna(activity.applicationContext)
 
     // ── Lo que se ve ─────────────────────────────────────────────────────
 
-    private enum class Pantalla { Buscar, Pestanas, Guardado, Historial, Ajustes }
+    private enum class Pantalla { Buscar, Pestanas, Guardado, Historial, Descargas, Ajustes }
 
     private sealed interface Abierta {
         data object Menu : Abierta
         data class DeAcceso(val indice: Int?, val nombre: String, val url: String) : Abierta
-        data class DeImagen(val url: String, val enlace: String?, val masDelEnlace: () -> Unit) : Abierta
+        data class DeImagen(val url: String, val enlace: String?) : Abierta
+        data class DeEnlace(val url: String, val elegirTexto: (() -> Unit)?) : Abierta
+        data class VistaPrevia(val url: String, val titulo: String) : Abierta
+        data class PorBajar(val datos: DatosPorBajar, val seguir: (String) -> Unit) : Abierta
+        data class DeArchivo(val d: Descarga) : Abierta
+        data class DeNombre(val d: Descarga) : Abierta
+        data object DeDescargas : Abierta
         data class Pregunta(val que: String, val detalle: String, val si: String, val hacer: () -> Unit) : Abierta
     }
 
@@ -142,6 +150,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private var imagen by mutableStateOf(DatosDeImagen(null, "", ""))
     private var traida: Deferred<Imagenes.Imagen?>? = null
     private var lensDesde = 0L
+    private var enlace by mutableStateOf(DatosDeEnlace("", ""))
+    private var destino: Deferred<String>? = null
 
     /** La página tal como se veía al abrir las pestañas, para que se encoja hasta su tarjeta. */
     private var vuelo: ImageBitmap? = null
@@ -153,7 +163,9 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private var encontrar by mutableStateOf<String?>(null)
     private var cual by mutableIntStateOf(0)
     private var cuantos by mutableIntStateOf(0)
-    private var aviso by mutableStateOf<String?>(null)
+    private var aviso by mutableStateOf<Aviso?>(null)
+
+    private class Aviso(val texto: String, val boton: String?, val hacer: () -> Unit)
 
     private var vista by mutableStateOf<EBWebView?>(null)
     private var url by mutableStateOf("")
@@ -175,6 +187,14 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private var favoritos by mutableStateOf(emptyList<Pagina>())
     private var esFavorita by mutableStateOf(false)
     private var dictado by mutableStateOf("")
+
+    private var descargas by mutableStateOf(DatosDeDescargas(emptyList(), "", ""))
+    private var fichas = emptyMap<Long, Bajadas.Ficha>()
+    private val fotos = HashMap<String, ImageBitmap?>()
+    private var vigia: Job? = null
+    private var preguntarAntes by mutableStateOf(sp.getBoolean(K_PREGUNTAR, true))
+    var soloConWifi by mutableStateOf(sp.getBoolean(K_SOLO_WIFI, false))
+        private set
 
     private val platicas = mutableStateMapOf<Int, Platica>()
     private val suelta = Platica(puente, scope)
@@ -239,7 +259,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             acomodar(null)
             val p = platicas[v.album.id]
             if (!cambio) p?.soltarMarcas()
-            if (panel != null && panel !== suelta) panel = p
+            if (panel != null && panel !== suelta && panel?.aparte == null) panel = p
             if (enInicio && !eraInicio) cargarInicio()
             if (enInicio) colorDePagina = Paleta.colores(activity, config.isAppDarkMode(activity)).fondo.toArgb()
             if (cambio && !enInicio) { leerColor(v); mirarPie() }
@@ -419,9 +439,10 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         refrescar()
     }
 
-    private fun decir(que: String) {
-        aviso = que
-        scope.launch { delay(2600); if (aviso == que) aviso = null }
+    private fun decir(que: String, boton: String? = null, hacer: () -> Unit = {}) {
+        val este = Aviso(que, boton, hacer)
+        aviso = este
+        scope.launch { delay(if (boton == null) 2600 else 4500); if (aviso === este) aviso = null }
     }
 
     private fun lanzar(i: Intent) = runCatching { activity.startActivity(i) }
@@ -443,11 +464,11 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     }
 
     /** Al dejar apretada una imagen de la página. */
-    fun verImagen(url: String, enlace: String?, masDelEnlace: () -> Unit) {
+    fun verImagen(url: String, enlace: String?) {
         val v = vista ?: return
         val pagina = this.url
         imagen = DatosDeImagen(null, titulo.ifBlank { "Imagen" }, sitioDe(pagina), enlace?.let { sitioDe(it) + (Uri.parse(it).path.orEmpty().trimEnd('/')) })
-        val esta = Abierta.DeImagen(url, enlace, masDelEnlace)
+        val esta = Abierta.DeImagen(url, enlace)
         hoja = esta
         v.evaluateJavascript(QUE_ES.replace("DIRECCION", JSONObject.quote(url))) { r ->
             val dice = runCatching { JSONTokener(r).nextValue() as? String }.getOrNull()
@@ -474,12 +495,12 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 if (respuesta == null) decir("No pude mandar esa imagen a Lens") else otraPestana(respuesta)
             }
             DeImagen.Guardar -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) DownloadHelper.download(activity, h.url, "", "image/*", vista)
-            else conLaImagen { decir(if (imagenes.guardar(it)) "Guardada en tu galería" else "No pude guardarla") }
+            else conLaImagen { if (imagenes.guardar(it, h.url, paginaDeDescarga())) decir("Guardada en tu galería", "Ver", ::verDescargas) else decir("No pude guardarla") }
             DeImagen.Compartir -> conLaImagen { lanzar(Intent.createChooser(imagenes.paraMandar(it), "Compartir imagen")) }
             DeImagen.Abrir -> otraPestana(h.url)
             DeImagen.Copiar -> ShareUtil.copyToClipboard(activity, h.url)
             DeImagen.AbrirEnlace -> h.enlace?.let(::otraPestana)
-            DeImagen.MasDelEnlace -> h.masDelEnlace()
+            DeImagen.MasDelEnlace -> h.enlace?.let { verEnlace(it) }
         }
     }
 
@@ -493,6 +514,204 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         refrescar()
     }
 
+    // ── Los enlaces ──────────────────────────────────────────────────────
+
+    /** Al dejar apretado un enlace de la página. */
+    fun verEnlace(url: String, elegirTexto: (() -> Unit)? = null) {
+        val v = vista ?: return
+        esconderTeclado()
+        val adentro = enlaces.directo(url)
+        val rodeo = adentro == null && enlaces.esRodeo(url)
+        val deEntrada = adentro ?: url
+        val esPagina = deEntrada.startsWith("http")
+        enlace = DatosDeEnlace(
+            if (rodeo) "Enlace" else sitioDe(deEntrada).ifBlank { deEntrada }, if (rodeo) "Viendo a dónde lleva…" else enCorto(deEntrada),
+            marcadores.getCachedFaviconBitmapBy(deEntrada)?.takeUnless { rodeo }?.asImageBitmap(), esPagina, elegirTexto != null,
+        )
+        val esta = Abierta.DeEnlace(url, elegirTexto)
+        hoja = esta
+        v.evaluateJavascript(QUE_DICE.replace("DIRECCION", JSONObject.quote(url))) { r ->
+            val dice = runCatching { JSONTokener(r).nextValue() as? String }.getOrNull()
+            if (hoja === esta && !dice.isNullOrBlank()) enlace = enlace.copy(titulo = dice)
+        }
+        destino = scope.async { if (rodeo) enlaces.averiguar(url) ?: url else deEntrada }.also { t ->
+            scope.launch {
+                val u = t.await()
+                val icono = if (esPagina) marcadores.findFaviconBitmapByAsync(u)?.asImageBitmap() else null
+                if (hoja === esta) enlace = enlace.copy(direccion = enCorto(u), icono = icono, titulo = if (enlace.titulo == "Enlace") sitioDe(u) else enlace.titulo)
+            }
+        }
+    }
+
+    /** «paramovivo.ec/aves/condor», como se lee mejor. */
+    private fun enCorto(u: String): String =
+        if (u.startsWith("http")) sitioDe(u) + Uri.decode(Uri.parse(u).encodedPath.orEmpty()).trimEnd('/') else Uri.decode(u)
+
+    private fun pedirDeEnlace(h: Abierta.DeEnlace, que: DeEnlace) {
+        hoja = null
+        val dice = enlace.titulo
+        val incognito = vista?.incognito == true
+        if (que == DeEnlace.ElegirTexto) { h.elegirTexto?.invoke(); return }
+        scope.launch {
+            val u = destino?.await() ?: h.url
+            when (que) {
+                DeEnlace.Pestana -> otraPestana(u)
+                DeEnlace.DeFondo -> {
+                    activity.tabManager.addAlbum(dice, u, foreground = false, incognito = incognito)
+                    refrescar()
+                    val nueva = albumes.albums.value.lastOrNull { it !== vista?.album }?.id
+                    decir("Se abrió de fondo", "Ver") { nueva?.let(::mostrarPestana) }
+                }
+                DeEnlace.Incognito -> { activity.tabManager.addAlbum("", u, incognito = true); refrescar() }
+                DeEnlace.Luna -> resumir(u, dice)
+                DeEnlace.VistaPrevia -> hoja = Abierta.VistaPrevia(u, dice)
+                DeEnlace.Compartir -> IntentUnit.share(activity, dice, u)
+                DeEnlace.Copiar -> ShareUtil.copyToClipboard(activity, u)
+                DeEnlace.ParaDespues -> {
+                    decir("Guardando la página")
+                    val escondida = enlaces.abrirEscondida(u, incognito)
+                    if (escondida == null) decir("No pude abrir esa página")
+                    else activity.fileHandlingDelegate.savePageForLater(escondida, dice, u) { bien ->
+                        escondida.destroy()
+                        if (bien) decir("Guardada para después", "Ver") { verGuardado(0) } else decir("No pude guardarla")
+                    }
+                }
+                DeEnlace.Descargar -> {
+                    val v = vista
+                    val a = enlaces.queEs(u, url, v?.settings?.userAgentString.orEmpty())
+                    DownloadHelper.download(activity, a.url, a.disposicion, a.tipo, null, a.largo)
+                }
+                DeEnlace.AbrirAfuera -> lanzar(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(u)), "Abrir con"))
+                DeEnlace.ElegirTexto -> Unit
+            }
+        }
+    }
+
+    /** Luna lee la página de un enlace y la resume aquí mismo. La charla de esta pestaña queda como estaba. */
+    private fun resumir(u: String, dice: String) {
+        val incognito = vista?.incognito == true
+        val p = Platica(puente, scope, Platica.Aparte(dice, u) { enlaces.abrirEscondida(u, incognito) })
+        encontrar = null
+        panel = p
+        puente.conectar()
+        p.enviar("Resúmeme «$dice»", null)
+    }
+
+    // ── Descargas ────────────────────────────────────────────────────────
+
+    fun verDescargas() {
+        if (panel != null) cerrarPanel() else esconderTeclado()
+        hoja = null
+        scope.launch {
+            mirarDescargas()
+            pantalla = Pantalla.Descargas
+            vigilarDescargas()
+        }
+    }
+
+    private suspend fun mirarDescargas(): Boolean {
+        val lista = withContext(Dispatchers.IO) { Bajadas.lista(activity.applicationContext) }
+        fichas = lista.associateBy { it.id }
+        val total = withContext(Dispatchers.IO) { Bajadas.espacioTotal() }
+        val listas = lista.filter { it.estado == Bajadas.Estado.Lista }
+        fun pintar() { descargas = DatosDeDescargas(lista.map(::comoDescarga), Bajadas.peso(listas.sumOf { it.peso }), Bajadas.peso(total, fino = true)) }
+        pintar()
+        val sinFoto = listas.filter { (it.clase == Clase.Imagen || it.clase == Clase.Video) && it.uri.toString() !in fotos }.take(60)
+        if (sinFoto.isNotEmpty()) scope.launch {
+            for (f in sinFoto) fotos[f.uri.toString()] = withContext(Dispatchers.IO) { Bajadas.foto(activity.applicationContext, f) }?.asImageBitmap()
+            if (fichas.values.any { it in lista }) pintar()
+        }
+        return lista.any { it.estado != Bajadas.Estado.Lista && it.estado != Bajadas.Estado.Fallo }
+    }
+
+    /** Mientras algo baja y se está mirando, la lista se pone al día sola. */
+    private fun vigilarDescargas() {
+        vigia?.cancel()
+        vigia = scope.launch { while (pantalla == Pantalla.Descargas && mirarDescargas()) delay(700) }
+    }
+
+    private fun comoDescarga(f: Bajadas.Ficha): Descarga {
+        val baja = f.estado != Bajadas.Estado.Lista && f.estado != Bajadas.Estado.Fallo
+        val total = Bajadas.peso(f.peso)
+        val va = Bajadas.peso(f.llegaron, fino = true).let { if (it.substringAfter(' ') == total.substringAfter(' ')) it.substringBefore(' ') else it }
+        return Descarga(
+            f.id, f.nombre, f.clase,
+            when (f.estado) {
+                Bajadas.Estado.PorEmpezar -> "Por empezar"
+                Bajadas.Estado.Esperando -> if (soloConWifi) "Esperando wifi" else "Esperando internet"
+                Bajadas.Estado.Bajando -> if (f.peso > 0) "$va de $total" else Bajadas.peso(f.llegaron, fino = true)
+                else -> total
+            },
+            sitioDe(f.pagina ?: f.url), grupoDe(f.hora, DIA), fotos[f.uri.toString()],
+            if (baja) (if (f.peso > 0) f.llegaron.toFloat() / f.peso else 0f) else null, f.estado == Bajadas.Estado.Fallo, f.pagina != null,
+        )
+    }
+
+    /** De qué página sale lo que se está bajando. Las de incógnito no se anotan. */
+    fun paginaDeDescarga(): String? = url.takeIf { it.startsWith("http") && vista?.incognito != true }
+
+    /** Antes de bajar algo, la hoja que dice qué es y deja cambiarle el nombre. */
+    fun antesDeBajar(nombre: String, tipo: String, de: String, largo: Long, seguir: (String) -> Unit) {
+        if (!preguntarAntes) return seguir(nombre)
+        esconderTeclado()
+        val clase = Bajadas.claseDe(nombre, Bajadas.tipoDe(nombre, tipo))
+        hoja = Abierta.PorBajar(DatosPorBajar(nombre, clase, if (largo > 0) Bajadas.peso(largo) else "", sitioDe(de).ifBlank { sitioDe(url) }), seguir)
+    }
+
+    fun empezoDescarga(nombre: String) {
+        if (pantalla == Pantalla.Descargas) vigilarDescargas() else decir("Bajando $nombre", "Ver", ::verDescargas)
+    }
+
+    fun terminoDescarga(nombre: String, bien: Boolean = true) {
+        when {
+            pantalla == Pantalla.Descargas -> vigilarDescargas()
+            bien -> decir("$nombre ya está", "Ver", ::verDescargas)
+            else -> decir("No se pudo bajar $nombre", "Ver", ::verDescargas)
+        }
+        if (enInicio) cargarInicio()
+    }
+
+    private val deDescargas = object : AccionesDeDescargas {
+        override fun volver() { cerrarPantalla(); if (enInicio) cargarInicio() }
+        override fun ajustes() { hoja = Abierta.DeDescargas }
+        override fun opciones(d: Descarga) { hoja = Abierta.DeArchivo(d) }
+        override fun parar(d: Descarga) = quitarDescarga(d)
+        override fun abrir(d: Descarga) {
+            val f = fichas[d.id] ?: return
+            if (!d.fallo) { Bajadas.abrir(activity, f)?.let { lanzar(it) }; return }
+            quitarDescarga(d)
+            DownloadHelper.retry(activity, f.url, f.tipo, f.nombre)
+        }
+    }
+
+    private fun quitarDescarga(d: Descarga) {
+        val f = fichas[d.id] ?: return
+        scope.launch { withContext(Dispatchers.IO) { Bajadas.borrar(activity.applicationContext, f) }; vigilarDescargas() }
+    }
+
+    private fun pedirDeArchivo(d: Descarga, que: ConArchivo) {
+        hoja = null
+        val f = fichas[d.id] ?: return
+        when (que) {
+            ConArchivo.Abrir -> deDescargas.abrir(d)
+            ConArchivo.Compartir -> Bajadas.compartir(activity, f)?.let { lanzar(Intent.createChooser(it, "Compartir archivo")) }
+            ConArchivo.Nombre -> hoja = Abierta.DeNombre(d)
+            ConArchivo.Pagina -> f.pagina?.let(::otraPagina)
+            ConArchivo.Borrar -> if (d.fallo) quitarDescarga(d) else hoja = Abierta.Pregunta("¿Borro ${d.nombre}?", "Se borra del celular, no solo de esta lista.", "Borrar") { quitarDescarga(d) }
+        }
+    }
+
+    private fun otraPagina(direccion: String) { cerrarPantalla(); otraPestana(direccion) }
+
+    private fun cambiarNombre(d: Descarga, nombre: String) {
+        val f = fichas[d.id] ?: return
+        scope.launch {
+            val bien = withContext(Dispatchers.IO) { Bajadas.renombrar(activity.applicationContext, f, nombre) }
+            if (!bien) decir("No pude cambiarle el nombre")
+            vigilarDescargas()
+        }
+    }
+
     // ── Datos ────────────────────────────────────────────────────────────
 
     private fun cargarInicio() = scope.launch {
@@ -501,7 +720,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             DatosDeInicio(
                 fase = Fase(System.currentTimeMillis()),
                 paraDespues = runCatching { marcadores.database.savedPageDao().getAllSavedPagesAsync().size }.getOrDefault(0),
-                descargas = recuerdos.descargasListas(),
+                descargas = Bajadas.cuantas(activity.applicationContext),
                 accesos = accesos.map { if (it.icono != null) it else it.copy(imagen = marcadores.findFaviconBitmapBy(it.url)?.asImageBitmap()) },
                 sigue = recuerdos.sigue(),
             )
@@ -594,9 +813,18 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         if (!pregunta.isNullOrBlank()) p.enviar(pregunta, v.takeIf { !enInicio })
     }
 
+    /** Luna traduce la página, o el pedazo que se eligió. */
+    fun traducir(trozo: String? = null) {
+        if (enInicio && trozo == null) return
+        abrirLuna()
+        panel?.traducir(vista?.takeIf { !enInicio }, trozo)
+    }
+
     private fun cerrarPanel() {
         esconderTeclado()
         callar()
+        // La charla sobre un enlace se va con su panel; las de las pestañas siguen por debajo.
+        panel?.takeIf { it.aparte != null && it.ocupada }?.parar()
         panel = null
         barraVisible = true
         panelGrande = false
@@ -706,7 +934,9 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             }
             Orden.Compartir -> IntentUnit.share(activity, titulo, url)
             Orden.Bloqueador -> alternarBloqueador()
-            Orden.ParaDespues -> activity.savePageForLater()
+            Orden.ParaDespues -> activity.fileHandlingDelegate.savePageForLater(v, titulo.ifBlank { sitioDe(url) }, url) { bien ->
+                if (bien) decir("Guardada para después", "Ver") { verGuardado(0) } else decir("No pude guardarla")
+            }
             Orden.Encontrar -> buscarEnPagina()
             Orden.Lectura -> activity.toggleReaderMode()
             Orden.Escritorio -> {
@@ -720,7 +950,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 v.initPreferences()
                 v.reload()
             }
-            Orden.Traducir -> activity.dispatch(BrowserAction.ShowTranslation)
+            Orden.Traducir -> traducir()
             Orden.Pdf -> activity.dispatch(BrowserAction.SavePdf)
             Orden.AgregarAlInicio -> hoja = Abierta.DeAcceso(null, titulo.take(14).trim().ifBlank { sitioDe(url) }, url)
             Orden.AbrirAfuera -> lanzar(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Abrir con"))
@@ -729,8 +959,6 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             Orden.Ajustes -> pantalla = Pantalla.Ajustes
         }
     }
-
-    private fun verDescargas() = lanzar(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
     private fun borrarDatos() = scope.launch {
         historial.clearHistory()
@@ -799,18 +1027,23 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                     Pantalla.Pestanas -> PantallaDePestanas(pestanas(), dePestanas, arriba, barras, foto, aPagina = enPagina)
                     Pantalla.Guardado -> PantallaDeGuardado(favoritos, paginas, ladoDeGuardado, { l -> ladoDeGuardado = l }, deListas, albumes.albums.value.size, arriba, barras)
                     Pantalla.Historial -> PantallaDeHistorial(paginas, deListas, albumes.albums.value.size, arriba, barras)
+                    Pantalla.Descargas -> PantallaDeDescargas(descargas, deDescargas, arriba, barras)
                     Pantalla.Ajustes -> Ajustes(arriba, barras)
                 }
             }
             Escena(panel, clave = { 1 }) { PanelDeLuna(datosDelPanel(it), dePanel, alto, arriba, conTeclado, dictado) }
             Escena(hoja, clave = { it::class }) { Hojas(it, alto, conTeclado) }
             Escena(aviso, clave = { 1 }) {
-                Texto(
-                    it, 15.0, c.fondo,
+                Row(
                     Modifier.align(Alignment.BottomCenter).padding(24.dp, 0.dp, 24.dp, conTeclado + 110.dp)
-                        .despide().entra(0, 20.dp, .8f).background(c.texto, CircleShape).padding(20.dp, 12.dp),
-                    500, 2, alinea = TextAlign.Center,
-                )
+                        .despide().entra(0, 20.dp, .8f).background(c.texto, CircleShape).padding(20.dp, 0.dp, if (it.boton == null) 20.dp else 6.dp, 0.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Texto(it.texto, 15.0, c.fondo, Modifier.weight(1f, false).padding(vertical = 12.dp), 500, 2, alinea = TextAlign.Center)
+                    if (it.boton != null) Texto(
+                        it.boton, 15.0, c.priCaja, Modifier.toque(CircleShape) { aviso = null; it.hacer() }.padding(14.dp, 12.dp), 700, 1,
+                    )
+                }
             }
         }
     }
@@ -846,6 +1079,19 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 if (h.indice == null && !enInicio) decir("Ya está en tu inicio")
             }
             is Abierta.DeImagen -> HojaDeImagen(imagen, alto, abajo, alCerrar = cerrar) { pedirDeImagen(h, it) }
+            is Abierta.DeEnlace -> HojaDeEnlace(enlace, alto, abajo, alCerrar = cerrar) { pedirDeEnlace(h, it) }
+            is Abierta.VistaPrevia -> HojaDeVistaPrevia(h.titulo, sitioDe(h.url), alto, abajo, cerrar, { hoja = null; otraPestana(h.url) }) { donde ->
+                val incognito = remember { vista?.incognito == true }
+                AndroidView({ enlaces.aparte(incognito).apply { loadUrl(h.url) } }, donde, onRelease = { it.destroy() })
+            }
+            is Abierta.PorBajar -> HojaDeNombre(h.datos, "¿Descargar este archivo?", "Ahora no", "Descargar", alto, abajo, cerrar) { cerrar(); h.seguir(it) }
+            is Abierta.DeArchivo -> HojaDeArchivo(h.d, alto, abajo, cerrar) { pedirDeArchivo(h.d, it) }
+            is Abierta.DeNombre -> HojaDeNombre(DatosPorBajar(h.d.nombre, h.d.clase, h.d.peso, h.d.sitio, h.d.foto), "Cambiar el nombre", "Cancelar", "Listo", alto, abajo, cerrar) { cerrar(); cambiarNombre(h.d, it) }
+            Abierta.DeDescargas -> HojaDeAjustesDeDescargas(
+                preguntarAntes, soloConWifi, alto, abajo, cerrar,
+                { preguntarAntes = !preguntarAntes; sp.edit { putBoolean(K_PREGUNTAR, preguntarAntes) } },
+                { soloConWifi = !soloConWifi; sp.edit { putBoolean(K_SOLO_WIFI, soloConWifi) } },
+            )
             is Abierta.Pregunta -> HojaDePregunta(h.que, h.detalle, h.si, alto, abajo, cerrar) { cerrar(); h.hacer() }
         }
     }
@@ -1039,7 +1285,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         override fun leerEnVoz(m: Mensaje) = this@Cara.leerEnVoz(m.texto)
         override fun repetir() { panel?.repetir(vista.takeIf { panel !== suelta }) }
         override fun guardarNota(m: Mensaje) {
-            val pie = if (panel === suelta) "" else "\n\n$titulo\n$url"
+            val pie = panel?.aparte?.let { "\n\n${it.titulo}\n${it.url}" } ?: if (panel === suelta) "" else "\n\n$titulo\n$url"
             lanzar(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, m.texto + pie), "Guardar como nota"))
         }
         override fun irAlPunto(n: Int) {
@@ -1048,9 +1294,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         }
         override fun masCosas() {
             hoja = Abierta.Pregunta("¿Empezamos de nuevo?", "Se borra esta charla con Luna.", "Empezar") {
-                val v = vista
-                if (panel === suelta || v == null) suelta.vaciar() else platicas[v.album.id]?.vaciar()
-                v?.evaluateJavascript("(${info.plateaukao.einkbro.unit.HelperUnit.loadAssetFile("luna_marcas.js").trim()})([])", null)
+                panel?.vaciar()
+                vista?.evaluateJavascript("(${info.plateaukao.einkbro.unit.HelperUnit.loadAssetFile("luna_marcas.js").trim()})([])", null)
             }
         }
         override fun resolverAviso() {
@@ -1093,12 +1338,18 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         override fun acerca() = IntentUnit.gotoSettings(activity, SettingRoute.About)
     }
 
-    private companion object {
-        const val K_DEL_FONDO = "luna_colores_del_fondo"
-        const val GOOGLE = "com.google.android.googlequicksearchbox"
+    companion object {
+        /** Con esto en el intent, el navegador se abre en Descargas. */
+        const val VER_DESCARGAS = "luna_ver_descargas"
+
+        private val DIA get() = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es"))
+        private const val K_PREGUNTAR = "luna_descargas_preguntar"
+        private const val K_SOLO_WIFI = "luna_descargas_solo_wifi"
+        private const val K_DEL_FONDO = "luna_colores_del_fondo"
+        private const val GOOGLE = "com.google.android.googlequicksearchbox"
 
         /** Cómo llama la página a una imagen: su descripción o su pie de foto. */
-        val QUE_ES = """
+        private val QUE_ES = """
             (function (u) {
               var i = Array.from(document.images).find(function (e) { return e.currentSrc === u || e.src === u; });
               if (!i) return '';
@@ -1106,15 +1357,29 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
               return (i.alt || i.title || (p ? p.innerText : '')).trim().replace(/\s+/g, ' ').slice(0, 140);
             })(DIRECCION)
         """.trimIndent()
-        val BUSCADORES = linkedMapOf(
+        /** El título de un enlace: su encabezado si trae uno, o su línea más larga (las otras suelen ser el sitio o la fecha). */
+        private val QUE_DICE = """
+            (function (u) {
+              var a = Array.from(document.querySelectorAll('a[href]')).filter(function (e) { return e.href === u; }), dice = '';
+              for (var i = 0; i < a.length && !dice; i++) {
+                var h = a[i].querySelector('h1,h2,h3,h4,[role=heading]');
+                dice = h && h.innerText.trim() || '';
+              }
+              for (i = 0; i < a.length && !dice; i++) {
+                dice = a[i].innerText.split('\n').map(function (l) { return l.trim(); }).sort(function (x, y) { return y.length - x.length; })[0] || a[i].getAttribute('aria-label') || a[i].title || '';
+              }
+              return dice.replace(/\s+/g, ' ').slice(0, 140);
+            })(DIRECCION)
+        """.trimIndent()
+        private val BUSCADORES = linkedMapOf(
             "Google" to SearchEngine.GOOGLE, "DuckDuckGo" to SearchEngine.DUCKDUCKGO, "Bing" to SearchEngine.BING,
             "Startpage" to SearchEngine.STARTPAGE, "Ecosia" to SearchEngine.ECOSIA,
         )
 
-        fun esInicio(u: String) = u.isBlank() || u == BrowserUnit.URL_ABOUT_BLANK || u.startsWith(Constants.START_PAGE_URL)
+        private fun esInicio(u: String) = u.isBlank() || u == BrowserUnit.URL_ABOUT_BLANK || u.startsWith(Constants.START_PAGE_URL)
 
         /** El color de arriba de la página: el que ella pide, o el de su fondo. */
-        val COLOR = """
+        private val COLOR = """
             (function () {
               var t = document.createElement('i'), m = Array.from(document.querySelectorAll('meta[name="theme-color"]'))
                 .find(function (e) { return !e.media || matchMedia(e.media).matches; });
@@ -1131,7 +1396,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         """.trimIndent()
 
         /** ¿Hay algo fijo al pie de la página, o la página entera cabe en la pantalla? */
-        val PIE = """
+        private val PIE = """
             (function () {
               var d = document.scrollingElement || document.documentElement;
               if (d.scrollHeight <= innerHeight + HOLGURA) return true;
@@ -1147,7 +1412,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             })()
         """.trimIndent()
 
-        val PORTADA = """
+        private val PORTADA = """
             (function () {
               var m = document.querySelector('meta[property="og:image"],meta[name="og:image"],meta[name="twitter:image"]');
               return m && m.content ? new URL(m.content, location.href).href : '';

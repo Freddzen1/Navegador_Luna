@@ -248,24 +248,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     }
 
     private val contextMenuDelegate: ContextMenuDelegate by lazy {
-        ContextMenuDelegate(
-            activity = this,
-            config = config,
-            state = browserState,
-            ttsViewModel = ttsViewModel,
-            addAlbum = { title, url, foreground -> addAlbum(title, url, foreground) },
-            prepareRecord = { prepareRecord() },
-            saveBookmark = { url, title -> saveBookmark(url, title) },
-            toggleSplitScreen = { url -> toggleSplitScreen(url) },
-            summarizeLinkContent = { url -> aiChatDelegate.summarizeLinkContent(url) },
-            translateImage = { url -> translationDelegate.translateImage(url) },
-            translateAllImages = { url -> translationDelegate.translateAllImages(url) },
-            saveFile = { url, fileName ->
-                info.plateaukao.einkbro.unit.DownloadHelper.saveFileWithName(
-                    this, url, fileName, fileHandlingDelegate.saveImageFilePickerLauncher,
-                )
-            },
-        )
+        ContextMenuDelegate(activity = this, config = config, state = browserState)
     }
 
     private val inputBarDelegate: InputBarDelegate by lazy {
@@ -960,7 +943,15 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             binding.contentSeparator.visibility = GONE
             fabImageViewController.hide()
             browserState.cara = Cara(this, albumViewModel).also { it.poner() }
+            showDownloadsIfAsked(intent)
         }
+    }
+
+    /** From the notification of a download in progress. */
+    private fun showDownloadsIfAsked(intent: Intent) {
+        if (!intent.getBooleanExtra(Cara.VER_DESCARGAS, false)) return
+        intent.removeExtra(Cara.VER_DESCARGAS)
+        browserState.cara?.verDescargas()
     }
 
     private fun initDownloadReceiver() {
@@ -986,6 +977,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             browserState.cara?.despejar()
         }
         dispatchIntent(intent)
+        showDownloadsIfAsked(intent)
     }
 
     override fun onResume() {

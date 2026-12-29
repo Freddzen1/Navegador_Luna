@@ -15,7 +15,7 @@ class EBDownloadListener(private val webView: EBWebView) : DownloadListener {
     ) {
         val context = webView.context
         if (context is Activity) {
-            download(context, url, contentDisposition, mimeType, webView)
+            download(context, url, contentDisposition, mimeType, webView, contentLength)
         }
     }
 }

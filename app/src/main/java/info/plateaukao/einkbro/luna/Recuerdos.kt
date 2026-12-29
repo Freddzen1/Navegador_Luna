@@ -1,6 +1,5 @@
 package info.plateaukao.einkbro.luna
 
-import android.app.DownloadManager
 import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Bitmap
@@ -133,13 +132,6 @@ class Recuerdos(private val context: Context, private val sp: SharedPreferences,
     private fun guardar(foto: Bitmap, f: File) {
         runCatching { f.outputStream().use { foto.compress(Bitmap.CompressFormat.WEBP, 82, it) } }
     }
-
-    // ── Descargas ────────────────────────────────────────────────────────
-
-    fun descargasListas(): Int = runCatching {
-        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        dm.query(DownloadManager.Query().setFilterByStatus(DownloadManager.STATUS_SUCCESSFUL)).use { it.count }
-    }.getOrDefault(0)
 
     companion object {
         private const val K_ACCESOS = "luna_accesos"

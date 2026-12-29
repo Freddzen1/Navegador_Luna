@@ -412,10 +412,6 @@ class ChromeSetupDelegate(
             override fun onSwipeLeft() = gestureHandler.handle(config.touch.multitouchLeft)
             override fun onLongPressMove(motionEvent: MotionEvent) {
                 super.onLongPressMove(motionEvent)
-                if (config.touch.enableDragUrlToAction && contextMenuDelegate.isInLongPressMode && contextMenuDelegate.activeContextMenuDialog != null) {
-                    contextMenuDelegate.activeContextMenuDialog?.updateHoveredItem(motionEvent.rawX, motionEvent.rawY)
-                    return
-                }
                 if (longPressStartPoint == null) {
                     longPressStartPoint = Point(motionEvent.x.toInt(), motionEvent.y.toInt())
                     return
@@ -425,14 +421,6 @@ class ChromeSetupDelegate(
                 ) {
                     actionModeDelegate.actionModeViewRef?.visibility = INVISIBLE
                     longPressStartPoint = null
-                }
-            }
-            override fun onMoveDone(motionEvent: MotionEvent) {
-                if (contextMenuDelegate.isInLongPressMode && contextMenuDelegate.activeContextMenuDialog != null) {
-                    contextMenuDelegate.activeContextMenuDialog?.onFingerLifted()
-                    contextMenuDelegate.activeContextMenuDialog = null
-                    contextMenuDelegate.isInLongPressMode = false
-                    return
                 }
             }
         }
