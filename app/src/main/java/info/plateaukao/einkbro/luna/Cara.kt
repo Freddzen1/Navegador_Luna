@@ -153,6 +153,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private val platicas = mutableStateMapOf<Int, Platica>()
     private val suelta = Platica(puente, scope)
 
+    private var descanso: Job? = null
     private val capa = ComposeView(activity)
 
     fun poner() {
@@ -246,6 +247,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     fun alternarBarra() { barraVisible = !barraVisible }
 
     fun alVolverALaApp() {
+        descanso?.cancel()
         bordes()
         if (enInicio) cargarInicio()
         if (panel != null) puente.conectar()
@@ -253,6 +255,11 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     fun alSalir() {
         vista?.let(::recordar)
+        // Si no vuelves en un rato, la app de Luna queda libre para que Android la cierre.
+        descanso = scope.launch {
+            do delay(120_000) while (panel?.ocupada == true)
+            puente.desconectar()
+        }
     }
 
     fun alCerrar() {
@@ -742,6 +749,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 Paleta.delFondo.value, Paleta.puedeDelFondo,
                 when (puente.estado) {
                     PuenteConLuna.Estado.Lista -> "Conectada, con ${puente.modelo}"
+                    PuenteConLuna.Estado.Dormida -> "Conectada, despierta cuando le hablas"
                     PuenteConLuna.Estado.Cargando -> "Conectada, cargando su modelo"
                     PuenteConLuna.Estado.SinModelo -> "Conectada, le falta elegir un modelo"
                     PuenteConLuna.Estado.SinApp -> "No la encuentro en este celular"

@@ -29,6 +29,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 
@@ -78,7 +80,7 @@ fun BarraFlotante(d: DatosDeBarra, a: AccionesDeBarra, modifier: Modifier = Modi
             Texto(d.sitio, 15.5, c.texto, Modifier.weight(1f, false), 500, 1)
         }
         CaritaDeLuna(54.dp, Modifier.toque(CircleShape, alTocar = a::luna))
-        Box(Modifier.size(42.dp).toque(CircleShape, a::nuevaPestana, a::pestanas), Alignment.Center) {
+        Box(Modifier.size(42.dp).toque(CircleShape, a::nuevaPestana, a::pestanas).semantics { contentDescription = "Pestañas abiertas" }, Alignment.Center) {
             Box(Modifier.size(25.dp).border(2.2.dp, c.texto, RoundedCornerShape(8.dp)), Alignment.Center) {
                 Texto(if (d.pestanas > 99) "∞" else "${d.pestanas}", if (d.pestanas > 9) 11.5 else 13.5, c.texto, peso = 700, alto = 1.0)
             }

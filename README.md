@@ -24,4 +24,4 @@ Cada cambio en `main` se compila solo en GitHub Actions (flujo «APK»). El APK 
 
 GPL-3.0 o posterior, como EinkBro. El texto completo está en [LICENSE](LICENSE).
 
-También usa: AdGuard Base, AdGuard Spanish/Portuguese y AdGuard Tracking Protection como listas del bloqueador (GPL-3.0), Google Sans Flex (OFL 1.1) y Material Symbols (Apache 2.0).
+También usa: AdGuard Base, AdGuard Spanish/Portuguese y AdGuard Tracking Protection como listas del bloqueador (GPL-3.0), Google Sans Flex ([OFL 1.1](licencias/GoogleSansFlex-OFL.txt)) y Material Symbols (Apache 2.0).

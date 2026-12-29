@@ -211,8 +211,8 @@ private val galleta = Galleta()
 fun CaritaDeLuna(tam: Dp, modifier: Modifier = Modifier) {
     val c = LocalColores.current
     val foto = LocalCarita.current
-    Box(modifier.size(tam).clip(galleta).background(if (c.oscuro) c.brillo else c.pri), Alignment.Center) {
-        if (foto != null) Image(foto, "Luna", Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    Box(modifier.size(tam).clip(galleta).background(if (c.oscuro) c.brillo else c.pri).semantics { contentDescription = "Luna" }, Alignment.Center) {
+        if (foto != null) Image(foto, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         else Lunita(tam * .56f, Color(0xFFF3EAFF))
     }
 }

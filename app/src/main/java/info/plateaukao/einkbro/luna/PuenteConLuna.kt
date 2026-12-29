@@ -27,7 +27,7 @@ import java.io.File
  */
 class PuenteConLuna(private val context: Context) {
 
-    enum class Estado { SinApp, AppVieja, Despertando, SinModelo, Cargando, Lista }
+    enum class Estado { SinApp, AppVieja, Despertando, SinModelo, Dormida, Cargando, Lista }
 
     var estado by mutableStateOf(Estado.Despertando)
         private set
@@ -143,6 +143,7 @@ class PuenteConLuna(private val context: Context) {
                 estado = when (d.getString("estado")) {
                     "lista" -> Estado.Lista
                     "cargando" -> Estado.Cargando
+                    "dormida" -> Estado.Dormida
                     else -> Estado.SinModelo
                 }
             }
