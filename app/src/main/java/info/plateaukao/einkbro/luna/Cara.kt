@@ -142,6 +142,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private var colorDePagina by mutableStateOf(ColorAndroid.WHITE)
     private var conPie by mutableStateOf(false)
     private var ultimaMirada = 0L
+    private var vestida = ""
     private var version by mutableIntStateOf(0)
 
     private val enInicio by derivedStateOf { esInicio(url) }
@@ -220,6 +221,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             if (panel != null && panel !== suelta) panel = p
             if (enInicio && !eraInicio) cargarInicio()
             if (enInicio) colorDePagina = Paleta.colores(activity, config.isAppDarkMode(activity)).fondo.toArgb()
+            if (cambio && !enInicio) { leerColor(v); mirarPie() }
             scope.launch { esFavorita = marcadores.findBy(nueva).isNotEmpty() }
         }
         titulo = v.albumTitle.takeIf { it != EBWebView.LOADING_TITLE }.orEmpty()
@@ -230,10 +232,11 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         refrescar()
         carga = if (p >= 100 || enInicio) null else p / 100f
         if (p >= 100) vista?.let(::terminoDeCargar)
+        // Con anuncios de por medio, una página puede tardar mucho en llegar al 100.
+        else if (p >= 40 && vestida != url && !enInicio) { vestida = url; vista?.let(::leerColor); mirarPie() }
     }
 
-    private fun terminoDeCargar(v: EBWebView) {
-        if (enInicio) return
+    private fun leerColor(v: EBWebView) {
         v.evaluateJavascript(COLOR) { r ->
             val n = Regex("""[\d.]+""").findAll(r.orEmpty()).mapNotNull { it.value.toFloatOrNull()?.toInt() }.toList()
             if (n.size >= 3 && v === vista && !enInicio) {
@@ -241,6 +244,12 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 acomodar(null)
             }
         }
+    }
+
+    private fun terminoDeCargar(v: EBWebView) {
+        if (enInicio) return
+        vestida = url
+        leerColor(v)
         val u = url
         v.postDelayed({ if (v === vista && u == url && pantalla == null) fotografiar(v) }, 900)
         // Los avisos de cookies suelen salir un rato después de cargar.
@@ -490,6 +499,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         esconderTeclado()
         callar()
         panel = null
+        barraVisible = true
         panelGrande = false
     }
 

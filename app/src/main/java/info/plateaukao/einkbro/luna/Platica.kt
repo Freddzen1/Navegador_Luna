@@ -93,13 +93,11 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
         val url = vista.url.orEmpty()
         if (url == paginaLeida && material.isNotBlank()) return
         var texto = withTimeoutOrNull(60_000) { runCatching { vista.getRawText() }.getOrDefault("") }.orEmpty()
+        texto = HelperUnit.unescapeJava(texto)
         if (texto.contains("</")) texto = org.jsoup.Jsoup.parse(texto).wholeText()
-        // El modo lectura no entiende todas las páginas: entonces, lo que se ve.
-        if (texto.length < 200) {
-            val visible = enPagina(vista, "document.body ? document.body.innerText : ''")
-            val largo = runCatching { JSONTokener(visible).nextValue() as? String }.getOrNull().orEmpty()
-            if (largo.length > texto.length) texto = largo
-        }
+        // El modo lectura a veces se queda con un pedazo (Wikipedia llega con las secciones cerradas).
+        val entero = runCatching { JSONTokener(enPagina(vista, TODO_EL_TEXTO)).nextValue() as? String }.getOrNull().orEmpty()
+        if (entero.length > texto.length * 2) texto = entero
         paginaLeida = url
         // Unas 3 letras por token, dejando lugar para la charla y la respuesta.
         val cabe = ((puente.contexto - 1400).coerceAtLeast(900) * 3).coerceAtMost(LETRAS)
@@ -145,6 +143,23 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
 
     companion object {
         private const val LETRAS = 14_000
+
+        /** El texto de la parte principal, también el de las secciones cerradas. */
+        private val TODO_EL_TEXTO = """
+            (function () {
+              var raiz = document.querySelector('article,main,[role="main"]') || document.body, t = '', bloque = null, celda = null, n;
+              var paseo = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT, { acceptNode: function (n) {
+                var fuera = 'script,style,noscript,template,nav,footer,button,select,textarea,[aria-hidden="true"],sup.reference,.mw-editsection';
+                return !n.parentElement || n.parentElement.closest(fuera) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+              } });
+              while ((n = paseo.nextNode()) && t.length < 60000) {
+                var b = n.parentElement.closest('p,li,h1,h2,h3,h4,h5,tr,dd,dt,blockquote,figure,section,div'), c = n.parentElement.closest('td,th');
+                if (b !== bloque) t += '\n'; else if (c !== celda) t += ' ';
+                bloque = b; celda = c; t += n.data.replace(/\s+/g, ' ');
+              }
+              return t;
+            })()
+        """.trimIndent()
         private val PUNTO = Regex("""^\s*(\d{1,2})[.)]\s+(.*)$""")
         private val CITA = Regex("""\[\[(.+?)]]""")
 
