@@ -415,65 +415,357 @@ def base(quien):
     d = f"/data/data/{P}"; q = lambda f, c: sh(f"sqlite3 {d}/databases/{f} \"{c}\"").strip().split("\n")
     r = {"version": q("einkbro_db", "pragma user_version"), "tablas": sorted(q("einkbro_db", "select name from sqlite_master where type='table'"))}
     for t in r["tablas"]:
-        if re.fullmatch(r"[a-z_]+", t) and t not in ("android_metadata", "room_master_table", "sqlite_sequence"): r[t] = q("einkbro_db", f"select count(*) from {t}")[0]
+        if re.fullmatch(r"[A-Za-z_]+", t) and t not in ("android_metadata", "room_master_table", "sqlite_sequence"): r[t] = q("einkbro_db", f"select count(*) from {t}")[0]
     r["ajustes"] = len(re.findall("name=", sh(f"cat {d}/shared_prefs/{P}_preferences.xml"))); r["otras bases"] = sh(f"ls {d}/databases").split()
     print("DENTRO", quien, json.dumps(r, ensure_ascii=False)); return r
 
 
 def actualizar():
-    """El APK nuevo encima del 0.1.24, con cosas guardadas: no se puede perder nada."""
+    """El APK nuevo encima del 0.1.39, con cosas guardadas: no se puede perder nada."""
     global APK
     nuevo, APK = APK, os.path.join(os.path.dirname(APK), "vieja.apk"); instalar(False); con_sitio()
     version = lambda: sh(f"dumpsys package {P} | grep versionName").strip(); print("antes:", version())
     casa = sitio.CASA + "/"; wiki = "https://es.m.wikipedia.org/wiki/"
     abrir(wiki + "Vultur_gryphus"); tocar("Menú", 2); tocar("Favorita", 1.5); atras()
-    del_menu("Guardar para después"); time.sleep(3); del_menu("Traducir"); time.sleep(4); ver("antes_traducir"); atras()
-    if "«Menú»" not in textos(): atras()
-    abrir(wiki + "Trochilidae"); tocar("Menú", 2); tocar("Prendido", 2, obligado=False); atras(); abrir(casa, 5); tocar_en_pagina("#guia", 3)
-    if not tocar("ACEPTAR", 6, obligado=False): tocar("Aceptar", 6, obligado=False)
-    time.sleep(3); ver("antes_descarga")
-    if P not in sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'"): atras(2)  # la vieja abría el archivo en otra app
+    del_menu("Guardar para después"); time.sleep(3)
+    abrir(wiki + "Trochilidae"); tocar("Menú", 2); tocar("Prendido", 2, obligado=False); atras(); abrir(casa, 5); tocar_en_pagina("#guia", 3); tocar("Descargar", 6); ver("antes_descarga"); barra()
+    abrir(casa + "medir", 5); del_menu("Permisos de este sitio", 3); ver("antes_permisos")
+    for que in ("Texto en negro", "Fuente negra", "Invertir color", "Negrita", "JavaScript"):
+        if any(que == t for t in textos()): tocar(que, 1); break
+    if not any(tocar(b, 3, obligado=False) for b in ("ACEPTAR", "Aceptar", "OK") if b in textos()): atras()
     barra()
     tocar("Inicio", 3); tocar("Agregar", 2); tocar("Dirección", 2, obligado=False); sh("input text ebird.org"); time.sleep(1); tocar("Listo", 2); tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(1); tocar("DuckDuckGo", 2); atras(2)
     abrir("https://es.m.wikipedia.org/wiki/Cometa", 7); tocar("Pestañas abiertas", 3); ver("antes_pestanas"); atras()
-    if P not in sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'"): sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(5)
     pestanas = lambda: len(json.loads(__import__("html").unescape(re.search('sp_saved_album_info">(.*?)</string', sh(f"cat /data/data/{P}/shared_prefs/{P}_preferences.xml"), re.S)[1])))
-    sh("input keyevent HOME"); time.sleep(4)
-    print(adb("root").strip()); time.sleep(6); adb("wait-for-device"); adb("reverse", f"tcp:{sitio.PUERTO}", f"tcp:{sitio.PUERTO}"); antes = base("antes"); antes["pestañas"] = pestanas(); print("pestañas antes:", antes["pestañas"])
+    sh("input keyevent HOME"); time.sleep(4); raiz()
+    if base("mirando")["domain_configuration"] == "0":  # el menú viejo no se dejó: la misma regla, escrita como él la escribe
+        sh(f"am force-stop {P}"); print(sh(f"""sqlite3 /data/data/{P}/databases/einkbro_db "insert into domain_configuration values('localhost','{{\\"domain\\":\\"localhost\\",\\"blackFontStyle\\":true}}')" """))
+    ajustados = preferencias(); antes = base("antes"); antes["pestañas"] = pestanas(); print("pestañas antes:", antes["pestañas"]); print("regla antes:", regla())
     print("instalar encima:", adb("install", "-r", nuevo, t=180).strip()); adb("logcat", "-b", "crash", "-c"); print("después:", version())
     print(sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity").strip().replace("\n", " | ")); time.sleep(9); ver("despues_abre")
     despues = base("después"); despues["pestañas"] = pestanas(); print("pestañas después:", despues["pestañas"])
     for k, v in antes.items():
         if k in ("version", "tablas", "ajustes", "otras bases"): continue
-        if k in ("chat_gpt_query", "video_transcripts", "chat_sessions"):
-            if k in despues["tablas"]: fallas.append(f"sigue la tabla {k}")
-        elif int(despues.get(k, 0)) < int(v): fallas.append(f"{k}: había {v} y quedan {despues.get(k)}")
-    if despues["version"] != ["15"]: fallas.append(f"la base quedó en la versión {despues['version']}")
+        if int(despues.get(k, 0)) < int(v): fallas.append(f"{k}: había {v} y quedan {despues.get(k)}")
+    if despues["version"] != antes["version"]: fallas.append(f"la base pasó de la versión {antes['version']} a {despues['version']}")
+    ahora = preferencias(); print("ajustes que cambiaron:", {k: (v[:60], ahora.get(k, "")[:60]) for k, v in ajustados.items() if ahora.get(k) != v}); print("regla después:", regla())
     tocar("Pestañas abiertas", 3); ver("despues_pestanas", "Cometa", "Trochilidae"); atras(); tocar("Inicio", 3)
     ver("despues_inicio", "ebird", "Luna Web"); tocar("Para después", 3, obligado=False); ver("despues_guardado", "Vultur gryphus"); tocar("Favoritos", 2, obligado=False); ver("despues_favoritos", "Vultur gryphus"); atras()
     tocar("Descargas", 3); ver("despues_descargas", "guia-aves-del-paramo.pdf"); atras()
-    tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(2); ver("despues_ajustes", "DuckDuckGo"); atras()
+    tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(2); ver("despues_ajustes", "DuckDuckGo"); sh("input swipe 540 1900 540 500 300"); time.sleep(1); tocar("Todos los ajustes", 3); tocar("Buscador", 2); igual("el buscador en Todos los ajustes", debajo("Tu buscador"), "DuckDuckGo"); atras(); atras(); atras()
+    abrir(casa + "medir", 5); entrar(); ver("despues_permisos", "1 cambio solo para este sitio"); atras(3)
     abrir(wiki + "Trochilidae"); tocar("Menú", 2); ver("despues_menu"); atras(); del_menu("Guardar para después"); espera_a("Guardada para después", 20); ver("despues_final")
 
 
-def viejos():
-    """Lo que todavía sale con la cara de EinkBro."""
-    def del_menu(cual, nombre):
-        tocar("Menú", 2)
-        if not any(cual == t for t in textos()): sh("input swipe 540 1900 540 900 300"); time.sleep(1)
-        tocar(cual, 3); ver("viejo_" + nombre)
-    instalar(); wiki = "https://es.m.wikipedia.org/wiki/Vultur_gryphus"; abrir(wiki)
-    sh("input swipe 300 760 300 760 1000"); time.sleep(2); ver("viejo_seleccion"); atras(); abrir(wiki, 3)
-    for cual, nombre in (("Permisos de este sitio", "permisos"), ("Guardar como PDF", "pdf"), ("Guardar para después", "despues"), ("Modo lectura", "lectura")):
-        del_menu(cual, nombre)
-        if nombre in ("permisos", "pdf"): atras()
-        if "«Menú»" not in textos(): atras()
-    abrir("https://es.m.wikipedia.org/wiki/Cuenca_(Ecuador)")
-    for js, nombre in (("setTimeout(() => alert('Hola'), 10)", "aviso"), ("setTimeout(() => navigator.geolocation.getCurrentPosition(() => {}), 10)", "ubicacion")):
-        pagina(js, "wikipedia"); time.sleep(3); ver("viejo_" + nombre); atras()
-    abrir("https://httpbin.org/basic-auth/a/b", 8); ver("viejo_clave"); atras()
-    tocar("Inicio", 2, obligado=False); tocar("Ajustes", 2); sh("input swipe 540 1900 540 500 300"); time.sleep(1); tocar("Todos los ajustes", 3); ver("viejo_ajustes"); sh("input swipe 540 1900 540 700 300"); time.sleep(1); ver("viejo_ajustes_abajo")
-    if any("IA generativa" in x for x in textos()): fallas.append("siguen los ajustes de las IA de fuera")
+def falla(que): fallas.append(que); print("!!!", que)
+
+
+def igual(que, hay, debe):
+    print(f"{que}: {str(hay)[:200]}")
+    if hay != debe: falla(f"{que}: salió «{str(hay)[:160]}» y debía ser «{debe}»")
+
+
+def raiz():
+    """Como dueño del celular, para mirar por dentro lo que guardó la app."""
+    print(adb("root").strip()); time.sleep(5); adb("wait-for-device"); adb("reverse", f"tcp:{sitio.PUERTO}", f"tcp:{sitio.PUERTO}")
+
+
+def guardado(clave):
+    """Un ajuste, como quedó escrito en el celular."""
+    x = sh(f"cat /data/data/{P}/shared_prefs/{P}_preferences.xml")
+    m = re.search(rf'name="{clave}"(?: value="([^"]*)"|>([^<]*)<)', x); return (m[1] or m[2]) if m else None
+
+
+def elegir(palabra, donde="p", busca="/texto"):
+    """Deja apretada una palabra de la página, y sale el menú del texto."""
+    r = str(pagina("""(() => { for (const p of document.querySelectorAll(%s)) { const w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT); while (w.nextNode()) { const i = w.currentNode.data.indexOf(%s); if (i < 0) continue;
+      p.scrollIntoView({block: 'center'}); const r = document.createRange(); r.setStart(w.currentNode, i); r.setEnd(w.currentNode, i + %d); const b = r.getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + b.height / 2]) } } return 'no está' })()""" % (json.dumps(donde), json.dumps(palabra), len(palabra)), busca))
+    if not r.startswith("["): return falla(f"no encontré la palabra {palabra}: {r}")
+    time.sleep(.8); x, y = json.loads(r); x, y = int(x * PUNTO), int(y * PUNTO) + ARRIBA; sh(f"input swipe {x} {y} {x} {y} 1000"); time.sleep(2)
+
+
+elegido = lambda busca="/texto": str(pagina("getSelection().toString()", busca))
+encima = lambda: sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity|ResumedActivity:'")
+
+
+def volver_a_luna():
+    for _ in range(3):
+        if P in encima(): return
+        atras()
+    sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(3)
+
+
+def pegado():
+    """Lo que hay en el portapapeles, pegándolo en el buscador."""
+    tocar("Inicio", 2); tocar("Busca o escribe una web", 2); sh("input keyevent 279"); time.sleep(1.5)
+    t = [n.get("text") for n in pantalla() if "Edit" in n.get("class", "")]; atras(); atras(); return t[0] if t else ""
+
+
+def texto():
+    """El menú que sale al elegir un texto, y cada cosa que ofrece."""
+    instalar(False); con_sitio(); casa = sitio.CASA; raiz()
+    todo = "El cóndor andino planea sobre el páramo.[1] Casi nunca aletea. Vive en las alturas, lejos de todo."
+    abrir(casa + "/texto", 5); elegir("planea"); igual("elegido", elegido(), "planea")
+    ver("texto_menu", "Copiar", "Traducir", "Buscar", "Escuchar", "Resaltar", "Amarillo", "Subrayar", "Toda la oración", "Todo el párrafo")
+    tocar("Toda la oración", 2); igual("oración", elegido(), "El cóndor andino planea sobre el páramo.[1]"); foto("texto_oracion")
+    tocar("Todo el párrafo", 2); igual("párrafo", elegido(), todo); foto("texto_parrafo")
+    tocar("Copiar", 1.5); foto("texto_copiado")
+    if any("Todo el párrafo" == t for t in textos()): falla("al copiar no se fue el menú")
+    igual("copiado", pegado(), todo)
+    abrir(casa + "/texto?b", 4); elegir("aletea", busca="?b"); tocar("Toda la oración", 2); igual("oración del medio", elegido("?b"), "Casi nunca aletea.")
+    atras(); igual("«Atrás» suelta el texto", (elegido("?b"), "texto?b" in str(pagina("location.href", "?b"))), ("", True))
+    elegir("despacio", busca="?b"); tocar("Todo el párrafo", 2); igual("párrafo después de un salto", elegido("?b"), "Después baja despacio hasta la quebrada."); atras()
+    for palabra, color, clase in (("subrayado", "Subrayar", "underline"), ("amarillo", "Amarillo", "yellow"), ("verdoso", "Verde", "green"), ("celeste", "Azul", "blue"), ("rosado", "Rosado", "pink")):
+        elegir(palabra, "#cuatro", "?b"); tocar(color, 1.5); igual(f"resaltado {color}", pagina(f"[...document.querySelectorAll('.highlight_{clase}')].map(e => e.textContent).join()", "?b"), palabra)
+    foto("texto_resaltado"); igual("resaltados guardados", base("con resaltados")["highlights"], "5"); igual("color que queda puesto", guardado("K_HIGHLIGHT_STYLE") or guardado("k_highlight_style") or "4", "4")
+    elegir("planea", busca="?b"); tocar("Buscar", 9); ver("texto_buscar", "google.com"); print("buscó:", pagina("location.href", "google")[:120] if "http" in str(pagina("location.href", "google")) else "")
+    abrir(casa + "/condor?t", 5); elegir("largest", busca="?t"); tocar("Todo el párrafo", 1.5); tocar("Traducir", 6); ver("texto_traducir")
+    if not any("cóndor" in x.lower() for x in textos()): falla("no tradujo el párrafo elegido")
+    atras(); atras(1) if "«Menú»" not in textos() else None
+    abrir(casa + "/texto?c", 5); elegir("Cada", busca="?c"); tocar("Escuchar", 3); ver("texto_escuchar")
+    if any("Leyendo en voz alta" in t for t in textos()): tocar("Parar", 1.5); igual("dejó de leer", any("Leyendo en voz alta" in t for t in textos()), False)
+    else: print("sin voz en este emulador:", adb("logcat", "-d", "-s", "TextToSpeech:*", "TtsManager:*").strip()[-600:])
+    elegir("Cada", busca="?c")
+    if "«Con otra app»" in textos():
+        tocar("Con otra app", 1.5); ver("texto_otras_apps", "Con otra app"); otras = [t for t in textos()]; k = otras.index("Con otra app") if "Con otra app" in otras else 0
+        if k + 1 < len(otras): print("con:", otras[k + 1]); tocar(otras[k + 1], 5); foto("texto_otra_app"); print("se abrió:", encima().strip()[:160]); volver_a_luna()
+    else: print("no hay otras apps que reciban texto")
+    abrir(casa + "/texto?d", 4); sh("input swipe 540 1800 540 700 300"); time.sleep(1); elegir("Aquí", "#fin", "?d"); foto("texto_al_final")
+    sh("cmd uimode night no"); time.sleep(3); abrir(casa + "/texto?e", 4); elegir("planea", busca="?e"); foto("texto_claro")
+
+
+def al_lado(titulo, *cuales):
+    """Lo que está a la altura de ese título: un interruptor, un más, un menos."""
+    ns = pantalla(); m = [n for n in ns if n.get("text") == titulo]
+    if not m: return None
+    _, b, _, d = map(int, re.findall(r"\d+", m[0].get("bounds"))); y = (b + d) // 2
+    for n in ns:
+        if n.get("content-desc") in cuales:
+            a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds")))
+            if b - 45 <= y <= d + 45: return n.get("content-desc"), (a + c) // 2, (b + d) // 2
+
+
+def fila(titulo): return (al_lado(titulo, "Prendido", "Apagado") or [None])[0]
+
+
+def debajo(titulo):
+    """El detalle de esa fila."""
+    t = textos(); return t[t.index(titulo) + 1] if titulo in t[:-1] else None
+
+
+def buscar_fila(titulo, vueltas=9):
+    """Baja por la lista hasta que esa fila quede a la vista."""
+    for i in range(vueltas):
+        m = [n for n in pantalla() if n.get("text") == titulo]
+        if m:
+            _, b, _, d = map(int, re.findall(r"\d+", m[0].get("bounds")))
+            if d - b > 20 and d < 2230 and b > 330: return True
+        sh("input swipe 540 1650 540 1050 350" if i < vueltas - 1 else "input swipe 540 700 540 2300 200"); time.sleep(.9)
+    falla(f"no encontré la fila «{titulo}»"); return False
+
+
+def subir(n=4):
+    for _ in range(n): sh("input swipe 540 700 540 2200 150"); time.sleep(.4)
+    time.sleep(.6)
+
+
+def regla(camino=""): return sh(f"sqlite3 /data/data/{P}/databases/einkbro_db \"select configuration from domain_configuration where domain='localhost{camino}'\"").strip()
+
+
+def entrar(): barra(); del_menu("Permisos de este sitio", 3)
+
+
+def permisos():
+    """Los permisos de un sitio: cada interruptor hace lo suyo, se guarda al tocarlo y se puede devolver a lo general."""
+    instalar(False); con_sitio(); raiz(); casa = sitio.CASA; url = casa + "/medir"
+    def cambia(que, js, debe, busca="/medir"):
+        """Toca la fila, vuelve a la página, mira y lo deja como estaba."""
+        entrar(); buscar_fila(que); antes = fila(que); tocar(que, 1.2); igual(f"{que}: se movió", fila(que) != antes, True)
+        atras(6); hay = pagina(js, busca); igual(que, hay, debe); foto("permiso_" + re.sub(r"\W", "_", que.lower()))
+        entrar(); buscar_fila(que); tocar(f"Volver {que} a lo general", 1.2); igual(f"{que}: vuelve a lo general", fila(que), antes); atras(5)
+    abrir(url, 6); entrar()
+    ver("permisos", "Permisos de este sitio", "localhost", "Igual que los demás sitios", "Todo el sitio", "Esta página", "Bloquear anuncios", "Cookies", "JavaScript", "Imágenes")
+    sh("input swipe 540 1900 540 800 400"); time.sleep(1); ver("permisos_2", "Versión de computadora", "Letra en negrita"); sh("input swipe 540 1900 540 800 400"); time.sleep(1); ver("permisos_3", "CSS propio", "JavaScript propio", "Volver todo a lo general"); atras(3)
+    print("sin tocar nada:", regla("") or "sin regla", regla("/medir") or "sin regla")
+    cambia("JavaScript", "document.getElementById('guion').textContent", "sin guiones")
+    cambia("Imágenes", "document.images[0].naturalWidth", 0)
+    pagina("document.cookie='prueba=;max-age=0'", "/medir"); cambia("Cookies", "document.cookie", "")
+    cambia("Letra en negrita", "parseInt(getComputedStyle(document.getElementById('uno')).fontWeight) >= 500", True)
+    cambia("Letra negra", "getComputedStyle(document.getElementById('uno')).color", "rgb(0, 0, 0)")
+    cambia("Fondo blanco", "getComputedStyle(document.body).backgroundColor", "rgb(255, 255, 255)")
+    cambia("Invertir colores", "getComputedStyle(document.documentElement).filter.includes('invert')", True)
+    cambia("Página oscura", "1", 1)
+    cambia("Versión de computadora", "/Mobile/.test(navigator.userAgent)", False)
+    entrar(); tocar("Bloquear anuncios", 1.2); atras(5); tocar("Menú", 2); ver("permiso_anuncios", "Anuncios permitidos aquí"); atras(); entrar(); tocar("Volver Bloquear anuncios a lo general", 1.2); atras(4)
+
+
+def permisos2():
+    """Las letras, el código propio, los alcances y la lista de sitios con permisos."""
+    instalar(False); con_sitio(); raiz(); casa = sitio.CASA; url = casa + "/medir"; abrir(url, 6)
+    alto = "document.getElementById('uno').offsetHeight"; antes = pagina(alto, "/medir")
+    entrar(); buscar_fila("Tamaño de letra"); _, x, y = al_lado("Tamaño de letra", "Más") or falla("no hay más") or (0, 5, 5)
+    for _ in range(5): sh(f"input tap {x} {y}"); time.sleep(.5)
+    ver("permiso_letra", "150 %", "Solo aquí", "1 cambio solo para este sitio"); buscar_fila("Tipo de letra"); tocar("Tipo de letra", 1.5); ver("permiso_tipo", "Predeterminado"); tocar("Serif", 1.5); buscar_fila("Letra en negrita"); tocar("Letra en negrita", 1.2)
+    ver("permiso_grosor", "Su grosor"); buscar_fila("Su grosor"); _, x, y = al_lado("Su grosor", "Más") or (0, 5, 5); sh(f"input tap {x} {y}"); time.sleep(1); print("regla:", regla("")); atras(6); foto("permiso_letra_en_la_pagina")
+    if not pagina(alto, "/medir") > antes: falla("la letra no creció")
+    igual("tipo de letra", "serif" in str(pagina("getComputedStyle(document.getElementById('uno')).fontFamily", "/medir")), True)
+    entrar(); buscar_fila("Reserva al pasar de página"); tocar("Reserva al pasar de página", 2); ver("permiso_reserva", "Altura", "Listo"); tocar("Altura", 1); sh("input keyevent MOVE_END; input keyevent DEL DEL DEL DEL"); sh("input text 200"); time.sleep(1); tocar("Listo", 1.5); igual("reserva", '"pageReservedOffset":"200"' in regla(""), True)
+    buscar_fila("CSS propio"); tocar("CSS propio", 2); ver("permiso_css", "Escribe o pega el código aquí", "Guardar"); sh("input tap 540 700"); time.sleep(1); sh("input text 'h1{letter-spacing:9px}'"); time.sleep(1); foto("permiso_css_escrito"); tocar("Guardar", 1.5)
+    buscar_fila("JavaScript propio"); tocar("JavaScript propio", 2); sh("input tap 540 700"); time.sleep(1); sh("input text 'document.title=7*6'"); time.sleep(1); tocar("Guardar", 1.5); ver("permiso_codigo"); print("regla:", regla("")); atras(7)
+    igual("CSS propio", pagina("getComputedStyle(document.querySelector('h1')).letterSpacing", "/medir"), "9px"); igual("JavaScript propio", pagina("document.title", "/medir"), "42")
+    entrar(); buscar_fila("CSS propio"); _, x, y = al_lado("CSS propio", "Prendido") or (0, 5, 5); sh(f"input tap {x} {y}"); time.sleep(1); igual("CSS apagado", '"customCssEnabled":false' in regla(""), True); atras(6); igual("CSS apagado en la página", pagina("getComputedStyle(document.querySelector('h1')).letterSpacing", "/medir"), "normal")
+    entrar(); buscar_fila("Volver todo a lo general"); tocar("Volver todo a lo general", 1.5); ver("permiso_todo", "¿Lo dejo como los demás?"); tocar("Sí, todo", 1.5); igual("sin regla", regla(""), ""); subir(); ver("permiso_limpio", "Igual que los demás sitios")
+    tocar("Esta página", 1.5); buscar_fila("Letra negra"); tocar("Letra negra", 1.2); subir(); ver("permiso_de_pagina", "1 cambio solo para esta página"); igual("regla del sitio", regla(""), ""); print("regla de la página:", regla("/medir")); atras(5)
+    igual("en esta página", pagina("getComputedStyle(document.getElementById('uno')).color", "/medir"), "rgb(0, 0, 0)"); abrir(casa + "/texto", 5); igual("en otra página", pagina("getComputedStyle(document.getElementById('uno')).color", "/texto") != "rgb(0, 0, 0)", True)
+    abrir(casa + "/condor", 5); entrar(); buscar_fila("Traducir solo"); tocar("Traducir solo", 1.2); atras(9); n = pagina("document.querySelectorAll('p.translated').length", "condor"); print("traducidos solos:", n); foto("permiso_traducir")
+    if not n: falla("«Traducir solo» no tradujo")
+    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus", 8); entrar(); ver("permisos_wikipedia", "es.m.wikipedia.org", "/wiki", "Esta página"); buscar_fila("Versión de computadora"); tocar("Versión de computadora", 1.2); ver("permiso_ancho", "Su ancho", "1280"); atras(9); print("de computadora:", pagina("innerWidth + ' ' + location.host", "wikipedia")); foto("permiso_computadora")
+    sh("cmd uimode night no"); time.sleep(3); abrir(url, 5); entrar(); foto("permisos_claro"); atras(3)
+    tocar("Inicio", 2); tocar("Ajustes", 2); buscar_fila("Todos los ajustes"); tocar("Todos los ajustes", 3); tocar("Sitios", 2); tocar("Sitios con permisos propios", 3); ver("permisos_lista", "es.m.wikipedia.org")
+
+
+def todos(parte=None):
+    """Abre «Todos los ajustes», y una de sus partes."""
+    if "«Inicio»" not in textos(): barra()
+    tocar("Inicio", 2.5); tocar("Ajustes", 2.5); sh("input swipe 540 1900 540 500 300"); time.sleep(1); tocar("Todos los ajustes", 3)
+    if parte: tocar(parte, 2.5)
+
+
+def preferencias():
+    x = sh(f"cat /data/data/{P}/shared_prefs/{P}_preferences.xml")
+    return {m[1]: m[2] if m[2] is not None else m[3] for m in re.finditer(r'name="([^"]*)"(?: value="([^"]*)"|>([^<]*)<)', x)}
+
+
+def ajustes():
+    """Todos los ajustes: cada parte abre, cada interruptor se guarda, cada lista cambia, y el buscador encuentra."""
+    instalar(False); con_sitio(); raiz()
+    partes = ["Apariencia", "Comportamiento", "Gestos", "Buscador", "Sitios", "Borrar datos", "Copia de seguridad", "Varios", "Sobre Luna Web"]
+    todos(); ver("todos", "Buscar un ajuste", *partes); cuantos = 0
+    for parte in partes:
+        if not tocar(parte, 2): continue
+        foto("parte_" + parte.split()[0].lower()); hechos, antes = set(), None
+        for vuelta in range(12):
+            ns = pantalla(); titulos = [n for n in ns if n.get("text")]
+            for n in ns:
+                if n.get("content-desc") not in ("Prendido", "Apagado"): continue
+                a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds"))); x, y = (a + c) // 2, (b + d) // 2
+                suyo = [t.get("text") for t in titulos for q in [list(map(int, re.findall(r"\d+", t.get("bounds"))))] if q[0] < 700 and q[1] < d + 40 and q[3] > b - 40]
+                if not suyo or suyo[0] in hechos or not 330 < y < 2220: continue
+                hechos.add(suyo[0]); uno = preferencias(); sh(f"input tap {x} {y}"); time.sleep(.6); dos = preferencias(); sh(f"input tap {x} {y}"); time.sleep(.6); tres = preferencias()
+                k = [q for q in dos if dos[q] != uno.get(q)]; print(f"  {parte} · {suyo[0]}: {k} {[(uno.get(q), dos[q], tres.get(q)) for q in k]}"); cuantos += 1
+                if len(k) != 1: falla(f"{suyo[0]}: al tocarlo cambió {k}")
+                elif tres.get(k[0]) == dos[k[0]]: falla(f"{suyo[0]}: no se apaga otra vez")
+            ahora = [t.get("text") for t in titulos]
+            if ahora == antes: break
+            antes = ahora; sh("input swipe 540 1700 540 900 400"); time.sleep(.9); foto(f"parte_{parte.split()[0].lower()}_{vuelta + 2}") if vuelta < 5 else None
+        cierres(parte); atras(2)
+        if "Buscar un ajuste" not in textos(): falla(f"de {parte} no volvió a la lista")
+    print("interruptores probados:", cuantos)
+    for que, debe in (("cookies", "Las cookies"), ("bateria", "Esconder la hora y la batería"), ("zoom", "Poder acercar siempre"), ("user agent", "Ese nombre"), ("vi", "Atajos de teclado Vi"), ("xyzzy", "No hay ningún ajuste")):
+        tocar("Buscar un ajuste", 1.5); sh(f"input text '{que.replace(' ', '%s')}'"); time.sleep(1.5); ver("busca_" + que.replace(" ", "_"), debe); tocar("Dejar de buscar", 1)
+    sh("input keyevent 111"); time.sleep(1); tocar("Buscar un ajuste", 1); sh("input text oscuro"); time.sleep(1.5); sh("input keyevent 111"); time.sleep(1); tocar("Modo oscuro", 2); ver("lista_oscuro", "Igual que Android", "Siempre", "Nunca"); tocar("Nunca", 2); ver("oscuro_nunca"); tocar("Modo oscuro", 2); tocar("Igual que Android", 2); atras(1.5)
+    if "Apariencia" not in textos(): atras(1.5)
+
+
+def ajustes2():
+    """Las listas, los valores, los gestos y lo que hacen de verdad."""
+    instalar(False); con_sitio(); raiz(); casa = sitio.CASA
+    def lista(titulo, opcion):
+        buscar_fila(titulo); tocar(titulo, 1.8); foto("lista_" + re.sub(r"\W", "_", titulo.lower()))
+        if not any(t == opcion for t in textos()): sh("input swipe 540 1900 540 900 300"); time.sleep(1)
+        tocar(opcion, 1.5); igual(titulo, debajo(titulo), opcion)
+    def valor(titulo, nombre, texto):
+        buscar_fila(titulo); tocar(titulo, 1.8); foto("valor_" + re.sub(r"\W", "_", titulo.lower())); tocar(nombre, 1, obligado=False); sh("input keyevent MOVE_END; input keyevent --longpress " + "DEL " * 60); sh(f"input text '{texto}'"); time.sleep(1); tocar("Listo", 1.5); igual(titulo, debajo(titulo), texto.replace("%s", " "))
+    def apaga(titulo): buscar_fila(titulo); tocar(titulo, 1)
+    todos("Apariencia"); lista("Al abrir una pestaña", "Ir a tu página"); apaga("Dibujos en el menú del texto"); buscar_fila("Imágenes para tinta electrónica"); tocar("Imágenes para tinta electrónica", 2); ver("tinta", "Cuánto se retocan", "Con puntitos", "Rápido")
+    for _ in range(3): tocar("Más", .8)
+    tocar("Rápido", 1); ver("tinta_puesta"); atras(1.5); print("tinta:", debajo("Imágenes para tinta electrónica")); buscar_fila("Imágenes para tinta electrónica"); tocar("Imágenes para tinta electrónica", 2)
+    for _ in range(3): tocar("Menos", .8)
+    atras(1.5); igual("tinta", debajo("Imágenes para tinta electrónica"), "Apagado"); tocar("Modo lectura", 2); ver("modo_lectura_viejo"); atras(1.5); atras(1.5)
+    tocar("Varios", 2); valor("Dirección de tu página", "Dirección", casa + "/condor"); lista("Color para resaltar", "Verde"); lista("Cómo se ve la traducción", "En gris"); lista("Segundo subtítulo de YouTube", "Francés"); valor("Ese nombre", "Agente de usuario", "LunaDePrueba/1"); apaga("Usar otro nombre de navegador"); atras(1.5)
+    tocar("Gestos", 2); buscar_fila("Hacia arriba"); tocar("Hacia arriba", 2); ver("gesto"); suyas = [t for t in textos() if t[0] != "«"]; print("acciones a la vista:", len(suyas)); tocar(suyas[4], 1.5); igual("gesto", debajo("Hacia arriba"), suyas[4]); subir(); tocar("Zonas de toque", 1); buscar_fila("Pasar página con el volumen"); print("volumen:", fila("Pasar página con el volumen")); atras(1.5)
+    if fila("Pasar página con el volumen"): falla("no salió de Gestos")
+    tocar("Sitios", 2); lista("Guardar el historial", "Nunca"); buscar_fila("JavaScript", 9); apaga("Sitios que sí pueden usarlo"); ver("sitios_con_js"); atras(2); atras(2); atras(2); atras(2)
+    n = lambda: sh(f"sqlite3 /data/data/{P}/databases/einkbro_db 'select count(*) from HISTORY' 2>/dev/null").strip() or base("historial").get("history")
+    h = base("antes"); tocar("Pestañas abiertas", 2, obligado=False) or tocar("Pestañas", 2); tocar("Nueva pestaña", 6); ver("pestana_nueva_en_tu_pagina"); igual("pestaña nueva en tu página", pagina("location.pathname", "/condor"), "/condor"); igual("otro nombre", pagina("navigator.userAgent", "/condor"), "LunaDePrueba/1")
+    abrir(casa + "/texto", 5); d = base("después"); igual("sin historial", {k: v for k, v in d.items() if "hist" in k.lower()}, {k: v for k, v in h.items() if "hist" in k.lower()})
+    elegir("planea"); foto("menu_del_texto_sin_dibujos"); tocar("Verde", 1.5, obligado=False); atras(1)
+    print("antes de tocar la zona:", pagina("scrollY", "/texto")); foto("zonas"); sh("input tap 900 1900"); time.sleep(1.5); y1 = pagina("scrollY", "/texto"); print("después:", y1); foto("zonas_bajo")
+    if not y1: falla("la zona de toque no bajó la página")
+    sh("input tap 180 1900"); time.sleep(1.5); print("la de subir:", pagina("scrollY", "/texto")); sh("input keyevent VOLUME_DOWN"); time.sleep(1.5); y2 = pagina("scrollY", "/texto"); print("volumen abajo:", y2)
+    barra(); todos("Gestos"); tocar("Zonas de toque", 1); atras(1.5); tocar("Varios", 2); apaga("Usar otro nombre de navegador"); atras(1.5); tocar("Apariencia", 2); apaga("El menú de Android al elegir texto"); atras(1.5); atras(1.5); atras(1.5)
+    abrir(casa + "/texto?a", 5); elegir("planea", busca="?a"); foto("menu_de_android"); print("menú de Android:", [t for t in textos()][:20]); atras(1)
+    todos("Apariencia"); apaga("El menú de Android al elegir texto"); buscar_fila("Al abrir una pestaña", 9); lista("Al abrir una pestaña", "Ver tus favoritos"); subir(2); lista("Idioma", "Inglés") if tocar("Idioma", 0, obligado=False) and not atras(1) else None
+    time.sleep(3); ver("en_ingles"); atras(1.5); tocar("Sitios", 2); buscar_fila("Listas del bloqueador"); tocar("Listas del bloqueador", 3); ver("eink_en_ingles"); atras(1.5); atras(1.5); tocar("Apariencia", 2); subir(2); lista("Idioma", "El de tu celular"); time.sleep(3); ver("de_vuelta")
+    atras(1.5); atras(1.5); atras(1.5); tocar("Pestañas abiertas", 2, obligado=False) or tocar("Pestañas", 2); tocar("Nueva pestaña", 4); ver("pestana_nueva_en_favoritos", "Favoritos"); atras(1.5)
+    abrir(casa + "/condor?z", 5); tocar("Menú", 2); tocar("Compartir", 2, largo=True); foto("compartir_largo"); igual("Compartir largo", pegado(), casa + "/condor")
+    abrir(casa + "/condor", 5); tocar("Menú", 2); tocar("Favorita", 1.5); atras(1); tocar("Inicio", 2); tocar("Busca o escribe una web", 2); sh("input text Andean"); time.sleep(2.5); ver("favoritos_al_escribir", "The Andean condor"); atras(1); atras(1)
+    if API >= 31:
+        abrir(casa + "/?r", 5); q = json.loads(pagina("(() => { const e = document.querySelector('#condor'); e.scrollIntoView({block:'center'}); const b = e.getBoundingClientRect(); return JSON.stringify([b.left + 60, b.top + b.height / 2]) })()", "?r")); time.sleep(1); x, y = int(q[0] * PUNTO), int(q[1] * PUNTO) + ARRIBA
+        sh(f"input motionevent DOWN {x} {y}"); time.sleep(2.2); foto("arrastre_menu"); a, b = centro("Copiar su dirección")
+        for i in range(1, 9): sh(f"input motionevent MOVE {x + (a - x) * i // 8} {y + (b - y) * i // 8}")
+        time.sleep(.4); foto("arrastre_encima"); sh(f"input motionevent UP {a} {b}"); time.sleep(1.2); foto("arrastre_suelto"); igual("arrastrar un enlace", pegado(), casa + "/condor")
+    cierres("ajustes2")
+
+
+def en_android(*nombres, espera=4):
+    """Un botón del guardador de archivos de Android, que cambia de nombre según la versión."""
+    for _ in range(4):
+        t = textos()
+        for n in nombres:
+            if n in t: return tocar(n, espera)
+        time.sleep(1.5)
+    falla(f"no salió ninguno de {nombres}"); print(textos()[:40])
+
+
+def copia():
+    """Exportar, borrar todo de verdad, e importar lo guardado."""
+    instalar(False); con_sitio(); raiz(); casa = sitio.CASA
+    abrir(casa + "/condor", 5); tocar("Menú", 2); tocar("Favorita", 1.5); atras(); del_menu("Guardar para después"); espera_a("Guardada para después", 20); abrir(casa + "/texto", 5)
+    todos("Varios"); buscar_fila("Color para resaltar"); tocar("Color para resaltar", 1.5); tocar("Azul", 1.5); atras(1.5); antes = base("antes")
+    tocar("Copia de seguridad", 2); tocar("Exportar", 2.5); ver("copia_que_exportar"); en_android("OK", "ACEPTAR", "Aceptar"); ver("copia_donde"); en_android("GUARDAR", "Guardar", "SAVE"); time.sleep(3); ver("copia_hecha")
+    archivos = sh("ls -la /sdcard/Download /sdcard/Documents").strip(); print(archivos)
+    buscar_fila("Exportar favoritos"); tocar("Exportar favoritos", 3); en_android("GUARDAR", "Guardar", "SAVE"); time.sleep(2); foto("copia_favoritos"); print(sh("ls -la /sdcard/Download /sdcard/Documents").strip())
+    buscar_fila("Mandar a otro celular"); tocar("Mandar a otro celular", 2); foto("copia_mandar"); atras(1.5)
+    if "Copia de seguridad" not in textos(): atras(1.5)
+    atras(1.5); tocar("Borrar datos", 2); buscar_fila("Borrar toda la base de datos"); tocar("Borrar toda la base de datos", 1.5); ver("borrar_todo", "¿Borro toda la base de datos?", "Borrar"); tocar("Borrar", 9); ver("borrado"); d = base("borrado")
+    if P not in encima(): falla("después de borrar no volvió a abrir"); sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(5)
+    for k in ("bookmarks", "saved_pages"):
+        if k in antes: print(k, antes[k], "→", d.get(k)); igual(f"{k} después de borrar", d.get(k), "0")
+    igual("los ajustes se quedan", guardado("sp_highlight_style"), "3")
+    todos("Copia de seguridad"); tocar("Importar", 3); ver("copia_cual"); n = [t for t in textos() if t.endswith(".zip")]; print("archivos a la vista:", n)
+    if n: tocar(n[0], 4)
+    ver("copia_que_importar"); en_android("OK", "ACEPTAR", "Aceptar"); time.sleep(2); ver("copia_reiniciar"); en_android("OK", "ACEPTAR", "Aceptar", espera=8); ver("copia_de_vuelta"); d = base("importado")
+    for k in ("bookmarks", "HISTORY"):
+        if k in antes: igual(f"{k} de vuelta", d.get(k), antes[k])
+
+
+def pdf():
+    """Guardar la página como PDF: la medida, uno nuevo, sumarla a otro, quitarlo de la lista y abrirlo."""
+    instalar(False); con_sitio(); raiz(); casa = sitio.CASA
+    def hojas(nombre):
+        d = adb("exec-out", "cat", f"/sdcard/Download/{nombre}", bytes_=True); print(nombre, len(d), "bytes", d[:8]); m = re.findall(rb"/MediaBox\s*\[\s*([\d. ]+)", d); t = [x.decode() for x in m]
+        if not t:  # las páginas pueden venir comprimidas
+            import zlib
+            for z in re.findall(rb"stream\r?\n(.*?)endstream", d, re.S):
+                try: t += [x.decode() for x in re.findall(rb"/MediaBox\s*\[\s*([\d. ]+)", zlib.decompress(z))]
+                except zlib.error: pass
+        print("  hojas:", len(t), t[:4]); return t
+    abrir(casa + "/condor", 6); del_menu("Guardar como PDF", 2.5); ver("pdf", "Guardar como PDF", "The Andean condor", "Tamaño de la hoja", "A4", "A5", "Un PDF nuevo", "Eliges su nombre y la carpeta")
+    if any("O súmala" in t for t in textos()): falla("hay PDF en la lista sin haber hecho ninguno")
+    tocar("A5", 1.2); print("medida:", {k: v for k, v in preferencias().items() if "pdf" in k.lower() or "paper" in k.lower()}); tocar("Un PDF nuevo", 4); ver("pdf_donde"); en_android("GUARDAR", "Guardar", "SAVE", espera=1.5); foto("pdf_haciendo"); espera_a("ya está", 40); foto("pdf_hecho")
+    n = sh("ls /sdcard/Download").split("\n"); print("en el celular:", n); mio = [x.strip() for x in n if x.strip().endswith(".pdf")]
+    if not mio: falla("no hizo el PDF"); return
+    a5 = hojas(mio[0]); abrir(casa + "/texto", 6); del_menu("Guardar como PDF", 2.5); ver("pdf_con_lista", "O súmala a uno que ya hiciste", mio[0]); tocar("A4", 1); tocar(mio[0], 1.5); espera_a("Sumada a", 40); foto("pdf_sumada"); a4 = hojas(mio[0])
+    if not len(a4) > len(a5): falla(f"no sumó la página: {len(a5)} → {len(a4)}")
+    if a5 and a4 and a5[0] == a4[-1]: falla("la medida de la hoja no cambió")
+    del_menu("Guardar como PDF", 2.5); tocar(mio[0], 1.5); espera_a("Sumada a", 40); tocar("Abrir", 5, obligado=False); foto("pdf_abierto"); print("lo abre:", encima().strip()[:200]); volver_a_luna()
+    sh(f"rm '/sdcard/Download/{mio[0]}'"); del_menu("Guardar como PDF", 2.5); ver("pdf_borrado"); tocar(f"Quitar {mio[0]} de la lista", 1.5); ver("pdf_quitado")
+    if any("O súmala" in t for t in textos()): falla("no lo quitó de la lista")
+    atras(); sh("cmd uimode night no"); time.sleep(3); del_menu("Guardar como PDF", 2.5); foto("pdf_claro"); atras()
+    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus", 9); del_menu("Guardar como PDF", 2.5); foto("pdf_wikipedia"); tocar("Un PDF nuevo", 4); en_android("GUARDAR", "Guardar", "SAVE", espera=1.5); espera_a("ya está", 90); foto("pdf_wikipedia_hecho"); w = [x.strip() for x in sh("ls /sdcard/Download").split("\n") if x.strip().endswith(".pdf")]; print(w)
+    if w: hojas(w[-1])
+    tocar("Inicio", 2.5); tocar("Menú", 2, obligado=False); foto("menu_en_el_inicio")
 
 
 def centro(texto, cual=0):

@@ -32,6 +32,8 @@ jobs:
           {"android":"nuevo","parte":"movimiento"}, {"android":"nuevo","parte":"logos"}, {"android":"nuevo","parte":"lens"}, {"android":"nuevo","parte":"anuncios"}, {"android":"nuevo","parte":"anuncios2"},
           {"android":"nuevo","parte":"youtube"}, {"android":"nuevo","parte":"youtube","vez":2},
           {"android":"nuevo","parte":"enlaces"}, {"android":"nuevo","parte":"descargas"}, {"android":"nuevo","parte":"traducir"}, {"android":"nuevo","parte":"actualizar"},
+          {"android":"nuevo","parte":"texto"}, {"android":"nuevo","parte":"permisos"}, {"android":"nuevo","parte":"permisos2"}, {"android":"nuevo","parte":"pdf"},
+          {"android":"nuevo","parte":"ajustes"}, {"android":"nuevo","parte":"ajustes2"}, {"android":"nuevo","parte":"copia"}, {"android":"29","parte":"texto"}, {"android":"29","parte":"permisos2"},
           {"android":"29","parte":"descargas"}, {"android":"29","parte":"actualizar"}, {"android":"29","parte":"cara"}, {"android":"29","parte":"luna"}]') }}
     steps:
       - uses: actions/checkout@v4
@@ -60,7 +62,7 @@ jobs:
           mv apk/*.apk apk/luna_web.apk
           # La versión que él ya usa, para poner la nueva encima.
           if [ "${{ matrix.parte }}" = actualizar ]; then
-            gh run download 52580079030 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
+            gh run download 52611541308 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
           fi
           ls -la apk
 
@@ -101,5 +103,5 @@ jobs:
           sleep 10
 
       - name: Probar
-        timeout-minutes: 20
+        timeout-minutes: 28
         run: python3 -u pruebas/probar.py apk/luna_web.apk apk/luna_de_mentira.apk ${{ matrix.parte }}
