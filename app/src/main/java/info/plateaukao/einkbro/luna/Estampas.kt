@@ -90,6 +90,6 @@ object Estampas {
         if (enCamino) {
             esperan += alLlegar
             principal.postDelayed({ terminar(conectada) }, 15_000)
-        } else conexion = null
+        } else terminar(false)  // aunque no se haya podido, Android pide soltarla
     }
 }
