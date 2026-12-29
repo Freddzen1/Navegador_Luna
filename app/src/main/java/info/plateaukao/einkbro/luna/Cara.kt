@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -92,6 +94,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 /**
  * La cara de Luna Web: una sola capa de Compose encima de la página. Dibuja el
@@ -137,6 +140,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private var titulo by mutableStateOf("")
     private var carga by mutableStateOf<Float?>(null)
     private var colorDePagina by mutableStateOf(ColorAndroid.WHITE)
+    private var conPie by mutableStateOf(false)
+    private var ultimaMirada = 0L
     private var version by mutableIntStateOf(0)
 
     private val enInicio by derivedStateOf { esInicio(url) }
@@ -185,7 +190,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         val i = insets ?: raiz.rootWindowInsets?.let { WindowInsetsCompat.toWindowInsetsCompat(it, raiz) } ?: return
         val arriba = i.getInsets(WindowInsetsCompat.Type.statusBars()).top
         val teclado = if (activity.currentFocus is EBWebView) i.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
-        val abajo = maxOf(i.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom, teclado)
+        val barra = if (conPie && !enInicio) i.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom + activity.resources.displayMetrics.density.times(88).toInt() else 0
+        val abajo = maxOf(i.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom, teclado, barra)
         raiz.setBackgroundColor(colorDePagina)
         if (raiz.paddingTop != arriba || raiz.paddingBottom != abajo) raiz.setPadding(0, arriba, 0, abajo)
     }
@@ -207,6 +213,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             val eraInicio = enInicio
             url = nueva
             barraVisible = true
+            conPie = false
+            acomodar(null)
             val p = platicas[v.album.id]
             if (!cambio) p?.soltarMarcas()
             if (panel != null && panel !== suelta) panel = p
@@ -235,12 +243,30 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         }
         val u = url
         v.postDelayed({ if (v === vista && u == url && pantalla == null) fotografiar(v) }, 900)
+        // Los avisos de cookies suelen salir un rato después de cargar.
+        for (t in longArrayOf(0, 1200, 3500, 7000)) v.postDelayed({ if (v === vista && u == url) mirarPie() }, t)
+    }
+
+    /** Si la página tiene botones pegados abajo, la barra se pone debajo de ellos en vez de taparlos. */
+    private fun mirarPie() {
+        val v = vista ?: return
+        if (enInicio || panel != null || v.isWebViewDestroyed) return
+        ultimaMirada = System.currentTimeMillis()
+        // Con la barra debajo la página es más bajita: sin esa holgura estaría cambiando de idea.
+        v.evaluateJavascript(PIE.replace("HOLGURA", if (conPie) "100" else "8")) { r ->
+            val hay = r == "true"
+            if (v !== vista || enInicio || hay == conPie) return@evaluateJavascript
+            conPie = hay
+            if (hay) barraVisible = true
+            acomodar(null)
+        }
     }
 
     fun alDeslizar(ahora: Int, antes: Int) {
         val d = ahora - antes
         if (encontrar != null) return
-        if (d > 6 && ahora > 60) barraVisible = false else if (d < -10 || ahora <= 0) barraVisible = true
+        if (abs(d) > 6 && System.currentTimeMillis() - ultimaMirada > 1500) mirarPie()
+        if (d > 6 && ahora > 60 && !conPie) barraVisible = false else if (d < -10 || ahora <= 0) barraVisible = true
     }
 
     fun mostrarBarra() { barraVisible = true }
@@ -633,6 +659,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             val v = vista
             if (enInicio) PantallaDeInicio(inicio.copy(pestanas = albumes.albums.value.size, incognito = v?.incognito == true), deInicio, arriba, barras)
             else if (pantalla == null && panel == null) {
+                if (conPie && conTeclado <= barras) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barras + 88.dp).background(LocalColores.current.fondo))
                 val lugar = Modifier.align(Alignment.BottomCenter).padding(14.dp, 0.dp, 14.dp, conTeclado + 14.dp)
                 val busca = encontrar
                 if (busca != null) BarraDeEncontrar(busca, cual, cuantos, ::encontrarTexto, { v?.findNext(it) }, ::cerrarEncontrar, lugar)
@@ -642,7 +669,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 ) {
                     BarraFlotante(
                         DatosDeBarra(sitioDe(url).ifBlank { titulo }, url.startsWith("https"), v?.incognito == true, albumes.albums.value.size, carga),
-                        deBarra, Modifier.padding(14.dp, 14.dp, 14.dp, barras + 14.dp),
+                        deBarra, Modifier.padding(14.dp, 14.dp, 14.dp, barras + if (conPie) 10.dp else 14.dp),
                     )
                 }
             }
@@ -957,6 +984,23 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 if (f && !/, 0\)$|transparent/.test(f)) return f;
               }
               return 'rgb(255, 255, 255)';
+            })()
+        """.trimIndent()
+
+        /** ¿Hay algo fijo al pie de la página, o la página entera cabe en la pantalla? */
+        val PIE = """
+            (function () {
+              var d = document.scrollingElement || document.documentElement;
+              if (d.scrollHeight <= innerHeight + HOLGURA) return true;
+              return [.15, .5, .85].some(function (x) {
+                return [8, 40].some(function (y) {
+                  for (var e = document.elementFromPoint(innerWidth * x, innerHeight - y); e; e = e.parentElement) {
+                    var p = getComputedStyle(e).position;
+                    if (p === 'fixed' || (p === 'sticky' && e.getBoundingClientRect().height < innerHeight / 2)) return true;
+                  }
+                  return false;
+                });
+              });
             })()
         """.trimIndent()
 
