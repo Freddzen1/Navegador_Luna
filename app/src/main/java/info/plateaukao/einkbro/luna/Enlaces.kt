@@ -80,7 +80,7 @@ class Enlaces(private val activity: BrowserActivity, red: OkHttpClient) {
         v.layout(0, 0, m.widthPixels, m.heightPixels)
         val listo = try {
             withTimeoutOrNull(25_000) {
-                suspendCancellableCoroutine { sigue ->
+                suspendCancellableCoroutine<Boolean> { sigue ->
                     v.setOnPageFinishedAction { if (sigue.isActive) sigue.resume(true) }
                     v.loadUrl(url)
                 }
