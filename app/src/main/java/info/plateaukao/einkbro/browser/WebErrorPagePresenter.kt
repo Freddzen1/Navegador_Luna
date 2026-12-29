@@ -5,11 +5,18 @@ import android.util.Log
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
+import androidx.compose.ui.graphics.toArgb
+import info.plateaukao.einkbro.luna.Paleta
+import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.view.EBWebView
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 class WebErrorPagePresenter(
     private val ebWebView: EBWebView,
-) {
+) : KoinComponent {
+    private val config: ConfigManager by inject()
+
     /**
      * Scheme-less form of the URL last auto-downgraded from https to http, so each
      * address is retried at most once per visit. Cleared by [onPageStarted] as soon
@@ -64,30 +71,30 @@ class WebErrorPagePresenter(
         // failed URL is kept as the WebView's logical URL (see EBWebView.showOfflineErrorPage).
         val base = "file:///android_asset/?url=" +
                 Uri.encode(failedUrl) +
-                "&reason=" + Uri.encode(friendly)
+                "&reason=" + Uri.encode(friendly) +
+                (if (rawReason?.contains("INTERNET_DISCONNECTED") == true) "&sinred=1" else "") +
+                colores()
         ebWebView.showOfflineErrorPage(failedUrl, base)
     }
 
-    private fun friendlyReason(raw: String?): String {
-        if (raw.isNullOrBlank()) return "Check your connection and try again."
-        return when {
-            raw.contains("INTERNET_DISCONNECTED") ->
-                "You appear to be offline. Check your Wi-Fi or mobile data."
-            raw.contains("NAME_NOT_RESOLVED") ->
-                "Couldn't find this site. Check the address and try again."
-            raw.contains("CONNECTION_REFUSED") ->
-                "The server refused the connection."
-            raw.contains("CONNECTION_TIMED_OUT") || raw.contains("TIMED_OUT") ->
-                "The connection timed out."
-            raw.contains("CONNECTION_RESET") ->
-                "The connection was reset."
-            raw.contains("CONNECTION_CLOSED") ->
-                "The connection was closed unexpectedly."
-            raw.contains("ADDRESS_UNREACHABLE") ->
-                "The server is unreachable."
-            raw.contains("SSL") || raw.contains("CERT") ->
-                "There's a problem with the site's security certificate."
-            else -> "This page couldn't be loaded."
-        }
+    /** Los colores de la app, para que la página de error se vea de la misma casa. */
+    private fun colores(): String {
+        val c = Paleta.colores(ebWebView.context, config.isAppDarkMode(ebWebView.context))
+        return listOf(
+            "fondo" to c.fondo, "tarjeta" to c.tarjeta, "texto" to c.texto, "tenue" to c.tenue, "pri" to c.pri, "sobre" to c.sobrePri,
+        ).joinToString("") { (nombre, color) -> "&$nombre=%06x".format(color.toArgb() and 0xFFFFFF) }
+    }
+
+    private fun friendlyReason(raw: String?): String = when {
+        raw == null -> "Revisa tu conexión e inténtalo otra vez."
+        "INTERNET_DISCONNECTED" in raw -> "Revisa el Wi-Fi o los datos del celular."
+        "NAME_NOT_RESOLVED" in raw -> "No encuentro ese sitio. Mira si la dirección está bien escrita."
+        "CONNECTION_REFUSED" in raw -> "El sitio no quiso conectarse."
+        "TIMED_OUT" in raw -> "El sitio tardó demasiado en contestar."
+        "CONNECTION_RESET" in raw || "CONNECTION_CLOSED" in raw -> "La conexión se cortó a medio camino."
+        "ADDRESS_UNREACHABLE" in raw -> "No hay cómo llegar a ese sitio ahora."
+        "SSL" in raw || "CERT" in raw -> "El certificado de seguridad del sitio tiene un problema."
+        "BLOCKED" in raw -> "El celular o la red no dejan abrir ese sitio."
+        else -> "Algo falló al cargar la página."
     }
 }

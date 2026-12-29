@@ -20,7 +20,7 @@ concurrency:
 jobs:
   prueba:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -29,6 +29,7 @@ jobs:
           - {android: nuevo, parte: mas}
           - {android: nuevo, parte: luna}
           - {android: nuevo, parte: anuncios}
+          - {android: nuevo, parte: anuncios2}
           - {android: nuevo, parte: youtube}
           - {android: 29, parte: cara}
     steps:
@@ -44,6 +45,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Si este mismo cambio se está compilando, esperar a que salga.
+          sleep 20
+          for i in $(seq 1 60); do
+            r=$(gh run list -R "$GITHUB_REPOSITORY" --workflow apk.yml --commit "$GITHUB_SHA" --limit 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
+            case "$r" in ""|"completed success"|"null null") break;; completed*) echo "no compiló"; exit 1;; esac
+            sleep 15
+          done
           id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow apk.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           echo "compilación $id"
           gh run download "$id" -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk

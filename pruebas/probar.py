@@ -106,7 +106,14 @@ def pagina(js, busca=""):
 
 
 def instalar(con_luna=True):
-    print(adb("install", "-r", "-g", APK, t=180).strip())
+    # Al cambiar de idioma Android se reinicia por dentro: esperar a que vuelva del todo.
+    for i in range(40):
+        if "package:" in sh("pm path android") and sh("getprop sys.boot_completed").strip() == "1" and "mCurrentFocus=Window" in sh("dumpsys window"):
+            r = adb("install", "-r", "-g", APK, t=180).strip()
+            if "Success" in r: break
+            print(r)
+        time.sleep(3)
+    time.sleep(8); print("instalado", i)
     if con_luna: print(adb("install", "-r", LUNA).strip())
     sh("settings put secure show_ime_with_hard_keyboard 0"); sh("settings put global window_animation_scale 1")
     sh("cmd uimode night yes" if API >= 29 else "true")
@@ -130,6 +137,7 @@ def cara():
 
 def mas():
     instalar(False)
+    abrir("https://esto-no-existe.lunaweb.invalid/hola", 6); ver("error", "No pude abrirla")
     abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); abrir("https://es.m.wikipedia.org/wiki/Cuenca_(Ecuador)")
     tocar("Inicio", 2); ver("inicio_con_paginas", "Sigue donde ibas")
     tocar("Ajustes", 2); ver("ajustes", "Bloquear anuncios"); sh("input swipe 540 1900 540 700 300"); time.sleep(1); ver("ajustes_abajo")
@@ -154,31 +162,47 @@ def luna():
     sh("am force-stop com.freddzen.luna"); time.sleep(3); ver("luna_cerrada")
 
 
-ANUNCIOS = "doubleclick|googlesyndication|amazon-adsystem|taboola|outbrain|criteo|adnxs|rubiconproject|pubmatic|smartadserver|teads|googletagservices|adsafeprotected|scorecardresearch"
-CUENTA = "JSON.stringify({pedidos: performance.getEntriesByType('resource').length, deAnuncios: performance.getEntriesByType('resource').filter(e=>/" + ANUNCIOS + "/.test(e.name)).length, cuadros: [...document.querySelectorAll('iframe,ins.adsbygoogle,[id^=google_ads],[id^=div-gpt]')].filter(e=>e.offsetHeight>40&&e.offsetWidth>100).length})"
+CUENTA = """JSON.stringify({
+  googletag: !!(window.googletag && googletag.apiReady), adsbygoogle: !!(window.adsbygoogle && adsbygoogle.loaded),
+  cuadros: [...document.querySelectorAll('iframe')].filter(e => e.offsetHeight > 40 && e.offsetWidth > 100).map(e => (e.id || e.src || '?').slice(0, 60)),
+  cookies: ''})"""
+SITIOS = {
+    "anuncios": [("probador", "https://adblock.turtlecute.org/"), ("diccionario", "https://www.merriam-webster.com/dictionary/moon"), ("curso", "https://www.w3schools.com/html/html_intro.asp")],
+    "anuncios2": [("universo", "https://www.eluniverso.com/"), ("comercio", "https://www.elcomercio.com/"), ("clima", "https://www.accuweather.com/")],
+}
 
 
 def anuncios():
     instalar(False)
-    sitios = [("tester", "https://adblock-tester.com/"), ("universo", "https://www.eluniverso.com/"), ("as", "https://as.com/"), ("cnn", "https://cnnespanol.cnn.com/")]
     for quitar in (True, False):
         if not quitar:
-            abrir("about:blank", 2); tocar("Inicio", 2); tocar("Ajustes", 2); tocar("Bloquear anuncios", 2); ver("bloqueador_apagado"); atras()
-        for n, u in sitios:
-            abrir(u, 16); k = "con" if quitar else "sin"
+            tocar("Inicio", 2); tocar("Ajustes", 2); tocar("Bloquear anuncios", 2); foto("bloqueador_apagado"); atras()
+        for n, u in SITIOS[PARTE]:
+            abrir(u, 18); k = "con" if quitar else "sin"
             print(f"{n} {k} bloqueador:", pagina(CUENTA, u.split('/')[2].replace('www.', '')))
-            if n == "tester": print(pagina("document.body.innerText.match(/\\d+\\s*(points|puntos)[^\\n]*/i)?.[0] + ' ' + document.body.innerText.slice(0,300)", "tester"))
-            ver(f"{n}_{k}")
-            if quitar and n == "universo":
-                tocar("Menú", 2); ver("menu_con_cuenta"); atras()
+            foto(f"{n}_{k}")
+            if n == "probador": print("  dice:", str(pagina("document.body.innerText", "turtlecute"))[:700].replace("\n", " | "))
+            sh("input swipe 540 1800 540 600 300"); time.sleep(3); foto(f"{n}_{k}_abajo")
+            tocar("Menú", 2, obligado=False) or (sh("input swipe 540 900 540 1300 300"), time.sleep(1), tocar("Menú", 2))
+            print("  menú:", [t for t in textos() if "bloqueado" in t or "limpia" in t or "permitidos" in t]); cierres(n)
+            if n == "universo" and quitar: foto("menu_con_cuenta")
+            atras()
+
+
+anuncios2 = anuncios
 
 
 def youtube():
     instalar(False)
-    for n, u in [("yt_inicio", "https://m.youtube.com/"), ("yt_video", "https://m.youtube.com/watch?v=dQw4w9WgXcQ"), ("yt_otro", "https://m.youtube.com/watch?v=kJQP7kiw5Fk")]:
-        abrir(u, 14); ver(n)
-        print(n, pagina("JSON.stringify({video: [...document.querySelectorAll('video')].map(v=>[v.currentTime, v.duration, v.paused]), anuncio: !!document.querySelector('.ad-showing,.ad-interrupting'), avisos: document.querySelectorAll('ytm-promoted-sparkles-web-renderer,ytm-companion-ad-renderer,ad-slot-renderer').length, respuesta: typeof ytInitialPlayerResponse!=='undefined' ? Object.keys(ytInitialPlayerResponse) : null})", "youtube"))
-    tocar("Menú", 2); ver("yt_menu")
+    miro = """JSON.stringify({video: [...document.querySelectorAll('video')].map(v => [v.currentTime, v.duration, v.paused]), anuncio: !!document.querySelector('.ad-showing,.ad-interrupting'),
+      datos: typeof ytInitialPlayerResponse === 'undefined' || !ytInitialPlayerResponse ? null : ['adPlacements', 'playerAds', 'adSlots'].map(k => k + ':' + (ytInitialPlayerResponse[k] ? 'sí' : 'no'))})"""
+    for quitar in (True, False):
+        if not quitar:
+            tocar("Inicio", 2); tocar("Ajustes", 2); tocar("Bloquear anuncios", 2); atras()
+        for n, u in [("yt_rick", "https://m.youtube.com/watch?v=dQw4w9WgXcQ"), ("yt_otro", "https://m.youtube.com/watch?v=9bZkp7q19f0")]:
+            abrir(u, 12); k = "con" if quitar else "sin"
+            print(n, k, pagina(miro, "youtube")); foto(f"{n}_{k}")
+            sh("input tap 540 520"); time.sleep(8); print(n, k, "al tocar", pagina(miro, "youtube")); foto(f"{n}_{k}_tocado"); cierres(n)
 
 
 globals()[PARTE]()
