@@ -762,6 +762,14 @@ class BackupUnit(
     private fun remapPrefsFileName(name: String): String =
         if (name.endsWith("_preferences.xml")) "${context.packageName}_preferences.xml" else name
 
+    private fun writeFileToZip(zos: ZipOutputStream, file: File, entryName: String) {
+        FileInputStream(file).use { fis ->
+            zos.putNextEntry(ZipEntry(entryName))
+            fis.copyTo(zos)
+            zos.closeEntry()
+        }
+    }
+
     private fun writeStreamToFile(zis: ZipInputStream, file: File) {
         file.parentFile?.mkdirs()
         FileOutputStream(file).use { fos ->
