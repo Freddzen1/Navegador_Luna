@@ -627,7 +627,7 @@ def permisos2():
     if not n: falla("«Traducir solo» no tradujo")
     abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus", 8); entrar(); ver("permisos_wikipedia", "wikipedia.org", "/wiki", "Esta página"); buscar_fila("Versión de computadora"); tocar("Versión de computadora", 1.2); ver("permiso_ancho", "Su ancho", "Auto"); buscar_fila("Su ancho"); _, x, y = al_lado("Su ancho", "Más") or (0, 5, 5); sh(f"input tap {x} {y}"); time.sleep(1); ver("permiso_ancho_puesto", "1280"); atras(9); foto("permiso_computadora"); igual("ancho de computadora", pagina("document.documentElement.clientWidth", "wikipedia"), 1280)
     sh("cmd uimode night no"); time.sleep(3); abrir(url, 5); entrar(); foto("permisos_claro"); atras(3)
-    tocar("Inicio", 2); tocar("Ajustes", 2); buscar_fila("Todos los ajustes"); tocar("Todos los ajustes", 3); tocar("Sitios", 2); tocar("Sitios con permisos propios", 3); ver("permisos_lista", "wikipedia.org")
+    tocar("Inicio", 2); tocar("Ajustes", 2); buscar_fila("Todos los ajustes"); tocar("Todos los ajustes", 3); tocar("Sitios", 2); tocar("Sitios con permisos propios", 3); ver("permisos_lista", "wikipedia.org"); tocar("es.wikipedia.org", 3); ver("permisos_desde_la_lista", "Permisos de este sitio", "1 cambio"); atras(); ver("permisos_lista_otra_vez", "wikipedia.org")
 
 
 def todos(parte=None):
@@ -665,7 +665,7 @@ def ajustes():
             if ahora == antes: break
             antes = ahora; sh("input swipe 540 1700 540 900 400"); time.sleep(.9); foto(f"parte_{parte.split()[0].lower()}_{vuelta + 2}") if vuelta < 5 else None
         cierres(parte); atras(2)
-        if "Buscar un ajuste" not in textos(): falla(f"de {parte} no volvió a la lista")
+        if "«Buscar un ajuste»" not in textos(): falla(f"de {parte} no volvió a la lista")
     print("interruptores probados:", cuantos)
     for que, debe in (("cookies", "Las cookies"), ("bateria", "Esconder la hora y la batería"), ("zoom", "Poder acercar siempre"), ("user agent", "Ese nombre"), ("vi", "Atajos de teclado Vi"), ("xyzzy", "No hay ningún ajuste")):
         tocar("Buscar un ajuste", 1.5); sh(f"input text '{que.replace(' ', '%s')}'"); time.sleep(1.5); ver("busca_" + que.replace(" ", "_"), debe); tocar("Dejar de buscar", 1)

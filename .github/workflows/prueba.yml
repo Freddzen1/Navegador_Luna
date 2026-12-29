@@ -33,7 +33,7 @@ jobs:
           {"android":"nuevo","parte":"youtube"}, {"android":"nuevo","parte":"youtube","vez":2},
           {"android":"nuevo","parte":"enlaces"}, {"android":"nuevo","parte":"descargas"}, {"android":"nuevo","parte":"traducir"}, {"android":"nuevo","parte":"actualizar"},
           {"android":"nuevo","parte":"texto"}, {"android":"nuevo","parte":"permisos"}, {"android":"nuevo","parte":"permisos2"}, {"android":"nuevo","parte":"pdf"},
-          {"android":"nuevo","parte":"ajustes"}, {"android":"nuevo","parte":"ajustes2"}, {"android":"nuevo","parte":"copia"}, {"android":"29","parte":"texto"}, {"android":"29","parte":"permisos2"},
+          {"android":"nuevo","parte":"ajustes"}, {"android":"nuevo","parte":"ajustes2"}, {"android":"nuevo","parte":"copia"}, {"android":"nuevo","parte":"sinred"}, {"android":"29","parte":"sinred"}, {"android":"29","parte":"texto"}, {"android":"29","parte":"permisos2"},
           {"android":"29","parte":"descargas"}, {"android":"29","parte":"actualizar"}, {"android":"29","parte":"cara"}, {"android":"29","parte":"luna"}]') }}
     steps:
       - uses: actions/checkout@v4
