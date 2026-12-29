@@ -54,25 +54,34 @@ class PuenteConLuna(private val context: Context) {
     private val conexion = object : ServiceConnection {
         override fun onServiceConnected(nombre: ComponentName, binder: IBinder) {
             alla = Messenger(binder)
+            hablamos = true
             mandar(HOLA)
         }
 
-        // Android cerró la app de Luna: se avisa a quien esperaba y se vuelve a llamar sola.
-        override fun onServiceDisconnected(nombre: ComponentName) {
-            alla = null
-            estado = Estado.Despertando
-            soltarPreguntas("Se cerró la app de Luna")
-        }
+        override fun onServiceDisconnected(nombre: ComponentName) = seCerro()
 
-        override fun onBindingDied(nombre: ComponentName) {
-            onServiceDisconnected(nombre)
-            desconectar()
-        }
+        override fun onBindingDied(nombre: ComponentName) = seCerro()
 
+        // Android también avisa por aquí cuando la app se cierra a media charla.
         override fun onNullBinding(nombre: ComponentName) {
+            if (hablamos) return seCerro()
             desconectar()
             estado = Estado.AppVieja
         }
+    }
+
+    private var hablamos = false
+    private var ultimoCierre = 0L
+
+    /** Android cerró la app de Luna (su modelo es grande): se le avisa a quien esperaba y se la vuelve a llamar. */
+    private fun seCerro() {
+        if (!atado) return
+        soltarPreguntas("Android me cerró a media respuesta. ¿Me lo preguntas otra vez?")
+        desconectar()
+        estado = Estado.Despertando
+        val ahora = System.currentTimeMillis()
+        if (ahora - ultimoCierre > 15_000) Handler(Looper.getMainLooper()).postDelayed({ if (!atado) conectar() }, 800)
+        ultimoCierre = ahora
     }
 
     fun conectar() {
@@ -92,6 +101,7 @@ class PuenteConLuna(private val context: Context) {
 
     /** Espera a que la app de Luna conteste; la primera vez tarda en abrirse. */
     suspend fun conectado(): Boolean {
+        if (!atado) conectar()
         repeat(300) {
             if (alla != null) return true
             if (!atado) return false
