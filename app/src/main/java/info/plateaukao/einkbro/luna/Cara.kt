@@ -783,10 +783,11 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                     Modifier.align(Alignment.BottomCenter).padding(14.dp, 0.dp, 14.dp, conTeclado + 14.dp),
                 )
             }
-            Escena(Unit.takeIf { enPagina && encontrar == null && sinTeclado && barraVisible }) {
+            // La que se está yendo se queda con lo último que decía.
+            val barra = DatosDeBarra(sitioDe(url).ifBlank { titulo }, esSegura(v, url), v?.incognito == true, albumes.albums.value.size, carga)
+            Escena(barra.takeIf { enPagina && encontrar == null && sinTeclado && barraVisible }, clave = { 1 }) {
                 BarraFlotante(
-                    DatosDeBarra(sitioDe(url).ifBlank { titulo }, esSegura(v, url), v?.incognito == true, albumes.albums.value.size, carga),
-                    deBarra, Modifier.align(Alignment.BottomCenter).padding(14.dp, 14.dp, 14.dp, barras + if (conPie) 10.dp else 14.dp),
+                    it, deBarra, Modifier.align(Alignment.BottomCenter).padding(14.dp, 14.dp, 14.dp, barras + if (conPie) 10.dp else 14.dp),
                 )
             }
 
