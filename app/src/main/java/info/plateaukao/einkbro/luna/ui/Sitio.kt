@@ -178,7 +178,7 @@ private fun Codigo(que: DeSitio, r: Regla, a: AccionesDelSitio, detalle: String?
 }
 
 @Composable
-private fun Pasos(valor: String, alMover: (Boolean) -> Unit) {
+fun Pasos(valor: String, alMover: (Boolean) -> Unit) {
     val c = LocalColores.current
     Row(Modifier.height(38.dp), Arrangement.spacedBy(3.dp), Alignment.CenterVertically) {
         Box(Modifier.size(40.dp, 38.dp).toque(RoundedCornerShape(19.dp, 8.dp, 8.dp, 19.dp), c.tarjeta) { alMover(false) }, Alignment.Center) { Icono(Iconos.menos, 19.dp, c.texto, dice = "Menos") }

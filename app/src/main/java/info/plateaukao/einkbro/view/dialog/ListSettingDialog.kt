@@ -103,42 +103,4 @@ class ListSettingWithNameDialog(
         container.addView(actionButton)
         return container to actionButton
     }
-
-   fun showBlocked(
-       action: (Int) -> Unit
-   ) {
-       AlertDialog.Builder(context, R.style.TouchAreaDialog).apply {
-           setTitle(context.resources.getString(titleId))
-           setSingleChoiceItems(
-               names.toTypedArray(),
-               defaultValue
-           ) { dialog, selectedIndex ->
-               dialog.dismiss()
-               action(selectedIndex)
-           }
-       }.create().also {
-           it.show()
-           it.withThemedFrame()
-           it.window?.setLayout(300.dp(context), ViewGroup.LayoutParams.WRAP_CONTENT)
-       }
-   }
 }
-
-class ListSettingDialog(
-    private val context: Context,
-    private val titleId: Int,
-    private val nameResIds: List<Int>,
-    private val defaultValue: Int
-) {
-    suspend fun show(): Int? {
-        val names = nameResIds.map { context.resources.getString(it) }
-        return ListSettingWithNameDialog(context, titleId, names, defaultValue).show()
-    }
-    fun show(
-        action: (Int) -> Unit
-    ) {
-        val names = nameResIds.map { context.resources.getString(it) }
-        ListSettingWithNameDialog(context, titleId, names, defaultValue).showBlocked(action)
-    }
-}
-

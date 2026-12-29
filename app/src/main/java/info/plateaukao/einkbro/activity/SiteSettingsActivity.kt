@@ -150,7 +150,7 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
                 yes(DeSitio.Negra, r.blackFontStyle, up.blackFontStyle, config.display.blackFontStyle),
                 yes(DeSitio.Blanco, r.shouldUseWhiteBackground, up.shouldUseWhiteBackground, false),
                 yes(DeSitio.Invertir, r.shouldInvertColor, up.shouldInvertColor, false),
-                yes(DeSitio.Oscura, r.webViewDarkMode, up.webViewDarkMode, config.isAppDarkMode(this)),
+                yes(DeSitio.Oscura, r.webViewDarkMode, up.webViewDarkMode, false),
                 yes(DeSitio.Escritorio, r.desktopMode, up.desktopMode, config.browser.desktop),
                 DeSitio.Ancho to Regla(valor = "${width(r)}", propia = r.desktopViewportWidth != null),
                 yes(DeSitio.Traducir, r.shouldTranslateSite, up.shouldTranslateSite, false),

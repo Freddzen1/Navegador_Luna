@@ -187,10 +187,6 @@ class ConfigManager(
         }
     }
 
-    fun clearRecentBookmarks() {
-        recentBookmarks = emptyList()
-    }
-
     // Custom start page heading; blank means the default app name
     var startPageTitle by StringPreference(sp, K_START_PAGE_TITLE, "")
 

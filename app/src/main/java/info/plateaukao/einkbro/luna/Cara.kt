@@ -338,6 +338,9 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         // Hay celulares donde la app de Google abre Lens y lo cierra al instante: ahí sirve el de la web.
         if (SystemClock.elapsedRealtime() - lensDesde < 2500) lensEnLaWeb()
         lensDesde = 0
+        // Puede venir de «Todos los ajustes» con otro buscador o con otros colores.
+        version++
+        scope.launch { logos.traer(elegido()) }
         if (enInicio) cargarInicio()
         if (panel != null) puente.conectar()
     }
@@ -1439,7 +1442,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         private const val K_PREGUNTAR = "luna_descargas_preguntar"
         private const val K_SOLO_WIFI = "luna_descargas_solo_wifi"
 
-        private val HOJAS = listOf("A4" to PaperSize.ISO_13, "A5" to PaperSize.SIZE_10, "C6" to PaperSize.SIZE_8, "6,7″" to PaperSize.ISO_67)
+        private val HOJAS by lazy { listOf("A4" to PaperSize.ISO_13, "A5" to PaperSize.SIZE_10, "C6" to PaperSize.SIZE_8, "6,7″" to PaperSize.ISO_67) }
 
         /** Se queda mientras el celular lee la página en voz alta. */
         private val ESCUCHANDO = Aviso("Leyendo en voz alta", "Parar") {}

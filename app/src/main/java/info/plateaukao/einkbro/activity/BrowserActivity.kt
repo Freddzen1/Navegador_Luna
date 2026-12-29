@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Point
 import android.net.Uri
@@ -30,7 +29,6 @@ import android.webkit.ValueCallback
 import android.webkit.WebChromeClient.CustomViewCallback
 import android.webkit.WebView
 import android.widget.FrameLayout
-import android.widget.ProgressBar
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
@@ -1130,7 +1128,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             BrowserConfig.K_DESKTOP -> { withLiveWebView { it.updateUserAgentString(); it.reload() }; composeToolbarViewController.updateIcons() }
             DisplayConfig.K_DARK_MODE -> {
                 UiThemeState.darkMode.value = config.display.darkMode
-                config.restartChanged = true
+                if (browserState.cara == null) config.restartChanged = true
             }
             DisplayConfig.K_UI_THEME -> {
                 UiThemeState.current.value = config.display.uiTheme

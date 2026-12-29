@@ -3,106 +3,59 @@ package info.plateaukao.einkbro.activity
 import android.content.Context
 import android.content.Intent
 import android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.result.ActivityResultLauncher
-import androidx.activity.result.contract.ActivityResultContracts
 import android.view.WindowInsets
 import android.view.WindowManager
-import androidx.activity.compose.setContent
-import androidx.annotation.StringRes
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.AppBarDefaults
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Scaffold
-import androidx.compose.material.Text
-import androidx.compose.material.TextField
-import androidx.compose.material.TextFieldDefaults
-import androidx.compose.material.TopAppBar
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
+import androidx.activity.compose.BackHandler
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import info.plateaukao.einkbro.BuildConfig
 import info.plateaukao.einkbro.R
-import info.plateaukao.einkbro.activity.SettingRoute.About
-import info.plateaukao.einkbro.activity.SettingRoute.Backup
-import info.plateaukao.einkbro.activity.SettingRoute.Behavior
-import info.plateaukao.einkbro.activity.SettingRoute.DataControl
-import info.plateaukao.einkbro.activity.SettingRoute.Gesture
-import info.plateaukao.einkbro.activity.SettingRoute.Main
-import info.plateaukao.einkbro.activity.SettingRoute.Misc
-import info.plateaukao.einkbro.activity.SettingRoute.Search
-import info.plateaukao.einkbro.activity.SettingRoute.StartControl
-import info.plateaukao.einkbro.activity.SettingRoute.Toolbar
-import info.plateaukao.einkbro.activity.SettingRoute.Ui
-import info.plateaukao.einkbro.activity.SettingRoute.UserAgent
-import info.plateaukao.einkbro.activity.SettingRoute.valueOf
+import info.plateaukao.einkbro.browser.BrowserActionCatalog
+import info.plateaukao.einkbro.luna.HojaDeTinta
+import info.plateaukao.einkbro.luna.TodosLosAjustes
+import info.plateaukao.einkbro.luna.Ventana
+import info.plateaukao.einkbro.luna.ponerCara
+import info.plateaukao.einkbro.luna.ui.Escena
+import info.plateaukao.einkbro.luna.ui.HojaDeOpciones
+import info.plateaukao.einkbro.luna.ui.HojaDePregunta
+import info.plateaukao.einkbro.luna.ui.HojaDeValor
+import info.plateaukao.einkbro.luna.ui.Iconos
+import info.plateaukao.einkbro.luna.ui.PantallaDeOpciones
+import info.plateaukao.einkbro.luna.ui.PantallaDeParte
+import info.plateaukao.einkbro.luna.ui.PantallaDeTodos
+import info.plateaukao.einkbro.luna.ui.Parte
 import info.plateaukao.einkbro.preference.ConfigManager
-import info.plateaukao.einkbro.setting.DividerSettingItem
-import info.plateaukao.einkbro.setting.GesturePickerScreen
-import info.plateaukao.einkbro.setting.SettingItemInterface
-import info.plateaukao.einkbro.setting.SearchSettingScreen
-import info.plateaukao.einkbro.setting.SettingScreen
-import info.plateaukao.einkbro.setting.screens.BackupOps
-import info.plateaukao.einkbro.setting.screens.SettingScreenDeps
-import info.plateaukao.einkbro.setting.screens.buildAboutSettingItems
-import info.plateaukao.einkbro.setting.screens.buildBackupSettingItems
-import info.plateaukao.einkbro.setting.screens.buildBehaviorSettingItems
-import info.plateaukao.einkbro.setting.screens.buildClearDataSettingItems
-import info.plateaukao.einkbro.setting.screens.buildGestureSettingItems
-import info.plateaukao.einkbro.setting.screens.buildMainSettingItems
-import info.plateaukao.einkbro.setting.screens.buildMiscSettingItems
-import info.plateaukao.einkbro.setting.screens.buildSearchSettingItems
-import info.plateaukao.einkbro.setting.screens.buildStartSettingItems
-import info.plateaukao.einkbro.setting.screens.buildToolbarSettingItems
-import info.plateaukao.einkbro.setting.screens.buildUiSettingItems
-import info.plateaukao.einkbro.setting.screens.buildUserAgentSettingItems
 import info.plateaukao.einkbro.unit.BackupCategory
 import info.plateaukao.einkbro.unit.BackupUnit
-import info.plateaukao.einkbro.unit.disablePendingTransitions
+import info.plateaukao.einkbro.unit.BrowserUnit
 import info.plateaukao.einkbro.unit.LocaleManager
 import info.plateaukao.einkbro.unit.ShareUtil
-import info.plateaukao.einkbro.view.compose.MyTheme
-import info.plateaukao.einkbro.view.compose.SystemBarIconsForBlackTopBar
-import info.plateaukao.einkbro.view.compose.scaffoldEdgeToEdgePadding
+import info.plateaukao.einkbro.unit.disablePendingTransitions
 import info.plateaukao.einkbro.view.dialog.DialogManager
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
-import info.plateaukao.einkbro.view.compose.onTopBar
 
-class SettingActivity : FragmentActivity(), BackupOps {
+/** «Todos los ajustes»: la lista de partes, el buscador y cada parte por dentro. Lo que hay en cada una lo dice [TodosLosAjustes]. */
+class SettingActivity : FragmentActivity() {
     private val config: ConfigManager by inject()
+    private val sp: SharedPreferences by inject()
     private val dialogManager: DialogManager by lazy { DialogManager(this) }
     private val backupUnit: BackupUnit by lazy { BackupUnit(this) }
 
@@ -165,113 +118,99 @@ class SettingActivity : FragmentActivity(), BackupOps {
             }
         }
 
+    private val settings by lazy { TodosLosAjustes(this, config, { ventana = it }, { version++ }) }
+    private var version by mutableIntStateOf(0)
+    private var ventana by mutableStateOf<Ventana?>(null)
 
-    @OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val start = SettingRoute.valueOf(intent.getStringExtra(KEY_ROUTE) ?: SettingRoute.Main.name)
 
-
-        val routeName = intent.getStringExtra(KEY_ROUTE) ?: Main.name
-        setContent {
-            val navController: NavHostController = rememberNavController()
-            MyTheme {
-
-                val backStackEntry = navController.currentBackStackEntryAsState()
-                val currentScreen = valueOf(backStackEntry.value?.destination?.route ?: Main.name)
-                var isSearching by rememberSaveable { mutableStateOf(false) }
-                var searchQuery by rememberSaveable { mutableStateOf("") }
-
-                SystemBarIconsForBlackTopBar()
-                Scaffold(
-                    modifier = Modifier
-                        .semantics {
-                            testTagsAsResourceId = true
-                        }
-                        .scaffoldEdgeToEdgePadding(),
-                    topBar = {
-                        if (isSearching) {
-                            SearchSettingBar(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                onClose = { isSearching = false; searchQuery = "" }
-                            )
-                        } else {
-                            SettingBar(
-                                currentScreen = currentScreen,
-                                navigateUp = {
-                                    if (navController.previousBackStackEntry != null) navController.navigateUp()
-                                    else finish()
-                                },
-                                close = { finish() },
-                                onSearch = { isSearching = true }
-                            )
-                        }
-                    }
-                ) { innerPadding ->
-                    if (isSearching) {
-                        SearchSettingScreen(
-                            query = searchQuery,
-                            allSettings = allSearchableSettings,
-                            navController = navController,
-                            dialogManager = dialogManager,
-                            linkAction = this@SettingActivity::handleLink,
-                            modifier = Modifier.padding(innerPadding),
-                        )
-                    } else NavHost(
-                        navController = navController,
-                        startDestination = routeName,
-                        modifier = Modifier.padding(innerPadding),
-                        enterTransition = { fadeIn(animationSpec = tween(1)) },
-                        exitTransition = { fadeOut(animationSpec = tween(1)) },
-                    ) {
-                        val action = this@SettingActivity::handleLink
-                        composable(Main.name) {
-                            SettingScreen(navController, mainSettings, dialogManager, action, 2)
-                        }
-                        composable(Ui.name) {
-                            SettingScreen(navController, uiSettingItems, dialogManager, action, 1)
-                        }
-                        composable(Toolbar.name) {
-                            SettingScreen(navController, toolbarSettingItems, dialogManager, action, 1)
-                        }
-                        composable(Behavior.name) {
-                            SettingScreen(navController, behaviorSettingItems, dialogManager, action, 1)
-                        }
-                        composable(Gesture.name) {
-                            SettingScreen(navController, gestureSettingItems, dialogManager, action, 2)
-                        }
-                        composable(SettingRoute.GesturePicker.name) {
-                            GesturePickerScreen(navController)
-                        }
-                        composable(Backup.name) {
-                            SettingScreen(navController, dataSettingItems, dialogManager, action, 1)
-                        }
-                        composable(StartControl.name) {
-                            SettingScreen(navController, startSettingItems, dialogManager, action, 1)
-                        }
-                        composable(DataControl.name) {
-                            SettingScreen(navController, clearDataSettingItems, dialogManager, action, 1)
-                        }
-                        composable(UserAgent.name) {
-                            SettingScreen(navController, userAgentSettingItems, dialogManager, action, 1)
-                        }
-                        composable(Misc.name) {
-                            SettingScreen(navController, miscSettingItems, dialogManager, action, 1)
-                        }
-                        composable(Search.name) {
-                            SettingScreen(navController, searchSettingItems, dialogManager, action, 1)
-                        }
-                        composable(About.name) {
-                            SettingScreen(navController, buildAboutSettingItems(deps), dialogManager, action, 2)
-                        }
-                    }
+        ponerCara(sp) { top, bottom, height ->
+            var route by rememberSaveable { mutableStateOf(start) }
+            var query by rememberSaveable { mutableStateOf("") }
+            val back: () -> Unit = {
+                when {
+                    ventana != null -> ventana = null
+                    route != start -> route = start
+                    query.isNotEmpty() -> query = ""
+                    else -> finish()
                 }
             }
+            BackHandler(onBack = back)
+            Escena(route) {
+                version
+                if (it != SettingRoute.Main) PantallaDeParte(it.titulo, settings.de(it), top, bottom, back)
+                else PantallaDeTodos(
+                    parts { to -> route = to }, query, remember(query, version) { settings.buscar(query) }, top, bottom, back,
+                ) { q -> query = q }
+            }
+            Escena(ventana, clave = { it::class }) { ShowWindow(it, top, bottom, height) }
         }
 
         if (config.ui.hideStatusbar) {
             hideStatusBar()
         }
+    }
+
+    private fun parts(go: (SettingRoute) -> Unit): List<Pair<String, List<Parte>>> {
+        fun part(icon: String, route: SettingRoute, detail: String) = Parte(icon, route.titulo, detail) { go(route) }
+        return listOf(
+            "El navegador" to listOf(
+                part(Iconos.paleta, SettingRoute.Ui, "Idioma, colores, zoom y modo lectura"),
+                part(Iconos.lista, SettingRoute.Behavior, "Pestañas, direcciones, videos y pantalla"),
+                part(Iconos.tocar, SettingRoute.Gesture, "Toques, volumen y dos dedos"),
+                part(Iconos.buscar, SettingRoute.Search, "Cuál usas, sugerencias y búsqueda dividida"),
+            ),
+            "Sitios y datos" to listOf(
+                part(Iconos.mundo, SettingRoute.StartControl, "Anuncios, cookies, imágenes y ubicación"),
+                part(Iconos.limpiar, SettingRoute.DataControl, "Caché, historial y cookies"),
+                part(Iconos.respaldo, SettingRoute.Backup, "Exportar, importar o pasar a otro celular"),
+            ),
+            "Lo demás" to listOf(
+                part(Iconos.varios, SettingRoute.Misc, "Resaltado, traducción y subtítulos dobles"),
+                Parte(Iconos.libro, "Manual", "La guía de EinkBro, en la web") { openLink(TodosLosAjustes.MANUAL) },
+                part(Iconos.info, SettingRoute.About, "Versión ${BuildConfig.VERSION_NAME}"),
+            ),
+        )
+    }
+
+    @Composable
+    private fun ShowWindow(w: Ventana, top: Dp, bottom: Dp, height: Dp) {
+        val close = { ventana = null }
+        when (w) {
+            is Ventana.Lista -> HojaDeOpciones(w.titulo, w.detalle, w.opciones, w.puesta, height, bottom, close) { close(); w.poner(it) }
+            is Ventana.Valor -> HojaDeValor(w.titulo, w.detalle, w.nombre, w.valor, height, bottom, close) { close(); w.poner(it) }
+            is Ventana.Pregunta -> HojaDePregunta(w.que, w.detalle, w.si, height, bottom, close) { close(); w.hacer() }
+            Ventana.Tinta -> {
+                version
+                HojaDeTinta(config.display.einkImageAdjustment, config.display.einkImageMode, height, bottom, close) { adjustment, mode ->
+                    config.display.einkImageAdjustment = adjustment
+                    config.display.einkImageMode = mode
+                    version++
+                }
+            }
+            is Ventana.Gesto -> {
+                val categories = BrowserActionCatalog.categories
+                val now = BrowserActionCatalog.entryOf(w.donde.get()).id
+                val i = categories.indexOfFirst { c -> c.entries.any { it.id == now } }
+                PantallaDeOpciones(
+                    w.titulo, categories.map { c -> settings.enUnaLinea(c.titleResId) to c.entries.map { settings.enUnaLinea(it.labelResId) } },
+                    i to (categories.getOrNull(i)?.entries?.indexOfFirst { it.id == now } ?: -1), top, bottom, close,
+                ) { category, action ->
+                    w.donde.set(categories[category].entries[action].action)
+                    version++
+                    close()
+                }
+            }
+        }
+    }
+
+    /** Bookmarks, history, saved pages, lists and the rules of every site. The app starts over. */
+    fun deleteAllData() {
+        deleteDatabase("einkbro_db")
+        File(filesDir, "saved_pages").deleteRecursively()
+        BrowserUnit.restartApp(this)
     }
 
     override fun onResume() {
@@ -289,7 +228,7 @@ class SettingActivity : FragmentActivity(), BackupOps {
         }
     }
 
-    override fun exportAppData() {
+    fun exportAppData() {
         lifecycleScope.launch {
             dialogManager.showBackupCategoryDialog(backupUnit.getBackupCategoryOptions()) { categories ->
                 pendingBackupCategories = categories
@@ -298,11 +237,11 @@ class SettingActivity : FragmentActivity(), BackupOps {
         }
     }
 
-    override fun importAppData() {
+    fun importAppData() {
         dialogManager.showImportBackupFilePicker(importBackupLauncher)
     }
 
-    override fun shareAppData() {
+    fun shareAppData() {
         lifecycleScope.launch {
             dialogManager.showBackupCategoryDialog(backupUnit.getBackupCategoryOptions()) { categories ->
                 shareAppData(categories)
@@ -310,19 +249,19 @@ class SettingActivity : FragmentActivity(), BackupOps {
         }
     }
 
-    override fun exportBookmarks() {
+    fun exportBookmarks() {
         dialogManager.showBookmarkFilePicker(exportBookmarksLauncher)
     }
 
-    override fun importBookmarks() {
+    fun importBookmarks() {
         dialogManager.showImportBookmarkFilePicker(importBookmarksLauncher)
     }
 
-    override fun exportUserscripts() {
+    fun exportUserscripts() {
         dialogManager.showExportUserscriptsFilePicker(exportUserscriptsLauncher)
     }
 
-    override fun importUserscripts() {
+    fun importUserscripts() {
         dialogManager.showImportUserscriptsFilePicker(importUserscriptsLauncher)
     }
 
@@ -341,8 +280,8 @@ class SettingActivity : FragmentActivity(), BackupOps {
         }
     }
 
-    override fun receiveAppData() {
-        val tempFile = java.io.File(cacheDir, "backup_receive.zip")
+    fun receiveAppData() {
+        val tempFile = File(cacheDir, "backup_receive.zip")
         val dialog = dialogManager.showOkCancelDialog(
             title = getString(R.string.setting_title_receive_appData),
             message = getString(R.string.share_waiting),
@@ -375,7 +314,7 @@ class SettingActivity : FragmentActivity(), BackupOps {
         }
     }
 
-    private fun handleLink(url: String) {
+    fun openLink(url: String) {
         startActivity(
             Intent(this, BrowserActivity::class.java).apply {
                 action = Intent.ACTION_SEND
@@ -385,38 +324,6 @@ class SettingActivity : FragmentActivity(), BackupOps {
         finish()
         disablePendingTransitions()
     }
-
-    private val allSearchableSettings: List<Pair<Int, SettingItemInterface>> by lazy {
-        listOf(
-            Ui.titleId to uiSettingItems,
-            Toolbar.titleId to toolbarSettingItems,
-            Behavior.titleId to behaviorSettingItems,
-            Gesture.titleId to gestureSettingItems,
-            Search.titleId to searchSettingItems,
-            Backup.titleId to dataSettingItems,
-            DataControl.titleId to clearDataSettingItems,
-            StartControl.titleId to startSettingItems,
-            Misc.titleId to miscSettingItems,
-            UserAgent.titleId to userAgentSettingItems,
-        ).flatMap { (categoryResId, items) ->
-            items.filter { it !is DividerSettingItem }
-                .map { categoryResId to it }
-        }
-    }
-
-    private val deps = SettingScreenDeps(this, config, lifecycleScope, this)
-
-    private val mainSettings = buildMainSettingItems()
-    private val uiSettingItems = buildUiSettingItems(deps)
-    private val behaviorSettingItems = buildBehaviorSettingItems(deps)
-    private val toolbarSettingItems = buildToolbarSettingItems(deps)
-    private val gestureSettingItems = buildGestureSettingItems(deps)
-    private val searchSettingItems = buildSearchSettingItems(deps)
-    private val dataSettingItems = buildBackupSettingItems(deps)
-    private val clearDataSettingItems = buildClearDataSettingItems(deps)
-    private val miscSettingItems = buildMiscSettingItems(deps)
-    private val userAgentSettingItems = buildUserAgentSettingItems(deps)
-    private val startSettingItems = buildStartSettingItems(deps)
 
     @Suppress("DEPRECATION")
     private fun hideStatusBar() {
@@ -440,110 +347,15 @@ class SettingActivity : FragmentActivity(), BackupOps {
     }
 }
 
-enum class SettingRoute(@StringRes val titleId: Int) {
-    Main(R.string.settings),
-    Ui(R.string.setting_title_ui),
-    Toolbar(R.string.setting_title_toolbar),
-    Behavior(R.string.setting_title_behavior),
-    Gesture(R.string.setting_gestures),
-    Backup(R.string.setting_title_data),
-    StartControl(R.string.setting_title_start_control),
-    DataControl(R.string.setting_title_clear_control),
-    UserAgent(R.string.setting_title_userAgent),
-    Search(R.string.setting_title_search),
-    About(R.string.title_about),
-    Misc(R.string.misc),
-    GesturePicker(R.string.setting_gestures);
-}
-
-@Composable
-fun SettingBar(
-    currentScreen: SettingRoute,
-    navigateUp: () -> Unit,
-    close: () -> Unit,
-    onSearch: () -> Unit,
-) {
-    TopAppBar(
-        windowInsets = AppBarDefaults.topAppBarWindowInsets,
-        title = {
-            Text(
-                stringResource(currentScreen.titleId),
-                color = MaterialTheme.colors.onTopBar
-            )
-        },
-        navigationIcon = {
-            IconButton(onClick = navigateUp) {
-                Icon(
-                    tint = MaterialTheme.colors.onTopBar,
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
-                )
-            }
-        },
-        actions = {
-            IconButton(onClick = onSearch) {
-                Icon(
-                    tint = MaterialTheme.colors.onTopBar,
-                    imageVector = Icons.Filled.Search,
-                    contentDescription = stringResource(R.string.search_hint)
-                )
-            }
-            if (currentScreen != SettingRoute.Main) {
-                IconButton(onClick = close) {
-                    Icon(
-                        tint = MaterialTheme.colors.onTopBar,
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.back)
-                    )
-                }
-            }
-        }
-    )
-}
-
-@Composable
-fun SearchSettingBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    onClose: () -> Unit,
-) {
-    val focusRequester = remember { FocusRequester() }
-    TopAppBar(
-        windowInsets = AppBarDefaults.topAppBarWindowInsets,
-        title = {
-            TextField(
-                value = query,
-                onValueChange = onQueryChange,
-                placeholder = {
-                    Text(
-                        stringResource(R.string.search_settings_hint),
-                        color = MaterialTheme.colors.onTopBar.copy(alpha = 0.6f)
-                    )
-                },
-                singleLine = true,
-                colors = TextFieldDefaults.textFieldColors(
-                    textColor = MaterialTheme.colors.onTopBar,
-                    cursorColor = MaterialTheme.colors.onTopBar,
-                    backgroundColor = Color.Transparent,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(focusRequester),
-            )
-            LaunchedEffect(Unit) {
-                focusRequester.requestFocus()
-            }
-        },
-        navigationIcon = {
-            IconButton(onClick = onClose) {
-                Icon(
-                    tint = MaterialTheme.colors.onTopBar,
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back)
-                )
-            }
-        },
-    )
+enum class SettingRoute(val titulo: String) {
+    Main("Todos los ajustes"),
+    Ui("Apariencia"),
+    Behavior("Comportamiento"),
+    Gesture("Gestos"),
+    Search("Buscador"),
+    StartControl("Sitios"),
+    DataControl("Borrar datos"),
+    Backup("Copia de seguridad"),
+    Misc("Varios"),
+    About("Sobre Luna Web"),
 }

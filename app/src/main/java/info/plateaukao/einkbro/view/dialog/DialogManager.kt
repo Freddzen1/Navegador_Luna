@@ -332,18 +332,6 @@ class DialogManager(
             defaultValue.toString()
         ).show()
 
-    suspend fun getSelectedOption(
-        titleId: Int,
-        listSettings: List<Int>,
-        defaultValue: Int,
-    ): Int? =
-        ListSettingDialog(
-            activity,
-            titleId,
-            listSettings,
-            defaultValue
-        ).show()
-
     suspend fun getSelectedOptionWithString(
         titleId: Int,
         listSettings: List<String>,
