@@ -567,6 +567,8 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         ViewUnit.hideKeyboard(this)
         browserState.cara?.let { cara ->
             if (onHideCustomView() || cara.atras()) return
+            // Con un texto elegido, «atrás» lo suelta; antes cerraba la pestaña.
+            if (isActionModeActive()) return dismissActionMode()
             if (ebWebView.canGoBack()) ebWebView.goBack()
             else if (config.tab.closeTabWhenNoMoreBackHistory) removeAlbum()
             else moveTaskToBack(true)
