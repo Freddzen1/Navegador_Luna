@@ -62,6 +62,7 @@ import info.plateaukao.einkbro.BuildConfig
 import info.plateaukao.einkbro.activity.BrowserActivity
 import info.plateaukao.einkbro.activity.SettingRoute
 import info.plateaukao.einkbro.browser.BrowserAction
+import info.plateaukao.einkbro.browser.WebViewSslHandler
 import info.plateaukao.einkbro.database.Bookmark
 import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.database.RecordRepository
@@ -678,7 +679,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                     enter = slideInVertically { it }, exit = slideOutVertically { it },
                 ) {
                     BarraFlotante(
-                        DatosDeBarra(sitioDe(url).ifBlank { titulo }, url.startsWith("https"), v?.incognito == true, albumes.albums.value.size, carga),
+                        DatosDeBarra(sitioDe(url).ifBlank { titulo }, esSegura(v, url), v?.incognito == true, albumes.albums.value.size, carga),
                         deBarra, Modifier.padding(14.dp, 14.dp, 14.dp, barras + if (conPie) 10.dp else 14.dp),
                     )
                 }
@@ -737,6 +738,9 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             is Abierta.Pregunta -> HojaDePregunta(h.que, h.detalle, h.si, alto, abajo, cerrar) { cerrar(); h.hacer() }
         }
     }
+
+    private fun esSegura(v: EBWebView?, url: String) =
+        url.startsWith("https") && v?.errorPageUrl == null && Uri.parse(url).host !in WebViewSslHandler.sinGarantia
 
     private fun datosDelPanel(p: Platica): DatosDelPanel {
         val (falta, boton) = when (puente.estado) {

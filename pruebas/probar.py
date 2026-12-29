@@ -148,7 +148,12 @@ def cara():
 def mas():
     instalar(False)
     abrir("https://esto-no-existe.lunaweb.invalid/hola", 6); print("error:", pagina("document.body.innerText")); foto("error")
-    abrir("https://expired.badssl.com/", 7); ver("certificado", "no es segura"); tocar("CANCELAR", 2, obligado=False) or tocar("Cancelar", 2)
+    abrir("https://expired.badssl.com/", 7)
+    for _ in range(3):  # ese sitio a veces corta la conexión
+        if any("no es segura" in x for x in textos()): break
+        abrir("https://expired.badssl.com/", 9)
+    ver("certificado", "no es segura"); tocar("ACEPTAR", 5, obligado=False) or tocar("Aceptar", 5)
+    ver("certificado_aceptado", "Conexión no segura")
     abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); abrir("https://es.m.wikipedia.org/wiki/Cuenca_(Ecuador)")
     tocar("Inicio", 2); ver("inicio_con_paginas", "Sigue donde ibas")
     tocar("Agregar", 2); tocar("Dirección", 2, obligado=False); sh("input text ebird.org"); time.sleep(1); ver("agregar", "ebird.org", "Listo"); tocar("Listo", 2); ver("agregado", "ebird")

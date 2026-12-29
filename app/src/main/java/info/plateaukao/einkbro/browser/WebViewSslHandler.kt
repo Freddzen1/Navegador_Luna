@@ -63,7 +63,8 @@ class WebViewSslHandler(
     fun onReceivedSslError(handler: SslErrorHandler, error: SslError, esLaPagina: Boolean) {
         Log.e(TAG, "onReceivedSslError: ${error.primaryError} ${error.url}")
         if (!esLaPagina) return handler.cancel()
-        if (!config.browser.enableCertificateErrorDialog) return handler.proceed()
+        val entrar = { sinGarantia += Uri.parse(error.url).host.orEmpty(); handler.proceed() }
+        if (!config.browser.enableCertificateErrorDialog) return entrar()
         val motivo = when (error.primaryError) {
             SslError.SSL_UNTRUSTED -> "nadie de confianza respalda su certificado"
             SslError.SSL_EXPIRED -> "su certificado ya venció"
@@ -76,12 +77,15 @@ class WebViewSslHandler(
             title = "Esta página no es segura",
             message = "${Uri.parse(error.url).host}: $motivo. Alguien podría ver o cambiar lo que escribas ahí.\n\nPara entrar igual, toca Aceptar.",
             showInCenter = true,
-            okAction = { handler.proceed() },
+            okAction = { entrar() },
             cancelAction = { handler.cancel() }
         )
     }
 
     companion object {
         private const val TAG = "ebWebViewClient"
+
+        /** Sitios con mal certificado a los que se entró igual: la barra no les pone el candado cerrado. */
+        val sinGarantia = mutableSetOf<String>()
     }
 }

@@ -75,7 +75,7 @@ fun BarraFlotante(d: DatosDeBarra, a: AccionesDeBarra, modifier: Modifier = Modi
             Icono(
                 if (d.incognito) Iconos.antifaz else if (d.segura) Iconos.candado else Iconos.candadoAbierto,
                 if (d.incognito) 18.dp else 15.dp, c.tenue,
-                dice = if (d.segura) "Conexión segura" else "Conexión sin cifrar",
+                dice = if (d.segura) "Conexión segura" else "Conexión no segura",
             )
             Texto(d.sitio, 15.5, c.texto, Modifier.weight(1f, false), 500, 1)
         }
