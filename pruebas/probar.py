@@ -278,6 +278,39 @@ def lens():
         if tocar("Solo esta vez", 6, obligado=False): ver("lens_web_camara_2")
 
 
+def enlaces():
+    """Cómo vienen los enlaces de Google, y qué sale al dejar uno apretado."""
+    instalar(); abrir("https://www.google.com/search?q=condor+andino", 12); foto("enlaces_google")
+    print("ENLACES", pagina("""JSON.stringify([...document.querySelectorAll('a')].filter(a => a.querySelector('h3,[role=heading]') || /goto|url\\?/.test(a.href)).slice(0, 8).map(a => { let c = a; for (let i = 0; i < 5 && c.parentElement; i++) c = c.parentElement;
+      return {href: a.href.slice(0, 160), atributos: [...a.attributes].map(x => x.name + '=' + x.value.slice(0, 90)), titulo: (a.querySelector('h3,[role=heading]') || a).innerText.slice(0, 80), citas: [...c.querySelectorAll('cite,[role=text]')].map(x => x.innerText.slice(0, 90)).slice(0, 3), icono: [...c.querySelectorAll('img')].map(i => i.src.slice(0, 60)).slice(0, 2) } }))""", "google"))
+    donde = pagina("(() => { const h = [...document.querySelectorAll('a h3, a [role=heading]')].find(x => x.getBoundingClientRect().top > 60 && x.getBoundingClientRect().height); if (!h) return ''; const r = h.getBoundingClientRect(); return JSON.stringify([r.left + r.width / 3, r.top + r.height / 2, h.innerText]) })()", "google"); print("primero", donde)
+    d = json.loads(donde or "null")
+    if isinstance(d, str): d = json.loads(d or "null")
+    if d: x, y = int(d[0] * PUNTO), int(d[1] * PUNTO); sh(f"input swipe {x} {y} {x} {y} 1000"); time.sleep(2); ver("enlaces_apretado")
+
+
+def viejos():
+    """Lo que todavía sale con la cara de EinkBro."""
+    def del_menu(cual, nombre):
+        tocar("Menú", 2)
+        if not any(cual == t for t in textos()): sh("input swipe 540 1900 540 900 300"); time.sleep(1)
+        tocar(cual, 3); ver("viejo_" + nombre)
+    instalar(); wiki = "https://es.m.wikipedia.org/wiki/Vultur_gryphus"; abrir(wiki)
+    sh("input swipe 300 760 300 760 1000"); time.sleep(2); ver("viejo_seleccion"); atras(); abrir(wiki, 3)
+    for cual, nombre in (("Traducir", "traducir"), ("Permisos de este sitio", "permisos"), ("Guardar como PDF", "pdf"), ("Guardar para después", "despues"), ("Modo lectura", "lectura")):
+        del_menu(cual, nombre)
+        if nombre in ("traducir", "permisos", "pdf"): atras()
+        if "«Menú»" not in textos(): atras()
+    abrir("https://es.m.wikipedia.org/wiki/Cuenca_(Ecuador)")
+    for js, nombre in (("setTimeout(() => alert('Hola'), 10)", "aviso"), ("setTimeout(() => navigator.geolocation.getCurrentPosition(() => {}), 10)", "ubicacion")):
+        pagina(js, "wikipedia"); time.sleep(3); ver("viejo_" + nombre); atras()
+    abrir("https://httpbin.org/basic-auth/a/b", 8); ver("viejo_clave"); atras()
+    abrir("https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf", 8); ver("viejo_descarga")
+    if not tocar("ACEPTAR", 8, obligado=False): tocar("Aceptar", 8, obligado=False)
+    ver("viejo_descargado"); atras()
+    tocar("Inicio", 2, obligado=False); tocar("Ajustes", 2); sh("input swipe 540 1900 540 500 300"); time.sleep(1); tocar("Todos los ajustes", 3); ver("viejo_ajustes"); sh("input swipe 540 1900 540 700 300"); time.sleep(1); ver("viejo_ajustes_abajo")
+
+
 def centro(texto, cual=0):
     for _ in range(4):
         ns = [n for n in pantalla() if texto in (n.get("text"), n.get("content-desc"))]
