@@ -1,5 +1,6 @@
 package info.plateaukao.einkbro.view
 
+import info.plateaukao.einkbro.browser.TranslationController
 import info.plateaukao.einkbro.util.TranslationLanguage
 import android.annotation.SuppressLint
 import android.content.Context
@@ -468,7 +469,7 @@ open class EBWebView(
         jsBridge.translateByParagraph(config.translation.textStyle, jsWebInterface.beginTranslationSession())
     }
 
-    fun translateBecauseOfSite() { webViewCallback?.translateSite(this) }
+    fun translateBecauseOfSite() { (webViewCallback as? TranslationController)?.translateSite(this) }
 
     /** Another document: the permission to translate was for the one before. */
     fun endTranslation() {

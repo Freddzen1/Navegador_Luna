@@ -110,7 +110,7 @@ private fun TranslateResponse(viewModel: TranslationViewModel, onLanguageClick: 
     ) {
         Row(Modifier.align(Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             PanelIcon(Icons.Default.ContentCopy, stringResource(android.R.string.copy)) { ShareUtil.copyToClipboard(context, answer) }
-            PanelIcon(ImageVector.vectorResource(R.drawable.ic_translate_google), stringResource(R.string.translation_language), onLanguageClick)
+            PanelIcon(ImageVector.vectorResource(R.drawable.ic_translate_google), stringResource(R.string.translation_language), onClick = onLanguageClick)
             PanelIcon(if (showOriginal) Icons.Default.KeyboardArrowUp else Icons.Outlined.Info, "Info", 10.dp) { showOriginal = !showOriginal }
             PanelIcon(Icons.Default.Close, "Close", onClick = onClose)
         }
