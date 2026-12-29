@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -40,6 +39,7 @@ import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
@@ -263,7 +263,8 @@ fun Modifier.asoma(panel: Entrada): Modifier = composed {
         launch { esperar(260); mece.animateTo(-2.6f, spring(.6f, 120f)); mece.animateTo(1.6f, spring(.6f, 110f)); mece.animateTo(0f, spring(.5f, 90f)) }
         sube.animateTo(1f, spring(.56f, 210f))
     }
-    clipToBounds().graphicsLayer {
+    // El panel la tapa por abajo; por arriba queda aire para el saltito.
+    drawWithContent { clipRect(-size.width, -size.height, size.width * 2) { this@drawWithContent.drawContent() } }.graphicsLayer {
         val seVa = minOf(if (e.seVa) e.paso.value else 1f, if (panel.seVa) panel.paso.value else 1f)
         translationY = size.height * (1 - sube.value + 1 - seVa) + 14.dp.toPx() * sube.value.coerceAtMost(1f)
         rotationZ = mece.value; transformOrigin = TransformOrigin(.5f, 1.6f)

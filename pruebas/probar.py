@@ -2,7 +2,7 @@
 
 Uso: probar.py <luna_web.apk> <luna_de_mentira.apk> <parte>. Las capturas salen en el registro.
 """
-import base64, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import base64, json, os, re, subprocess, sys, time, urllib.parse, urllib.request, zipfile
 import xml.etree.ElementTree as ET
 import websocket
 
@@ -24,6 +24,7 @@ def sh(c, **k): return adb("shell", c, **k)
 
 API = int(sh("getprop ro.build.version.sdk").strip() or 0)
 W, H = 1080, 2400
+PUNTO = 2.625  # píxeles por dp
 
 
 def foto(nombre, caja=(0, 0, 1, 1), ancho=420):
@@ -85,7 +86,7 @@ def boton_de_luna(t=4):
     for n in pantalla():
         if n.get("content-desc") == "Menú":
             a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds")))
-            sh(f"input tap {(a + c) // 2 - int(89 * 2.625)} {(b + d) // 2}"); time.sleep(t); return
+            sh(f"input tap {(a + c) // 2 - int(89 * PUNTO)} {(b + d) // 2}"); time.sleep(t); return
     fallas.append("no está la barra"); print("!!! no está la barra", textos()[:40])
 
 
@@ -314,7 +315,7 @@ def mide(nombre, hacer, seg, lento=None):
 def graba(nombre, hacer, seg, lento=4):
     """Graba con las animaciones más lentas, para que el emulador alcance a dibujarlas; después el video se acelera igual."""
     escala(lento)
-    r = subprocess.Popen(["adb", "shell", f"screenrecord --size 720x1600 --bit-rate 6000000 --time-limit 90 /sdcard/{nombre}.mp4"]); time.sleep(2)
+    r = subprocess.Popen(["adb", "shell", f"screenrecord --bit-rate 6000000 --time-limit 90 /sdcard/{nombre}.mp4"]); time.sleep(2)
     hacer(lento); time.sleep(seg * lento); sh("pkill -INT screenrecord")
     try: r.wait(15)
     except subprocess.TimeoutExpired: r.kill()
@@ -323,16 +324,24 @@ def graba(nombre, hacer, seg, lento=4):
     for i in range(0, len(d), 12000): print(f"VID {nombre}_x{lento} {d[i:i + 12000]}")
 
 
-def recorrido(toma):
+def pantalla_chica(ancho, alto, densidad):
+    """El emulador dibuja sin tarjeta de video: con menos píxeles se nota lo que tarda la app y no lo que tarda él."""
+    global PUNTO
+    PUNTO = densidad / 160; sh(f"wm size {ancho}x{alto}; wm density {densidad}"); time.sleep(6)
+
+
+def recorrido(toma, *medidas):
     """Las diez animaciones, una tras otra."""
-    instalar(); sh("setprop debug.luna.lenta 4")
+    instalar(); pantalla_chica(*medidas); sh("setprop debug.luna.lenta 4")
+    perfil = [n for n in zipfile.ZipFile(APK).namelist() if "baseline.prof" in n]; print("perfil de arranque en el APK:", perfil)
+    print("compilada:", sh(f"cmd package compile -m speed -f {P}", t=180).strip())
     for x in ("Cuenca_(Ecuador)", "Trochilidae", "Cometa"): abrir("https://es.m.wikipedia.org/wiki/" + x, 7)
     tocar("Inicio", 3); sh(f"am force-stop {P}"); time.sleep(2)
     toma("1_inicio", lambda x: sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"), 4); time.sleep(3)
     xy = centro("Busca o escribe una web"); toma("2_buscar", lambda x: dedo(xy), 1.3); time.sleep(2)
     sh("input text 'es.m.wikipedia.org/wiki/Vultur_gryphus'"); time.sleep(3)
     toma("3_pagina", lambda x: sh("input keyevent ENTER"), 2.5); time.sleep(8)
-    a, b = centro("Menú"); luna_ = (a - int(89 * 2.625), b); toma("4_luna", lambda x: dedo(luna_), 2); time.sleep(2)
+    a, b = centro("Menú"); luna_ = (a - int(89 * PUNTO), b); toma("4_luna", lambda x: dedo(luna_), 2); time.sleep(2)
     ver("movimiento_luna", "Leyendo esta página")
     xy2 = centro("Resúmemela en cortito"); toma("5_piensa", lambda x: dedo(xy2), 2.4); time.sleep(1); foto("movimiento_piensa")
     for _ in range(40):
@@ -343,7 +352,7 @@ def recorrido(toma):
     tocar("Cerrar", 3); xy4 = centro("Pestañas abiertas"); toma("7_pestanas", lambda x: dedo(xy4), 1.3); time.sleep(2); foto("movimiento_pestanas")
     xy5 = centro("Cerrar pestaña"); toma("8_cierra", lambda x: dedo(xy5), 1.2); time.sleep(2); foto("movimiento_cerrada")
     actual = centro("Vultur gryphus - Wikipedia, la enciclopedia libre") if any("Vultur gryphus - W" in t for t in textos()) else centro("Cerrar pestaña", 1)
-    toma("9_crece", lambda x: dedo((actual[0], actual[1] + 300)), 1.2); time.sleep(3); ver("movimiento_crece", "Luna")
+    toma("9_crece", lambda x: dedo((actual[0], actual[1] + int(114 * PUNTO))), 1.2); time.sleep(3); ver("movimiento_crece", "Luna")
 
     menu_ = centro("Menú"); toma("10_menu", lambda x: dedo(menu_), 1); time.sleep(1); fav = centro("Favorita"); blo = centro("Prendido")
     def botones(x):
@@ -353,17 +362,18 @@ def recorrido(toma):
 
 def movimiento():
     """Cuánto pesan las animaciones, y que «Quitar animaciones» de Android las apague."""
-    escala(1); recorrido(mide)
+    escala(1); recorrido(mide, 540, 1200, 210)
     escala(0); print("sin animaciones"); sh("setprop debug.luna.lenta 8")
-    sh(f"am force-stop {P}"); time.sleep(1); sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(5); ver("quieto_inicio", "Luna Web")
-    xy = centro("Busca o escribe una web"); dedo(xy); ver("quieto_buscar", "Preguntarle a Luna"); atras(); atras()
+    sh(f"am force-stop {P}"); time.sleep(1); sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(6)
+    tocar("Inicio", 1); ver("quieto_inicio", "Luna Web")
+    xy = centro("Busca o escribe una web"); dedo(xy); ver("quieto_buscar", "Preguntarle a Luna"); atras()
     abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); boton_de_luna(2); ver("quieto_luna", "Leyendo esta página"); tocar("Resúmemela en cortito", 2); foto("quieto_piensa")
     sh(f"dumpsys gfxinfo {P} reset"); time.sleep(3); n = cuadros()[1]; print("cuadros en 3 segundos mientras piensa:", n)
     if n > 40: fallas.append(f"sin animaciones y aun así dibuja {n} cuadros")
-    atras(); atras(); tocar("Pestañas abiertas", 1); ver("quieto_pestanas", "Nueva pestaña"); escala(1)
+    tocar("Cerrar", 1); tocar("Pestañas abiertas", 1); ver("quieto_pestanas", "Nueva pestaña", "Trochilidae", "Vultur gryphus", "Cuenca"); escala(1)
 
 
-def pelicula(): recorrido(graba); escala(1)
+def pelicula(): recorrido(graba, 720, 1600, 280); escala(1)
 
 
 globals()[PARTE]()
