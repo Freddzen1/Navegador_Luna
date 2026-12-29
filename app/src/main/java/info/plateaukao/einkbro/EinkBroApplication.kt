@@ -120,6 +120,9 @@ class EinkBroApplication : Application() {
         }
 
         val filter = AdFilter.create(this)
+        filter.isEnabledFor = { url ->
+            config.browser.adBlock && config.getEffectiveConfig(url).enableAdBlock != false
+        }
         // Enabling loads every processed filter blob (multi-MB file reads plus
         // native parsing), so it must not run on the main thread before the
         // first frame. Until it finishes the detector simply has no clients

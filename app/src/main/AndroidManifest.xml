@@ -4,6 +4,12 @@
 
     <queries>
         <package android:name="com.ideashower.readitlater.pro" />
+        <!-- La app de Luna, donde vive su modelo. -->
+        <package android:name="com.freddzen.luna" />
+
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
 
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />

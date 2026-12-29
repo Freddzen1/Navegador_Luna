@@ -633,14 +633,16 @@ class EBWebViewClient(
         }
 
         // Fast analytics/tracker blocking (lightweight check before expensive ad-filter)
+        if (request.isForMainFrame) ebWebView.empezarCuentaDeAnuncios()
         if (config.browser.blockAnalytics && isAnalyticsUrl(request.url.toString())) {
+            ebWebView.anuncioBloqueado()
             return WebResourceResponse("text/plain", "UTF-8", ByteArrayInputStream(ByteArray(0)))
         }
 
         if (isAdBlockEnabled(pageUrl)) {
             val result = adFilter.shouldIntercept(view, request)
             if (result.shouldBlock) {
-                //Log.d("EBWebViewClient", "blocked\n rule: ${result.rule}\n url:${result.resourceUrl}")
+                ebWebView.anuncioBloqueado()
                 return result.resourceResponse
             }
         }

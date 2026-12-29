@@ -130,9 +130,7 @@ class TabManager(
 
         updateSavedAlbumInfo()
 
-        if (config.browser.adBlock) {
-            adFilterProvider().setupWebView(newWebView)
-        }
+        adFilterProvider().setupWebView(newWebView)
     }
 
     private fun maybeCreateNewPreloadWebView(
@@ -227,9 +225,7 @@ class TabManager(
         webView.initAlbumUrl = lazy.initAlbumUrl
         browserContainer.replace(lazy, webView)
 
-        if (config.browser.adBlock) {
-            adFilterProvider().setupWebView(webView)
-        }
+        adFilterProvider().setupWebView(webView)
         return webView
     }
 
@@ -249,6 +245,7 @@ class TabManager(
                 }
                 return
             }
+            (currentAlbumController as? EBWebView)?.let { state.cara?.antesDeCambiar(it) }
             currentAlbumController.deactivate()
             // GONE views skip measure/layout/draw; a VISIBLE background tab is
             // still fully drawn on every layout pass (FrameLayout doesn't cull).
@@ -297,6 +294,7 @@ class TabManager(
             syncFocusIndexToCurrentAlbum()
         }
         updateLanguageLabel()
+        state.cara?.refrescar()
     }
 
     fun removeAlbum(albumController: AlbumController, showHome: Boolean) {
@@ -409,9 +407,7 @@ class TabManager(
         (crashed.parent as? ViewGroup)?.removeView(crashed)
         crashed.destroy()
 
-        if (config.browser.adBlock) {
-            adFilterProvider().setupWebView(replacement)
-        }
+        adFilterProvider().setupWebView(replacement)
 
         // The dead tab must not be deactivated or compared against by showAlbum.
         state.currentAlbumController = null

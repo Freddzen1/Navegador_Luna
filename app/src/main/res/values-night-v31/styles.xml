@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="SplashTheme.Classic" parent="AppTheme">
-        <item name="android:windowSplashScreenBackground">#000000</item>
+        <item name="android:windowSplashScreenBackground">@color/luna_fondo</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_logo</item>
-        <item name="splashLogoTint">#888888</item>
+        <item name="splashLogoTint">#D3BBFF</item>
     </style>
     <style name="SplashTheme.LightBlue" parent="AppTheme">
         <item name="android:windowSplashScreenBackground">#000000</item>

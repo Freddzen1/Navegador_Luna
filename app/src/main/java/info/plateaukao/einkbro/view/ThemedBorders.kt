@@ -14,6 +14,7 @@ import android.view.ViewGroup
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import info.plateaukao.einkbro.luna.Paleta
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.DarkMode
 import info.plateaukao.einkbro.preference.GRADIENT_END_FRACTION
@@ -21,6 +22,7 @@ import info.plateaukao.einkbro.preference.GRADIENT_START_FRACTION
 import info.plateaukao.einkbro.preference.ThemePalette
 import info.plateaukao.einkbro.preference.UiBorder
 import info.plateaukao.einkbro.preference.UiFill
+import info.plateaukao.einkbro.preference.UiTheme
 import info.plateaukao.einkbro.preference.isPattern
 import info.plateaukao.einkbro.preference.palette
 import info.plateaukao.einkbro.view.compose.UiThemeState
@@ -55,6 +57,10 @@ object ThemedBorders : KoinComponent {
         UiThemeState.current.value.palette(UiThemeState.customColor.value)
 
     private fun baseAndAccent(context: Context): Pair<Color, Color> {
+        if (UiThemeState.current.value == UiTheme.CLASSIC && !UiThemeState.inverted.value) {
+            val c = Paleta.colores(context, isNight(context))
+            return c.bajo to c.pri
+        }
         val palette = currentPalette()
         return when {
             UiThemeState.inverted.value -> palette.onBackground to palette.accentDark

@@ -30,8 +30,8 @@ class WebViewConfigApplier(
     fun updateDarkMode(url: String? = webView.url) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
 
-        val wantDark = config.getWebViewDarkMode(url.orEmpty())
-            ?: config.isAppDarkMode(webView.context)
+        // La web manda en sus colores; oscurecerla a la fuerza se pide sitio por sitio.
+        val wantDark = config.getWebViewDarkMode(url.orEmpty()) ?: false
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
             WebSettingsCompat.setAlgorithmicDarkeningAllowed(webView.settings, wantDark)

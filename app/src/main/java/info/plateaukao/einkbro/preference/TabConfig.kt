@@ -22,7 +22,7 @@ class TabConfig(private val sp: SharedPreferences) {
     var sideTabBarOnTop by BooleanPreference(sp, K_SIDE_TAB_BAR_ON_TOP, true)
 
     var newTabBehavior: NewTabBehavior
-        get() = NewTabBehavior.entries[sp.getString(K_NEW_TAB_BEHAVIOR, "0")?.toInt() ?: 0]
+        get() = NewTabBehavior.entries[sp.getString(K_NEW_TAB_BEHAVIOR, "3")?.toInt() ?: 3]
         set(value) = sp.edit { putString(K_NEW_TAB_BEHAVIOR, value.ordinal.toString()) }
 
     // Decoded once and kept: the getter is hit on every tab add/switch/close

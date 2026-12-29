@@ -21,6 +21,9 @@ class MainActivityLayout(
     val statusBar: ComposeView,
     val sideTabBar: ComposeView,
 ) {
+    /** La barra de EinkBro no se usa: la de Luna flota encima de la página. */
+    var sinBarra = false
+
     companion object {
         fun create(context: Context): MainActivityLayout {
             val root = ConstraintLayout(context).apply {

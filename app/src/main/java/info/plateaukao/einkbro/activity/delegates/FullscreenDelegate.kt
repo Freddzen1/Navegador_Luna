@@ -124,6 +124,7 @@ class FullscreenDelegate(
             videoView = null
         }
         activity.requestedOrientation = originalOrientation
+        state.cara?.bordes()
         return true
     }
 
@@ -146,6 +147,8 @@ class FullscreenDelegate(
             return
         }
 
+        state.cara?.let { return it.alternarBarra() }
+
         val binding = state.binding
         if (binding.appBar.visibility == VISIBLE) {
             if (config.ui.fabPosition != FabPosition.NotShow) {
@@ -164,6 +167,7 @@ class FullscreenDelegate(
 
     fun showToolbar() {
         if (state.searchOnSite) return
+        state.cara?.let { return it.mostrarBarra() }
 
         showStatusBar()
         if (state.isWebApp) state.fabImageViewController.show() else state.fabImageViewController.hide()
@@ -206,7 +210,7 @@ class FullscreenDelegate(
         if (config.ui.hideStatusbar) return
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            activity.window.setDecorFitsSystemWindows(true)
+            activity.window.setDecorFitsSystemWindows(state.cara == null)
             activity.window.insetsController?.apply {
                 show(WindowInsets.Type.statusBars())
                 // Symmetric with hideStatusBar: nav bars stayed hidden after

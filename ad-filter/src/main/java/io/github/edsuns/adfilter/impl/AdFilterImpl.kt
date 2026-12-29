@@ -33,7 +33,10 @@ internal class AdFilterImpl(appContext: Context) : AdFilter {
     private val filterDataLoader: FilterDataLoader = FilterDataLoader(detector, binaryDataStore)
 
     private val elementHiding: ElementHiding = ElementHiding(detector)
-    private val scriptlet: Scriptlet = Scriptlet(detector)
+    @Volatile
+    override var isEnabledFor: (url: String) -> Boolean = { true }
+
+    private val scriptlet: Scriptlet = Scriptlet(detector) { isEnabledFor(it) }
 
     override val customFilter = filterDataLoader.getCustomFilter()
 
@@ -118,6 +121,7 @@ internal class AdFilterImpl(appContext: Context) : AdFilter {
     override fun setupWebView(webView: WebView) {
         webView.addJavascriptInterface(elementHiding, ScriptInjection.bridgeNameFor(elementHiding))
         webView.addJavascriptInterface(scriptlet, ScriptInjection.bridgeNameFor(scriptlet))
+        scriptlet.runBeforePage(webView)
     }
 
     override fun performScript(webView: WebView?, url: String?) {

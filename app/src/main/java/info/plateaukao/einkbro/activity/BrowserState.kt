@@ -4,6 +4,7 @@ import android.graphics.Point
 import android.widget.FrameLayout
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import info.plateaukao.einkbro.browser.AlbumController
+import info.plateaukao.einkbro.luna.Cara
 import info.plateaukao.einkbro.view.CenterExpandProgressBar
 import info.plateaukao.einkbro.view.EBWebView
 import info.plateaukao.einkbro.view.MainActivityLayout
@@ -21,6 +22,9 @@ class BrowserState {
     lateinit var ebWebView: EBWebView
     val isWebViewInitialized: Boolean get() = ::ebWebView.isInitialized && !ebWebView.isWebViewDestroyed
     lateinit var binding: MainActivityLayout
+
+    /** La cara de Luna Web; null en las webs instaladas como app. */
+    var cara: Cara? = null
 
     var currentAlbumController: AlbumController? = null
     var searchOnSite: Boolean = false

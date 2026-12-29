@@ -15,7 +15,7 @@ class TouchConfig(private val sp: SharedPreferences) {
         false
     )
     var touchAreaHint by BooleanPreference(sp, K_TOUCH_HINT, true)
-    var volumePageTurn by BooleanPreference(sp, K_VOLUME_PAGE_TURN, true)
+    var volumePageTurn by BooleanPreference(sp, K_VOLUME_PAGE_TURN, false)
     var volumeDoubleClickBack by BooleanPreference(sp, K_VOLUME_DOUBLE_CLICK_BACK, false)
     var switchTouchAreaAction by BooleanPreference(sp, K_TOUCH_AREA_ACTION_SWITCH, false)
     var longClickAsArrowKey by BooleanPreference(sp, K_TOUCH_AREA_ARROW_KEY, false)

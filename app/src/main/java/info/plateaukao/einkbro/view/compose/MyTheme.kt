@@ -41,6 +41,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import info.plateaukao.einkbro.luna.coloresDeLuna
+import info.plateaukao.einkbro.luna.ui.Colores
 import info.plateaukao.einkbro.preference.DarkMode
 import info.plateaukao.einkbro.preference.ThemePalette
 import info.plateaukao.einkbro.preference.GRADIENT_END_FRACTION
@@ -459,6 +461,10 @@ fun MyTheme(
     val uiTheme by UiThemeState.current
     val customColor by UiThemeState.customColor
     val inverted by UiThemeState.inverted
+    if (uiTheme == UiTheme.CLASSIC && !inverted) {
+        MaterialTheme(coloresDeLuna(darkTheme).paraMaterial(), content = content)
+        return
+    }
     MaterialTheme(
         colors = remember(uiTheme, customColor, darkTheme, inverted) {
             val palette = uiTheme.palette(customColor)
@@ -473,6 +479,14 @@ fun MyTheme(
         content = content,
     )
 }
+
+private fun Colores.paraMaterial(): Colors = if (oscuro) darkColors(
+    primary = pri, primaryVariant = pri, onPrimary = sobrePri, secondary = pri, secondaryVariant = pri, onSecondary = sobrePri,
+    surface = bajo, onSurface = texto, background = bajo, onBackground = texto,
+) else lightColors(
+    primary = pri, primaryVariant = pri, onPrimary = sobrePri, secondary = pri, secondaryVariant = pri, onSecondary = sobrePri,
+    surface = bajo, onSurface = texto, background = bajo, onBackground = texto,
+)
 
 /**
  * Makes the status bar match the settings screens' TopAppBar. On Android 15+

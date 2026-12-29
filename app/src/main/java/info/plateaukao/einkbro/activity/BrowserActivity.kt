@@ -47,6 +47,7 @@ import info.plateaukao.einkbro.view.MainActivityLayout
 import info.plateaukao.einkbro.preference.ChatGPTActionInfo
 import info.plateaukao.einkbro.preference.AiConfig
 import info.plateaukao.einkbro.preference.BrowserConfig
+import info.plateaukao.einkbro.luna.Cara
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.TabConfig
 import info.plateaukao.einkbro.preference.UiConfig
@@ -184,7 +185,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     private val keyHandlerLazy = lazy { KeyHandler(this, ebWebView, config) }
     private val keyHandler: KeyHandler by keyHandlerLazy
     private var downloadReceiverRegistered = false
-    private val menuPrewarmRunnable = Runnable { MenuDialogFragment.prewarm(this) }
     private val dialogManager: DialogManager by lazy { DialogManager(this) }
     private val gestureHandler: GestureHandler by lazy { GestureHandler { dispatch(it) } }
     private val toolbarActionHandler: ToolbarActionHandler by lazy { ToolbarActionHandler(this) { dispatch(it) } }
@@ -604,7 +604,11 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun onShowCustomView(view: View?, callback: CustomViewCallback?) = fullscreenDelegate.onShowCustomView(view, callback)
     override fun onHideCustomView(): Boolean = fullscreenDelegate.onHideCustomView()
     override fun toggleFullscreen() = fullscreenDelegate.toggleFullscreen()
-    override fun showOverview() = chromeSetupDelegate.overviewDialogController.show()
+    override fun showOverview() = browserState.cara?.verPestanas() ?: chromeSetupDelegate.overviewDialogController.show()
+
+    /** Para que la barra sepa cuándo se desliza la página que está delante. */
+    fun engancharDeslizar() = chromeSetupDelegate.scrollChange()
+
     override fun hideOverview() = chromeSetupDelegate.overviewDialogController.hide()
     override fun rotateScreen() = IntentUnit.rotateScreen(this)
 
@@ -631,7 +635,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     override fun onLongPress(message: Message, event: MotionEvent?) = contextMenuDelegate.onLongPress(message, event)
     override fun handleKeyEvent(event: KeyEvent): Boolean = keyHandler.handleKeyEvent(event)
-    override fun focusOnInput() = inputBarDelegate.focusOnInput()
+    override fun focusOnInput() = browserState.cara?.buscar() ?: inputBarDelegate.focusOnInput()
 
     override fun onRenderProcessGone(webView: EBWebView) {
         // Not a tab (AI link preview, tool WebView, ...): nothing to rebuild.
@@ -664,6 +668,13 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     override fun handleBackKey() {
         ViewUnit.hideKeyboard(this)
+        browserState.cara?.let { cara ->
+            if (onHideCustomView() || cara.atras()) return
+            if (!ebWebView.isTranslatePage && ebWebView.canGoBack()) ebWebView.goBack()
+            else if (config.tab.closeTabWhenNoMoreBackHistory) removeAlbum()
+            else moveTaskToBack(true)
+            return
+        }
         if (chromeSetupDelegate.overviewDialogController.isVisible()) hideOverview()
         if (fullscreenDelegate.fullscreenHolder != null) {
             onHideCustomView()
@@ -690,7 +701,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     override fun createShortcut() = bookmarkActionsDelegate.createShortcut()
 
-    override fun showSearchPanel() = searchPanelDelegate.showSearchPanel()
+    override fun showSearchPanel() = browserState.cara?.buscarEnPagina() ?: searchPanelDelegate.showSearchPanel()
 
     override fun showFontSizeChangeDialog() = displayConfigDelegate.showFontSizeChangeDialog()
 
@@ -771,7 +782,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         FastToggleDialogFragment { ebWebView.initPreferences(); ebWebView.reload() }.show(supportFragmentManager, "fast_toggle_dialog")
     }
 
-    override fun showMenuDialog() = MenuDialogFragment(
+    override fun showMenuDialog() = browserState.cara?.verMenu() ?: MenuDialogFragment(
         ebWebView.url.orEmpty(), ttsViewModel.isReading(), ebWebView.isAudioOnlyMode,
         ebWebView.hasVideo, config.touch.enableTouchTurn,
         { menuActionHandler.handle(it) }, { menuActionHandler.handleLongClick(it) },
@@ -851,9 +862,9 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     override fun showTouchAreaDialog() = TouchAreaDialogFragment().show(supportFragmentManager, "TouchAreaDialog")
 
-    override fun openHistoryPage(amount: Int) = bookmarkActionsDelegate.openHistoryPage(amount)
+    override fun openHistoryPage(amount: Int) = browserState.cara?.verHistorial() ?: bookmarkActionsDelegate.openHistoryPage(amount)
 
-    override fun openBookmarkPage() = bookmarkActionsDelegate.openBookmarkPage()
+    override fun openBookmarkPage() = browserState.cara?.verGuardado(1) ?: bookmarkActionsDelegate.openBookmarkPage()
 
     override fun updateTitle(title: String?) {
         updateTitle()
@@ -862,6 +873,15 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         tabManager.updateSavedAlbumInfoDebounced()
     }
     override fun updateProgress(progress: Int) {
+        browserState.cara?.let {
+            updateRefresh(progress < BrowserUnit.PROGRESS_MAX)
+            if (progress >= BrowserUnit.PROGRESS_MAX) {
+                browserState.swipeRefreshLayout.isRefreshing = false
+                chromeSetupDelegate.scrollChange()
+                tabManager.updateSavedAlbumInfo()
+            }
+            return it.progreso(progress)
+        }
         progressBar.progress = progress
         progressBarVertical.progress = progress
         val isVertical = config.ui.isVerticalToolbar
@@ -884,7 +904,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(null)
 
-        binding = MainActivityLayout.create(this)
+        binding = MainActivityLayout.create(this).apply { sinBarra = !browserState.isWebApp }
 
         savedInstanceState?.let {
             intentDispatchDelegate.shouldLoadTabState = it.getBoolean(K_SHOULD_LOAD_TAB_STATE)
@@ -935,7 +955,12 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         chromeSetupDelegate.handleWindowInsets()
         chromeSetupDelegate.listenKeyboardShowHide()
 
-        binding.root.postDelayed(menuPrewarmRunnable, 1500)
+        if (!browserState.isWebApp) {
+            binding.appBar.visibility = GONE
+            binding.contentSeparator.visibility = GONE
+            fabImageViewController.hide()
+            browserState.cara = Cara(this, albumViewModel).also { it.poner() }
+        }
     }
 
     private fun initDownloadReceiver() {
@@ -967,8 +992,9 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         displayConfigDelegate.onResume()
         if (config.restartChanged) { config.restartChanged = false; dialogManager.showRestartConfirmDialog() }
         statusbarViewController.refresh()
-        if (!binding.appBar.isVisible && !browserState.isWebApp) statusbarViewController.show() else statusbarViewController.hide()
+        if (browserState.cara == null && !binding.appBar.isVisible && !browserState.isWebApp) statusbarViewController.show() else statusbarViewController.hide()
         updateTitle()
+        browserState.cara?.alVolverALaApp()
         disablePendingTransitions()
         if (config.display.customFontChanged && (config.display.fontType == FontType.CUSTOM || config.display.readerFontType == FontType.CUSTOM)) {
             // The custom font URL is versioned by font file, so a style update is
@@ -1009,6 +1035,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun onPause() {
         super.onPause()
         actionModeDelegate.onPause()
+        browserState.cara?.alSalir()
         if (!config.browser.continueMedia && !isMeetPipCriteria() && browserState.isWebViewInitialized) ebWebView.pauseTimers()
     }
 
@@ -1022,7 +1049,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     }
 
     override fun onDestroy() {
-        binding.root.removeCallbacks(menuPrewarmRunnable)
+        browserState.cara?.alCerrar()
         ttsViewModel.reset()
         tabManager.updateSavedAlbumInfo()
         tabManager.destroyPreloadedWebView()
@@ -1116,6 +1143,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     private fun updateTitle() {
         if (!browserState.isWebViewInitialized) return
         tabManager.updateTitle()
+        browserState.cara?.refrescar()
     }
 
     private fun updateRefresh(running: Boolean) {

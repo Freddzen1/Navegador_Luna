@@ -538,6 +538,21 @@ open class EBWebView(
     @Volatile
     var currentPageUrl: String? = null
 
+    private val cuentaDeAnuncios = java.util.concurrent.atomic.AtomicInteger()
+
+    /** Cuántos anuncios y rastreadores se bloquearon en esta página. */
+    val bloqueados = androidx.compose.runtime.mutableStateOf(0)
+
+    fun anuncioBloqueado() {
+        cuentaDeAnuncios.incrementAndGet()
+        post { bloqueados.value = cuentaDeAnuncios.get() }
+    }
+
+    fun empezarCuentaDeAnuncios() {
+        cuentaDeAnuncios.set(0)
+        post { bloqueados.value = cuentaDeAnuncios.get() }
+    }
+
     /** Menu commands registered via GM_registerMenuCommand on the current page (caption to fnId). */
     val userScriptMenuCommands = LinkedHashMap<String, String>()
 

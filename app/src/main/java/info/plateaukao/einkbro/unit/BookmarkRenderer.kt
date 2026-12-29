@@ -55,13 +55,16 @@ object BookmarkRenderer : KoinComponent {
         webView.currentPageUrl = Constants.START_PAGE_URL
         webView.loadDataWithBaseURL(
             Constants.START_PAGE_URL,
-            getStartPageContent(webView),
+            // El inicio lo dibuja la cara de Luna; aquí solo hace falta la dirección.
+            if (webView.context is info.plateaukao.einkbro.activity.WebAppActivity) getStartPageContent(webView) else PAGINA_VACIA,
             "text/html",
             "utf-8",
             Constants.START_PAGE_URL
         )
         webView.albumTitle = startPageTitle(webView.context)
     }
+
+    private const val PAGINA_VACIA = "<!doctype html><meta name=viewport content='width=device-width'><title>Inicio</title>"
 
     private fun startPageTitle(context: Context): String =
         config.startPageTitle.ifBlank { context.getString(R.string.app_name) }

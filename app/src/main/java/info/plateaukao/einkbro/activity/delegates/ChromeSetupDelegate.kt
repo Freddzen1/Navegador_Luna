@@ -229,7 +229,7 @@ class ChromeSetupDelegate(
             // from them is off by that band — and a second writer makes the two
             // listeners overwrite each other every frame, visibly bouncing the
             // url input bar.
-            if (config.ui.hideStatusbar && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (state.cara == null && config.ui.hideStatusbar && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val params = view.layoutParams as FrameLayout.LayoutParams
                 params.bottomMargin = when {
                     insetsKeyboard.bottom > 0 -> insetsKeyboard.bottom
@@ -268,6 +268,7 @@ class ChromeSetupDelegate(
      * as before.
      */
     fun updateTopInsetForPage(insets: WindowInsetsCompat? = null) {
+        state.cara?.let { return it.acomodar(insets) }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
         val binding = state.binding
         val root = binding.root
@@ -390,6 +391,7 @@ class ChromeSetupDelegate(
             override fun onScrollChange(scrollY: Int, oldScrollY: Int) {
                 ebWebView.updatePageInfo()
                 twoPaneControllerProvider()?.scrollChange(scrollY - oldScrollY)
+                state.cara?.let { return it.alDeslizar(scrollY, oldScrollY) }
                 if (state.isWebApp || !config.ui.shouldHideToolbar) return
                 val height = floor(ebWebView.contentHeight * ebWebView.resources.displayMetrics.density.toDouble()).toInt()
                 val webViewHeight = ebWebView.height

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import info.plateaukao.einkbro.browser.AlbumCallback
 import info.plateaukao.einkbro.browser.AlbumController
+import info.plateaukao.einkbro.browser.LazyAlbumController
 
 data class Album(
     private var albumController: AlbumController,
@@ -51,6 +52,16 @@ data class Album(
     }
 
     fun getUrl(): String = albumController.albumUrl
+
+    /** La página, aunque la pestaña todavía no se haya abierto en esta sesión. */
+    fun direccion(): String = albumController.albumUrl.ifBlank { albumController.initAlbumUrl }
+
+    val incognito: Boolean
+        get() = when (val c = albumController) {
+            is EBWebView -> c.incognito
+            is LazyAlbumController -> c.incognito
+            else -> false
+        }
 
     fun setAlbumCover(bitmap: Bitmap?) {
         this.bitmap = bitmap

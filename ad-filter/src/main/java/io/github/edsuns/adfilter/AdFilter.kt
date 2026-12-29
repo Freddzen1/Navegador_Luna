@@ -27,6 +27,12 @@ interface AdFilter {
      */
     val customFilter: CustomFilter
 
+    /**
+     * Whether filtering is on for a page. Pages reached by scripts that were
+     * registered ahead of time (see [setupWebView]) ask here before running any rule.
+     */
+    var isEnabledFor: (url: String) -> Boolean
+
     fun setEnabled(enable: Boolean)
     /**
      * Call this function when [WebViewClient.shouldInterceptRequest],

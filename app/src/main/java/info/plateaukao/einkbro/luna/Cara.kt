@@ -1,0 +1,962 @@
+package info.plateaukao.einkbro.luna
+
+import android.app.Activity
+import android.app.DownloadManager
+import android.app.role.RoleManager
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.Color as ColorAndroid
+import android.net.Uri
+import android.os.Build
+import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebStorage
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import info.plateaukao.einkbro.BuildConfig
+import info.plateaukao.einkbro.activity.BrowserActivity
+import info.plateaukao.einkbro.activity.SettingRoute
+import info.plateaukao.einkbro.browser.BrowserAction
+import info.plateaukao.einkbro.database.Bookmark
+import info.plateaukao.einkbro.database.BookmarkManager
+import info.plateaukao.einkbro.database.RecordRepository
+import info.plateaukao.einkbro.database.SiteRuleKey
+import info.plateaukao.einkbro.luna.ui.*
+import info.plateaukao.einkbro.preference.ConfigManager
+import info.plateaukao.einkbro.preference.DarkMode
+import info.plateaukao.einkbro.search.SearchEngine
+import info.plateaukao.einkbro.search.suggestion.SearchSuggestionViewModel
+import info.plateaukao.einkbro.unit.BrowserUnit
+import info.plateaukao.einkbro.unit.IntentUnit
+import info.plateaukao.einkbro.unit.ShareUtil
+import info.plateaukao.einkbro.unit.UrlHelper
+import info.plateaukao.einkbro.unit.ViewUnit
+import info.plateaukao.einkbro.util.Constants
+import info.plateaukao.einkbro.view.Album
+import info.plateaukao.einkbro.view.EBWebView
+import info.plateaukao.einkbro.viewmodel.AlbumViewModel
+import io.github.edsuns.adfilter.AdFilter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONTokener
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+/**
+ * La cara de Luna Web: una sola capa de Compose encima de la página. Dibuja el
+ * inicio, el buscador, la barra flotante, las pestañas, las listas, el menú y
+ * el panel de Luna; lo demás del navegador sigue siendo el motor de EinkBro.
+ * Donde no hay nada dibujado, los toques pasan derecho a la página.
+ */
+class Cara(private val activity: BrowserActivity, private val albumes: AlbumViewModel) : KoinComponent {
+    private val config: ConfigManager by inject()
+    private val sp: SharedPreferences by inject()
+    private val marcadores: BookmarkManager by inject()
+    private val historial: RecordRepository by inject()
+    private val sugeridor: SearchSuggestionViewModel by inject()
+
+    private val estado = activity.browserState
+    private val scope = activity.lifecycleScope
+    private val recuerdos = Recuerdos(activity.applicationContext, sp, org.koin.java.KoinJavaComponent.get(okhttp3.OkHttpClient::class.java))
+    private val buscador = Buscador(activity, sugeridor, marcadores)
+    private val puente = PuenteConLuna(activity.applicationContext)
+
+    // ── Lo que se ve ─────────────────────────────────────────────────────
+
+    private enum class Pantalla { Buscar, Pestanas, Guardado, Historial, Ajustes }
+
+    private sealed interface Abierta {
+        data object Menu : Abierta
+        data class DeAcceso(val indice: Int?, val nombre: String, val url: String) : Abierta
+        data class Pregunta(val que: String, val detalle: String, val si: String, val hacer: () -> Unit) : Abierta
+    }
+
+    private var pantalla by mutableStateOf<Pantalla?>(null)
+    private var hoja by mutableStateOf<Abierta?>(null)
+    private var panel by mutableStateOf<Platica?>(null)
+    private var panelGrande by mutableStateOf(false)
+    private var barraVisible by mutableStateOf(true)
+    private var encontrar by mutableStateOf<String?>(null)
+    private var cual by mutableIntStateOf(0)
+    private var cuantos by mutableIntStateOf(0)
+    private var aviso by mutableStateOf<String?>(null)
+
+    private var vista by mutableStateOf<EBWebView?>(null)
+    private var url by mutableStateOf("")
+    private var titulo by mutableStateOf("")
+    private var carga by mutableStateOf<Float?>(null)
+    private var colorDePagina by mutableStateOf(ColorAndroid.WHITE)
+    private var version by mutableIntStateOf(0)
+
+    private val enInicio by derivedStateOf { esInicio(url) }
+
+    private var inicio by mutableStateOf(DatosDeInicio(Fase(System.currentTimeMillis())))
+    private var texto by mutableStateOf(TextFieldValue(""))
+    private var sugerencias by mutableStateOf(emptyList<Sugerencia>())
+    private var ladoDeGuardado by mutableIntStateOf(0)
+    private var paginas by mutableStateOf(emptyList<Pagina>())
+    private var favoritos by mutableStateOf(emptyList<Pagina>())
+    private var esFavorita by mutableStateOf(false)
+    private var dictado by mutableStateOf("")
+
+    private val platicas = mutableStateMapOf<Int, Platica>()
+    private val suelta = Platica(puente, scope)
+
+    private val capa = ComposeView(activity)
+
+    fun poner() {
+        Paleta.delFondo.value = sp.getBoolean(K_DEL_FONDO, true)
+        activity.findViewById<ViewGroup>(android.R.id.content).addView(
+            capa, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        )
+        capa.setContent { TemaDeLuna(puente.carita) { Todo() } }
+        bordes()
+        refrescar()
+        if (estado.isWebViewInitialized) activity.engancharDeslizar()
+        cargarInicio()
+    }
+
+    /** La ventana llega hasta los bordes; cada pantalla deja su espacio. */
+    fun bordes() {
+        WindowCompat.setDecorFitsSystemWindows(activity.window, false)
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            activity.window.statusBarColor = ColorAndroid.TRANSPARENT
+            activity.window.navigationBarColor = ColorAndroid.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) activity.window.isNavigationBarContrastEnforced = false
+        }
+    }
+
+    /** La página empieza debajo de la hora; esa franja toma su color. */
+    fun acomodar(insets: WindowInsetsCompat?) {
+        val raiz = estado.binding.root
+        val i = insets ?: raiz.rootWindowInsets?.let { WindowInsetsCompat.toWindowInsetsCompat(it, raiz) } ?: return
+        val arriba = i.getInsets(WindowInsetsCompat.Type.statusBars()).top
+        val teclado = if (activity.currentFocus is EBWebView) i.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
+        val abajo = maxOf(i.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom, teclado)
+        raiz.setBackgroundColor(colorDePagina)
+        if (raiz.paddingTop != arriba || raiz.paddingBottom != abajo) raiz.setPadding(0, arriba, 0, abajo)
+    }
+
+    // ── Avisos del navegador ─────────────────────────────────────────────
+
+    /** Vuelve a leer qué pestaña y qué página hay delante. */
+    fun refrescar() {
+        if (!estado.isWebViewInitialized) return
+        val v = estado.ebWebView
+        val cambio = v !== vista
+        if (cambio) {
+            vista = v
+            cerrarEncontrar()
+            activity.engancharDeslizar()
+        }
+        val nueva = v.errorPageUrl ?: v.currentPageUrl ?: v.url ?: v.initAlbumUrl
+        if (nueva != url || cambio) {
+            val eraInicio = enInicio
+            url = nueva
+            barraVisible = true
+            val p = platicas[v.album.id]
+            if (!cambio) p?.soltarMarcas()
+            if (panel != null && panel !== suelta) panel = p
+            if (enInicio && !eraInicio) cargarInicio()
+            if (enInicio) colorDePagina = Paleta.colores(activity, config.isAppDarkMode(activity)).fondo.toArgb()
+            scope.launch { esFavorita = marcadores.findBy(nueva).isNotEmpty() }
+        }
+        titulo = v.albumTitle.takeIf { it != EBWebView.LOADING_TITLE }.orEmpty()
+        version++
+    }
+
+    fun progreso(p: Int) {
+        refrescar()
+        carga = if (p >= 100 || enInicio) null else p / 100f
+        if (p >= 100) vista?.let(::terminoDeCargar)
+    }
+
+    private fun terminoDeCargar(v: EBWebView) {
+        if (enInicio) return
+        v.evaluateJavascript(COLOR) { r ->
+            val n = Regex("""[\d.]+""").findAll(r.orEmpty()).mapNotNull { it.value.toFloatOrNull()?.toInt() }.toList()
+            if (n.size >= 3 && v === vista && !enInicio) {
+                colorDePagina = ColorAndroid.rgb(n[0], n[1], n[2])
+                acomodar(null)
+            }
+        }
+        val u = url
+        v.postDelayed({ if (v === vista && u == url && pantalla == null) fotografiar(v) }, 900)
+    }
+
+    fun alDeslizar(ahora: Int, antes: Int) {
+        val d = ahora - antes
+        if (encontrar != null) return
+        if (d > 6 && ahora > 60) barraVisible = false else if (d < -10 || ahora <= 0) barraVisible = true
+    }
+
+    fun mostrarBarra() { barraVisible = true }
+    fun alternarBarra() { barraVisible = !barraVisible }
+
+    fun alVolverALaApp() {
+        bordes()
+        if (enInicio) cargarInicio()
+        if (panel != null) puente.conectar()
+    }
+
+    fun alSalir() {
+        vista?.let(::recordar)
+    }
+
+    fun alCerrar() {
+        puente.desconectar()
+        voz?.shutdown()
+    }
+
+    /** Antes de pasar a otra pestaña: su foto y por dónde iba. */
+    fun antesDeCambiar(v: EBWebView) {
+        if (v !== vista || v.isWebViewDestroyed) return
+        fotografiar(v)
+        recordar(v)
+    }
+
+    /** Atrás cierra lo de encima, de a uno. Falso si ya no hay nada encima. */
+    fun atras(): Boolean {
+        when {
+            hoja != null -> hoja = null
+            panel != null -> cerrarPanel()
+            encontrar != null -> cerrarEncontrar()
+            pantalla != null -> cerrarPantalla()
+            else -> return false
+        }
+        return true
+    }
+
+    // ── Ir a cada lugar ──────────────────────────────────────────────────
+
+    fun verMenu() { esconderTeclado(); hoja = Abierta.Menu }
+
+    fun buscar(con: String? = null) {
+        val de = con ?: if (enInicio) "" else UrlHelper.getQueryFromSearchUrl(url) ?: url
+        texto = TextFieldValue(de, TextRange(0, de.length))
+        sugerencias = emptyList()
+        pantalla = Pantalla.Buscar
+        scope.launch { runCatching { buscador.empezar() }; sugerir(if (con == null) "" else de) }
+    }
+
+    fun verPestanas() {
+        vista?.let { if (!enInicio) fotografiar(it) }
+        esconderTeclado()
+        pantalla = Pantalla.Pestanas
+    }
+
+    fun verGuardado(lado: Int = ladoDeGuardado) {
+        ladoDeGuardado = lado
+        pantalla = Pantalla.Guardado
+        cargarListas()
+    }
+
+    fun verHistorial() {
+        pantalla = Pantalla.Historial
+        cargarListas()
+    }
+
+    fun buscarEnPagina() { encontrar = ""; cuantos = 0; barraVisible = true }
+
+    private fun cerrarPantalla() {
+        esconderTeclado()
+        pantalla = null
+    }
+
+    private fun esconderTeclado() {
+        capa.clearFocus()
+        ViewUnit.hideKeyboard(activity)
+    }
+
+    private fun ir(lugar: Lugar) = when (lugar) {
+        Lugar.Inicio -> { cerrarPantalla(); if (!enInicio) irAlInicio() else Unit }
+        Lugar.Pestanas -> verPestanas()
+        Lugar.Guardado -> verGuardado()
+        Lugar.Historial -> verHistorial()
+    }
+
+    private fun irAlInicio() {
+        vista?.let(::antesDeCambiar)
+        activity.tabManager.updateAlbum(Constants.START_PAGE_URL)
+        refrescar()
+    }
+
+    private fun abrir(que: String) {
+        cerrarPantalla()
+        cerrarPanel()
+        if (que.isBlank()) return
+        activity.tabManager.updateAlbum(que.trim())
+        refrescar()
+    }
+
+    private fun nuevaPestana(incognito: Boolean = false) {
+        cerrarPantalla()
+        activity.tabManager.addAlbum("", Constants.START_PAGE_URL, incognito = incognito)
+        refrescar()
+    }
+
+    private fun decir(que: String) {
+        aviso = que
+        scope.launch { delay(2600); if (aviso == que) aviso = null }
+    }
+
+    private fun lanzar(i: Intent) = runCatching { activity.startActivity(i) }
+        .onFailure { decir("No hay una app para eso") }
+
+    // ── Datos ────────────────────────────────────────────────────────────
+
+    private fun cargarInicio() = scope.launch {
+        val accesos = recuerdos.accesos()
+        inicio = withContext(Dispatchers.IO) {
+            DatosDeInicio(
+                fase = Fase(System.currentTimeMillis()),
+                paraDespues = runCatching { marcadores.database.savedPageDao().getAllSavedPagesAsync().size }.getOrDefault(0),
+                descargas = recuerdos.descargasListas(),
+                accesos = accesos.map { if (it.icono != null) it else it.copy(imagen = marcadores.findFaviconBitmapBy(it.url)?.asImageBitmap()) },
+                sigue = recuerdos.sigue(),
+            )
+        }
+    }
+
+    private fun cargarListas() = scope.launch {
+        val dia = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es"))
+        val hora = SimpleDateFormat("HH:mm", Locale.US)
+        withContext(Dispatchers.IO) {
+            val deHistorial = historial.listAllHistory().sortedByDescending { it.time }.distinctBy { it.url }.take(400).map {
+                Pagina(it.time, it.title.orEmpty(), it.url, hora.format(Date(it.time)), marcadores.getCachedFaviconBitmapBy(it.url)?.asImageBitmap(), grupoDe(it.time, dia))
+            }
+            val guardadas = marcadores.database.savedPageDao().getAllSavedPagesAsync().map {
+                Pagina(it.id.toLong(), it.title, it.url, grupoDe(it.savedAt, dia).lowercase(), marcadores.getCachedFaviconBitmapBy(it.url)?.asImageBitmap())
+            }
+            val carpetas = marcadores.getBookmarkFolders().associate { it.id to it.title }
+            val favoritas = marcadores.getAllBookmarksOnly().map {
+                Pagina(it.id.toLong(), it.title, it.url, "", marcadores.findFaviconBitmapBy(it.url)?.asImageBitmap(), carpetas[it.parent].orEmpty())
+            }.sortedBy { it.grupo }
+            withContext(Dispatchers.Main) {
+                paginas = if (pantalla == Pantalla.Guardado) guardadas else deHistorial
+                favoritos = favoritas
+            }
+        }
+    }
+
+    private fun grupoDe(t: Long, dia: SimpleDateFormat): String {
+        val hoy = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        return when {
+            t >= hoy -> "Hoy"
+            t >= hoy - 86_400_000L -> "Ayer"
+            else -> dia.format(Date(t)).replaceFirstChar { it.uppercase() }
+        }
+    }
+
+    private fun fotografiar(v: EBWebView) {
+        if (enInicio || v.isWebViewDestroyed) return
+        val foto = recuerdos.capturar(v) ?: return
+        val u = url
+        scope.launch { recuerdos.guardarMiniatura(u, foto, enDisco = !v.incognito); version++ }
+    }
+
+    /** «Sigue donde ibas»: la página, por dónde vas y su portada. */
+    private fun recordar(v: EBWebView) {
+        val u = url
+        if (v.incognito || !u.startsWith("http") || v.errorPageUrl != null || UrlHelper.getQueryFromSearchUrl(u) != null) return
+        val largo = (v.verticalScrollRange() - v.height).coerceAtLeast(1)
+        val avance = (v.scrollY.toFloat() / largo).coerceIn(0f, 1f)
+        val nombre = titulo.ifBlank { sitioDe(u) }
+        val captura = recuerdos.capturar(v)
+        v.evaluateJavascript(PORTADA) { r ->
+            val portada = runCatching { JSONTokener(r).nextValue() as? String }.getOrNull()?.takeIf { it.startsWith("http") }
+            scope.launch {
+                recuerdos.guardarSigue(u, nombre, avance, portada, captura)
+                if (enInicio) cargarInicio()
+            }
+        }
+    }
+
+    private var tarea: Job? = null
+    private fun sugerir(q: String) {
+        tarea?.cancel()
+        tarea = scope.launch {
+            if (q.isNotBlank()) delay(140)
+            val portapapeles = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            // Solo se mira si parece un enlace; se lee recién al tocarlo.
+            val enlace = q.isBlank() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && runCatching {
+                val d = portapapeles.primaryClipDescription
+                d?.classificationStatus == ClipDescription.CLASSIFICATION_COMPLETE && d.getConfidenceScore("url") > .5f
+            }.getOrDefault(false)
+            sugerencias = buscador.lista(q, albumes.albums.value, vista?.album, enlace, vista?.incognito == true)
+        }
+    }
+
+    // ── Luna ─────────────────────────────────────────────────────────────
+
+    private fun abrirLuna(pregunta: String? = null) {
+        esconderTeclado()
+        pantalla = null
+        encontrar = null
+        val v = vista
+        val p = if (enInicio || v == null) suelta else platicas.getOrPut(v.album.id) { Platica(puente, scope) }
+        panel = p
+        puente.conectar()
+        scope.launch { if (puente.conectado()) puente.calentar() }
+        if (!pregunta.isNullOrBlank()) p.enviar(pregunta, v.takeIf { !enInicio })
+    }
+
+    private fun cerrarPanel() {
+        esconderTeclado()
+        callar()
+        panel = null
+        panelGrande = false
+    }
+
+    private var voz: TextToSpeech? = null
+    private var hablando by mutableStateOf(false)
+
+    private fun callar() { voz?.stop(); hablando = false }
+
+    private fun leerEnVoz(t: String) {
+        if (hablando) return callar()
+        val decirlo = {
+            hablando = true
+            voz?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) = Unit
+                override fun onDone(id: String?) { hablando = false }
+                @Deprecated("Deprecated in Java")
+                override fun onError(id: String?) { hablando = false }
+            })
+            voz?.speak(t.replace(Regex("[*#`]"), "").take(TextToSpeech.getMaxSpeechInputLength() - 1), TextToSpeech.QUEUE_FLUSH, null, "luna")
+        }
+        if (voz != null) { decirlo(); return }
+        voz = TextToSpeech(activity.applicationContext) { listo ->
+            if (listo != TextToSpeech.SUCCESS) { voz = null; decir("Este celular no tiene voz instalada"); return@TextToSpeech }
+            voz?.language = Locale("es", "US")
+            decirlo()
+        }
+    }
+
+    // ── Dictado ──────────────────────────────────────────────────────────
+
+    private val escucha = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val dicho = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
+        if (r.resultCode != Activity.RESULT_OK || dicho.isBlank()) return@registerForActivityResult
+        if (panel != null) dictado = dicho else abrir(dicho)
+    }
+
+    private fun dictar() {
+        dictado = ""
+        runCatching {
+            escucha.launch(
+                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Te escucho"),
+            )
+        }.onFailure { decir("Este celular no tiene dictado; usa el micrófono del teclado") }
+    }
+
+    // ── Buscar en la página ──────────────────────────────────────────────
+
+    private fun encontrarTexto(t: String) {
+        encontrar = t
+        val v = vista ?: return
+        v.setFindListener { i, n, listo -> if (listo) { cual = i; cuantos = n } }
+        if (t.isEmpty()) { v.clearMatches(); cuantos = 0 } else v.findAllAsync(t)
+    }
+
+    private fun cerrarEncontrar() {
+        if (encontrar == null) return
+        vista?.clearMatches()
+        encontrar = null
+        esconderTeclado()
+    }
+
+    // ── El menú y los ajustes de cada sitio ──────────────────────────────
+
+    private fun reglaDelSitio(cambio: (info.plateaukao.einkbro.database.DomainConfigurationData) -> Unit) {
+        val sitio = SiteRuleKey.hostOfUrl(url) ?: return
+        val regla = config.domain.getRuleOrNew(sitio)
+        cambio(regla)
+        config.domain.updateDomainConfig(regla)
+    }
+
+    private val bloqueaAqui: Boolean
+        get() = config.browser.adBlock && config.getEffectiveConfig(url).enableAdBlock != false
+
+    private fun alternarBloqueador() {
+        val v = vista ?: return
+        when {
+            !config.browser.adBlock -> bloquearEnTodos(true)
+            else -> { val no = bloqueaAqui; reglaDelSitio { it.enableAdBlock = if (no) false else null } }
+        }
+        version++
+        v.reload()
+    }
+
+    private fun bloquearEnTodos(si: Boolean) {
+        config.browser.adBlock = si
+        version++
+        scope.launch(Dispatchers.IO) { AdFilter.get().setEnabled(si) }
+    }
+
+    private fun pedir(o: Orden) {
+        val v = vista ?: return
+        val queda = o == Orden.Bloqueador || o == Orden.Favorita
+        if (!queda) hoja = null
+        when (o) {
+            Orden.Volver -> if (v.canGoBack()) v.goBack()
+            Orden.Avanzar -> if (v.canGoForward()) v.goForward()
+            Orden.Recargar -> activity.refreshAction()
+            Orden.Favorita -> scope.launch {
+                val ya = marcadores.findBy(url)
+                if (ya.isEmpty()) marcadores.insert(Bookmark(titulo.ifBlank { sitioDe(url) }, url)) else ya.forEach { marcadores.delete(it) }
+                esFavorita = ya.isEmpty()
+            }
+            Orden.Compartir -> IntentUnit.share(activity, titulo, url)
+            Orden.Bloqueador -> alternarBloqueador()
+            Orden.ParaDespues -> activity.savePageForLater()
+            Orden.Encontrar -> buscarEnPagina()
+            Orden.Lectura -> activity.toggleReaderMode()
+            Orden.Escritorio -> {
+                val no = config.getDesktopMode(url)
+                reglaDelSitio { it.desktopMode = if (no) null else true }
+                v.loadUrl(url)
+            }
+            Orden.Oscura -> {
+                val no = config.getWebViewDarkMode(url) == true
+                reglaDelSitio { it.webViewDarkMode = if (no) null else true }
+                v.initPreferences()
+                v.reload()
+            }
+            Orden.Traducir -> activity.dispatch(BrowserAction.ShowTranslation)
+            Orden.Pdf -> activity.dispatch(BrowserAction.SavePdf)
+            Orden.AgregarAlInicio -> hoja = Abierta.DeAcceso(null, titulo.take(14).trim().ifBlank { sitioDe(url) }, url)
+            Orden.AbrirAfuera -> lanzar(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Abrir con"))
+            Orden.Sitio -> activity.dispatch(BrowserAction.ShowSiteSettingsDialog)
+            Orden.Descargas -> verDescargas()
+            Orden.Ajustes -> pantalla = Pantalla.Ajustes
+        }
+    }
+
+    private fun verDescargas() = lanzar(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    private fun borrarDatos() = scope.launch {
+        historial.clearHistory()
+        CookieManager.getInstance().removeAllCookies(null)
+        CookieManager.getInstance().flush()
+        WebStorage.getInstance().deleteAllData()
+        vista?.clearCache(true)
+        recuerdos.olvidar()
+        cargarInicio()
+        decir("Listo, quedó limpio")
+    }
+
+    // ── Dibujar ──────────────────────────────────────────────────────────
+
+    @Composable
+    private fun Todo() {
+        val c = LocalColores.current
+        val arriba = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val barras = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val conTeclado = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
+        val tapado = enInicio || pantalla != null
+
+        // La hora se lee sobre lo que tenga detrás.
+        val fondo = if (tapado) c.fondo.toArgb() else colorDePagina
+        val claro = ColorUtils.calculateLuminance(fondo) > .5
+        SideEffect {
+            WindowCompat.getInsetsController(activity.window, capa).apply {
+                isAppearanceLightStatusBars = claro
+                isAppearanceLightNavigationBars = claro
+            }
+        }
+
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val alto = maxHeight
+            val v = vista
+            if (enInicio) PantallaDeInicio(inicio.copy(pestanas = albumes.albums.value.size, incognito = v?.incognito == true), deInicio, arriba, barras)
+            else if (pantalla == null && panel == null) {
+                val lugar = Modifier.align(Alignment.BottomCenter).padding(14.dp, 0.dp, 14.dp, conTeclado + 14.dp)
+                val busca = encontrar
+                if (busca != null) BarraDeEncontrar(busca, cual, cuantos, ::encontrarTexto, { v?.findNext(it) }, ::cerrarEncontrar, lugar)
+                else if (conTeclado <= barras) AnimatedVisibility(
+                    barraVisible, Modifier.align(Alignment.BottomCenter),
+                    enter = slideInVertically { it }, exit = slideOutVertically { it },
+                ) {
+                    BarraFlotante(
+                        DatosDeBarra(sitioDe(url).ifBlank { titulo }, url.startsWith("https"), v?.incognito == true, albumes.albums.value.size, carga),
+                        deBarra, Modifier.padding(14.dp, 14.dp, 14.dp, barras + 14.dp),
+                    )
+                }
+            }
+            when (pantalla) {
+                Pantalla.Buscar -> PantallaDeBuscar(texto, sugerencias, deBuscar, arriba, conTeclado, v?.incognito == true)
+                Pantalla.Pestanas -> PantallaDePestanas(pestanas(), dePestanas, arriba, barras)
+                Pantalla.Guardado -> PantallaDeGuardado(favoritos, paginas, ladoDeGuardado, { ladoDeGuardado = it }, deListas, albumes.albums.value.size, arriba, barras)
+                Pantalla.Historial -> PantallaDeHistorial(paginas, deListas, albumes.albums.value.size, arriba, barras)
+                Pantalla.Ajustes -> Ajustes(arriba, barras)
+                null -> Unit
+            }
+            panel?.let { PanelDeLuna(datosDelPanel(it), dePanel, alto, arriba, conTeclado, dictado) }
+            hoja?.let { Hojas(it, alto, conTeclado) }
+            aviso?.let {
+                Texto(
+                    it, 15.0, c.fondo,
+                    Modifier.align(Alignment.BottomCenter).padding(24.dp, 0.dp, 24.dp, conTeclado + 110.dp)
+                        .background(c.texto, CircleShape).padding(20.dp, 12.dp),
+                    500, 2, alinea = TextAlign.Center,
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun Hojas(h: Abierta, alto: Dp, abajo: Dp) {
+        val cerrar = { esconderTeclado(); hoja = null }
+        when (h) {
+            Abierta.Menu -> {
+                val v = vista ?: return
+                version
+                HojaDelMenu(
+                    DatosDelMenu(
+                        titulo, sitioDe(url).ifBlank { "Página del celular" }, v.canGoBack(), v.canGoForward(), carga != null, esFavorita,
+                        bloqueaAqui, v.bloqueados.value, config.getDesktopMode(url), v.isReaderModeOn, config.getWebViewDarkMode(url) == true,
+                    ),
+                    alto, abajo, alCerrar = cerrar, alPedir = ::pedir,
+                )
+            }
+            is Abierta.DeAcceso -> HojaDeAcceso(
+                h.nombre, h.url, h.indice == null, alto, abajo, cerrar,
+                alBorrar = {
+                    recuerdos.guardarAccesos(recuerdos.accesos().filterIndexed { i, _ -> i != h.indice })
+                    cerrar(); cargarInicio()
+                },
+            ) { nombre, direccion ->
+                val u = if (direccion.contains("://")) direccion else "https://$direccion"
+                val lista = recuerdos.accesos().toMutableList()
+                val nuevo = Acceso(nombre.ifBlank { sitioDe(u) }, u, null)
+                if (h.indice == null) lista += nuevo else if (h.indice in lista.indices) lista[h.indice] = nuevo
+                recuerdos.guardarAccesos(lista)
+                cerrar(); cargarInicio()
+                if (h.indice == null && !enInicio) decir("Ya está en tu inicio")
+            }
+            is Abierta.Pregunta -> HojaDePregunta(h.que, h.detalle, h.si, alto, abajo, cerrar) { cerrar(); h.hacer() }
+        }
+    }
+
+    private fun datosDelPanel(p: Platica): DatosDelPanel {
+        val (falta, boton) = when (puente.estado) {
+            PuenteConLuna.Estado.SinApp -> "Luna vive en su propia app, y en este celular no la encuentro. Instálala y vuelve a tocarme." to "Ya está"
+            PuenteConLuna.Estado.AppVieja -> "Tu app Luna todavía no sabe hablar con el navegador. Compílala otra vez, instálala encima y vuelve." to "Ya está"
+            PuenteConLuna.Estado.SinModelo -> "Luna no tiene un modelo elegido. Escoge uno en su app y vuelve." to "Abrir Luna"
+            else -> null to null
+        }
+        return DatosDelPanel(
+            conPagina = p !== suelta,
+            mensajes = p.mensajes,
+            subtitulo = when (puente.estado) {
+                PuenteConLuna.Estado.Despertando -> "Despertándose…"
+                PuenteConLuna.Estado.Cargando -> "Cargando su modelo…"
+                else -> puente.modelo.ifBlank { "En tu celular" }.let { if (it.length > 26) "Tu modelo, en el celular" else "$it, en el celular" }
+            },
+            aviso = falta, botonDelAviso = boton,
+            grande = panelGrande, hablando = hablando,
+            figura = puente.saludo.takeIf { falta == null },
+        )
+    }
+
+    private fun pestanas(): List<Pestana> {
+        version
+        return albumes.albums.value.map { a ->
+            val u = a.direccion().let { if (esInicio(it)) "" else it }
+            Pestana(
+                a.id, if (u.isEmpty()) "Inicio" else a.albumTitle.ifBlank { sitioDe(u) }, u, a === vista?.album, a.incognito,
+                platicas[a.id]?.mensajes?.isNotEmpty() == true, if (u.isEmpty()) null else a.bitmap?.asImageBitmap(), recuerdos.miniatura(u),
+            )
+        }
+    }
+
+    @Composable
+    private fun Ajustes(arriba: Dp, abajo: Dp) {
+        version
+        val filtros = AdFilter.get().viewModel.filters.value.values.filter { it.isEnabled }
+        val fecha = filtros.maxOfOrNull { it.updateTime } ?: 0L
+        PantallaDeAjustes(
+            DatosDeAjustes(
+                BUSCADORES.entries.firstOrNull { "${it.value.ordinal}" == config.browser.searchEngine }?.key.orEmpty(),
+                BUSCADORES.keys.toList(),
+                config.browser.adBlock,
+                if (fecha <= 0) "Todavía sin listas, toca para bajarlas"
+                else "%,d reglas, del %s".format(Locale("es"), filtros.sumOf { it.filtersCount }, SimpleDateFormat("d 'de' MMMM", Locale("es")).format(Date(fecha))),
+                when (config.display.darkMode) { DarkMode.SYSTEM -> 0; DarkMode.DISABLED -> 1; DarkMode.FORCE_ON -> 2 },
+                Paleta.delFondo.value, Paleta.puedeDelFondo,
+                when (puente.estado) {
+                    PuenteConLuna.Estado.Lista -> "Conectada, con ${puente.modelo}"
+                    PuenteConLuna.Estado.Cargando -> "Conectada, cargando su modelo"
+                    PuenteConLuna.Estado.SinModelo -> "Conectada, le falta elegir un modelo"
+                    PuenteConLuna.Estado.SinApp -> "No la encuentro en este celular"
+                    PuenteConLuna.Estado.AppVieja -> "Falta la versión que habla con el navegador"
+                    PuenteConLuna.Estado.Despertando -> "Toca para conectarla"
+                },
+                BuildConfig.VERSION_NAME,
+            ),
+            deAjustes, arriba, abajo,
+        )
+    }
+
+    // ── Lo que hace cada botón ───────────────────────────────────────────
+
+    private val deInicio = object : AccionesDeInicio {
+        override fun ajustes() { pantalla = Pantalla.Ajustes }
+        override fun incognito() = nuevaPestana(true)
+        override fun buscar() = this@Cara.buscar()
+        override fun dictar() = this@Cara.dictar()
+        override fun hablarConLuna() = abrirLuna()
+        override fun paraDespues() = verGuardado(0)
+        override fun descargas() { verDescargas() }
+        override fun abrir(url: String) = this@Cara.abrir(url)
+        override fun ir(lugar: Lugar) = this@Cara.ir(lugar)
+        override fun editarAcceso(indice: Int?) {
+            val x = indice?.let { recuerdos.accesos().getOrNull(it) }
+            hoja = Abierta.DeAcceso(indice, x?.nombre.orEmpty(), x?.url.orEmpty())
+        }
+    }
+
+    private val deBarra = object : AccionesDeBarra {
+        override fun inicio() = irAlInicio()
+        override fun direccion() = buscar()
+        override fun luna() = abrirLuna()
+        override fun pestanas() = verPestanas()
+        override fun nuevaPestana() = this@Cara.nuevaPestana(vista?.incognito == true)
+        override fun menu() = verMenu()
+    }
+
+    private val deBuscar = object : AccionesDeBuscar {
+        override fun cambia(texto: TextFieldValue) {
+            val otro = texto.text != this@Cara.texto.text
+            this@Cara.texto = texto
+            if (otro) sugerir(texto.text)
+        }
+        override fun volver() = cerrarPantalla()
+        override fun dictar() = this@Cara.dictar()
+        override fun preguntarALuna() = abrirLuna(texto.text.takeIf { it != url })
+        override fun ir() { if (texto.text.isNotBlank()) this@Cara.abrir(texto.text) }
+        override fun rellenar(s: Sugerencia) = cambia(TextFieldValue(s.texto, TextRange(s.texto.length)))
+        override fun abrir(s: Sugerencia) {
+            when (s.tipo) {
+                Tipo.Abierta -> { cerrarPantalla(); mostrarPestana(s.valor.toInt()) }
+                Tipo.Copiado -> {
+                    val portapapeles = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    this@Cara.abrir(portapapeles.primaryClip?.getItemAt(0)?.coerceToText(activity)?.toString().orEmpty())
+                }
+                else -> this@Cara.abrir(s.valor)
+            }
+        }
+    }
+
+    private fun albumDe(id: Int): Album? = albumes.albums.value.firstOrNull { it.id == id }
+
+    private fun mostrarPestana(id: Int) {
+        val a = albumDe(id) ?: return
+        if (a !== vista?.album) a.showOrJumpToTop()
+        refrescar()
+    }
+
+    private fun cerrarPestana(a: Album) {
+        platicas.remove(a.id)
+        a.remove(showHomePage = true)
+        refrescar()
+    }
+
+    private val dePestanas = object : AccionesDePestanas {
+        override fun mostrar(id: Int) { cerrarPantalla(); mostrarPestana(id) }
+        override fun cerrar(id: Int) { albumDe(id)?.let(::cerrarPestana) }
+        override fun nueva(incognito: Boolean) = nuevaPestana(incognito)
+        override fun ir(lugar: Lugar) = this@Cara.ir(lugar)
+        override fun cerrarTodas(incognito: Boolean) {
+            val estas = albumes.albums.value.filter { it.incognito == incognito }
+            hoja = Abierta.Pregunta(
+                if (estas.size == 1) "¿Cierro esta pestaña?" else "¿Cierro las ${estas.size} pestañas?",
+                "Las encuentras después en el historial.".takeIf { !incognito } ?: "De estas no queda rastro.", "Cerrar",
+            ) { estas.forEach(::cerrarPestana) }
+        }
+    }
+
+    private val deListas = object : AccionesDeListas {
+        override fun ir(lugar: Lugar) = this@Cara.ir(lugar)
+        override fun abrir(p: Pagina) {
+            if (pantalla == Pantalla.Guardado && ladoDeGuardado == 0) scope.launch {
+                val archivo = marcadores.database.savedPageDao().getAllSavedPagesAsync().firstOrNull { it.id.toLong() == p.id }?.filePath
+                this@Cara.abrir(if (archivo != null && File(archivo).exists()) "file://$archivo" else p.url)
+            } else this@Cara.abrir(p.url)
+        }
+        override fun borrar(p: Pagina) {
+            scope.launch {
+                when {
+                    pantalla == Pantalla.Historial -> {
+                        historial.listAllHistory().filter { it.url == p.url }.forEach { historial.deleteHistoryItem(it) }
+                    }
+                    ladoDeGuardado == 0 -> {
+                        val dao = marcadores.database.savedPageDao()
+                        dao.getAllSavedPagesAsync().firstOrNull { it.id.toLong() == p.id }?.let { File(it.filePath).delete(); dao.delete(it) }
+                    }
+                    else -> marcadores.getAllBookmarksOnly().firstOrNull { it.id.toLong() == p.id }?.let { marcadores.delete(it) }
+                }
+                cargarListas()
+            }
+        }
+        override fun borrarTodo() {
+            hoja = Abierta.Pregunta("¿Borro todo tu historial?", "Tus favoritos y lo guardado para después se quedan.", "Borrar") {
+                scope.launch { historial.clearHistory(); recuerdos.olvidar(); cargarListas(); cargarInicio() }
+            }
+        }
+    }
+
+    private val dePanel = object : AccionesDelPanel {
+        override fun enviar(texto: String) { dictado = ""; esconderTeclado(); panel?.enviar(texto, vista.takeIf { panel !== suelta }) }
+        override fun parar() { panel?.parar() }
+        override fun cerrar() = cerrarPanel()
+        override fun agrandar() { panelGrande = !panelGrande }
+        override fun dictar() = this@Cara.dictar()
+        override fun copiar(m: Mensaje) { ShareUtil.copyToClipboard(activity, m.texto) }
+        override fun leerEnVoz(m: Mensaje) = this@Cara.leerEnVoz(m.texto)
+        override fun repetir() { panel?.repetir(vista.takeIf { panel !== suelta }) }
+        override fun guardarNota(m: Mensaje) {
+            val pie = if (panel === suelta) "" else "\n\n$titulo\n$url"
+            lanzar(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, m.texto + pie), "Guardar como nota"))
+        }
+        override fun irAlPunto(n: Int) {
+            if (panelGrande) panelGrande = false
+            vista?.evaluateJavascript("window.__lunaIr && window.__lunaIr($n)", null)
+        }
+        override fun masCosas() {
+            hoja = Abierta.Pregunta("¿Empezamos de nuevo?", "Se borra esta charla con Luna.", "Empezar") {
+                val v = vista
+                if (panel === suelta || v == null) suelta.vaciar() else platicas[v.album.id]?.vaciar()
+                v?.evaluateJavascript("(${info.plateaukao.einkbro.unit.HelperUnit.loadAssetFile("luna_marcas.js").trim()})([])", null)
+            }
+        }
+        override fun resolverAviso() {
+            if (puente.estado == PuenteConLuna.Estado.SinModelo) puente.abrirApp()?.let { lanzar(it) } else puente.conectar()
+        }
+    }
+
+    private val deAjustes = object : AccionesDeAjustes {
+        override fun volver() = cerrarPantalla()
+        override fun buscador(nombre: String) { BUSCADORES[nombre]?.let { config.browser.searchEngine = "${it.ordinal}"; version++ } }
+        override fun bloqueador() = bloquearEnTodos(!config.browser.adBlock)
+        override fun listas() {
+            val f = AdFilter.get().viewModel
+            f.filters.value.keys.forEach(f::download)
+            decir("Poniendo las listas al día")
+            scope.launch { delay(1500); f.activeDownloads.collect { version++ } }
+        }
+        override fun tema(cual: Int) {
+            config.display.darkMode = listOf(DarkMode.SYSTEM, DarkMode.DISABLED, DarkMode.FORCE_ON)[cual]
+            version++
+        }
+        override fun delFondo() {
+            Paleta.delFondo.value = !Paleta.delFondo.value
+            sp.edit { putBoolean(K_DEL_FONDO, Paleta.delFondo.value) }
+        }
+        override fun luna() {
+            puente.conectar()
+            if (puente.estado == PuenteConLuna.Estado.SinModelo) puente.abrirApp()?.let { lanzar(it) }
+        }
+        override fun borrarDatos() {
+            hoja = Abierta.Pregunta("¿Borro los datos de navegación?", "Historial, cookies y archivos de las páginas. Se cierran tus sesiones.", "Borrar") { this@Cara.borrarDatos() }
+        }
+        override fun navegadorPrincipal() {
+            val rol = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) activity.getSystemService(RoleManager::class.java) else null
+            if (rol != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && rol.isRoleAvailable(RoleManager.ROLE_BROWSER) && !rol.isRoleHeld(RoleManager.ROLE_BROWSER)) {
+                runCatching { escucha.launch(rol.createRequestRoleIntent(RoleManager.ROLE_BROWSER)) }
+            } else lanzar(Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
+        override fun todos() = IntentUnit.gotoSettings(activity)
+        override fun acerca() = IntentUnit.gotoSettings(activity, SettingRoute.About)
+    }
+
+    private companion object {
+        const val K_DEL_FONDO = "luna_colores_del_fondo"
+        val BUSCADORES = linkedMapOf(
+            "Google" to SearchEngine.GOOGLE, "DuckDuckGo" to SearchEngine.DUCKDUCKGO, "Bing" to SearchEngine.BING,
+            "Startpage" to SearchEngine.STARTPAGE, "Ecosia" to SearchEngine.ECOSIA,
+        )
+
+        fun esInicio(u: String) = u.isBlank() || u == BrowserUnit.URL_ABOUT_BLANK || u.startsWith(Constants.START_PAGE_URL)
+
+        /** El color de arriba de la página: el que ella pide, o el de su fondo. */
+        val COLOR = """
+            (function () {
+              var t = document.createElement('i'), m = Array.from(document.querySelectorAll('meta[name="theme-color"]'))
+                .find(function (e) { return !e.media || matchMedia(e.media).matches; });
+              if (m && m.content) {
+                t.style.color = m.content;
+                if (t.style.color) { document.documentElement.appendChild(t); var c = getComputedStyle(t).color; t.remove(); return c; }
+              }
+              for (var e = document.elementFromPoint(innerWidth / 2, 3); e; e = e.parentElement) {
+                var f = getComputedStyle(e).backgroundColor;
+                if (f && !/, 0\)$|transparent/.test(f)) return f;
+              }
+              return 'rgb(255, 255, 255)';
+            })()
+        """.trimIndent()
+
+        val PORTADA = """
+            (function () {
+              var m = document.querySelector('meta[property="og:image"],meta[name="og:image"],meta[name="twitter:image"]');
+              return m && m.content ? new URL(m.content, location.href).href : '';
+            })()
+        """.trimIndent()
+    }
+}

@@ -267,6 +267,11 @@ object ViewUnit: KoinComponent {
             info.plateaukao.einkbro.preference.ToolbarPosition.Right -> moveAppbarToRight(binding)
             else -> moveAppbarToBottom(binding)
         }
+        if (binding.sinBarra) {
+            binding.appBar.visibility = android.view.View.GONE
+            binding.contentSeparator.visibility = android.view.View.GONE
+            binding.sideTabBar.visibility = android.view.View.GONE
+        }
     }
 
 

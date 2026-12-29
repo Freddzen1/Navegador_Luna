@@ -60,7 +60,7 @@ class DisplayConfig(private val sp: SharedPreferences) {
     var customFontChanged by BooleanPreference(sp, K_CUSTOM_FONT_CHANGED, false)
 
     var darkMode: DarkMode
-        get() = DarkMode.entries[sp.getString(K_DARK_MODE, "2")?.toInt() ?: 2]
+        get() = DarkMode.entries[sp.getString(K_DARK_MODE, "0")?.toInt() ?: 0]
         set(value) {
             sp.edit { putString(K_DARK_MODE, value.ordinal.toString()) }
             UiThemeState.darkMode.value = value
@@ -77,8 +77,8 @@ class DisplayConfig(private val sp: SharedPreferences) {
         get() {
             migrateUiStyleIfNeeded()
             return UiBorder.entries.getOrElse(
-                sp.getInt(K_UI_BORDER, UiBorder.CLASSIC.ordinal)
-            ) { UiBorder.CLASSIC }
+                sp.getInt(K_UI_BORDER, UiBorder.NONE.ordinal)
+            ) { UiBorder.NONE }
         }
         set(value) {
             sp.edit { putInt(K_UI_BORDER, value.ordinal) }
