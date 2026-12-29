@@ -32,6 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -203,12 +205,14 @@ fun BotonAncho(texto: String, fondo: Color, color: Color, modifier: Modifier, ac
 @Composable
 private fun Campo(nombre: String, valor: String, teclado: KeyboardType = KeyboardType.Text, alCambiar: (String) -> Unit) {
     val c = LocalColores.current
+    val foco = remember { FocusRequester() }
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp).background(c.tarjeta, RoundedCornerShape(22.dp)).padding(18.dp, 10.dp),
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).background(c.tarjeta, RoundedCornerShape(22.dp))
+            .clickable(remember { MutableInteractionSource() }, null) { foco.requestFocus() }.padding(18.dp, 10.dp),
     ) {
         Texto(nombre, 12.5, c.pri, peso = 600)
         BasicTextField(
-            valor, alCambiar, Modifier.fillMaxWidth().padding(top = 2.dp), singleLine = true,
+            valor, alCambiar, Modifier.fillMaxWidth().padding(top = 2.dp).focusRequester(foco), singleLine = true,
             textStyle = estilo(17.0, c.texto), cursorBrush = SolidColor(c.pri),
             keyboardOptions = KeyboardOptions(keyboardType = teclado),
         )
