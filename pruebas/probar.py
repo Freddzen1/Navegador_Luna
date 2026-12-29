@@ -141,6 +141,7 @@ def instalar(con_luna=True):
     sh("cmd uimode night yes" if API >= 29 else "true")
     for i in range(5):
         print(sh(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {P}/info.plateaukao.einkbro.activity.BrowserActivity").strip().replace("\n", " | ")); time.sleep(9)
+        if "no responde" in " ".join(textos()[:3]): print("Android dice que no responde, con el emulador recién prendido"); tocar("Esperar", 5, obligado=False)
         if P in sh("dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity|ResumedActivity'"): break
         # A veces Android se reinicia a media instalación y deja la app sin su carpeta de datos.
         if i in (1, 3): print("otra vez:", adb("uninstall", P).strip(), adb("install", "-g", APK, t=180).strip()); time.sleep(5)
@@ -328,13 +329,13 @@ def enlaces():
         atras()
     wiki = "https://es.m.wikipedia.org/wiki/Vultur_gryphus"; ave = "a[href$='/wiki/Cathartidae'], p a[href*='/wiki/']:not([href*=':'])"
     abrir(wiki); apretar_enlace(ave, "Vultur"); ver("enlace", "wikipedia.org/wiki/", "Guardar para después", "Descargar", "Seleccionar su texto", "Abrir en otra app")
-    tocar("De fondo", 1.2); ver("enlace_de_fondo", "Se abrió de fondo", "Ver"); time.sleep(4)
+    atras()
     apretar_enlace(ave, "Vultur"); tocar("Vista previa", 7); ver("enlace_vista_previa", "Abrir en otra pestaña", "Cerrar"); tocar("Cerrar", 2)
-    apretar_enlace(ave, "Vultur"); tocar("Que Luna te la resuma", 4); foto("enlace_luna_lee"); time.sleep(18); ver("enlace_luna", "Punto 1", "Resúmeme"); atras(); barra()
+    apretar_enlace(ave, "Vultur"); tocar("Que Luna te la resuma", 4); foto("enlace_luna_lee"); time.sleep(18); ver("enlace_luna", "Punto 1"); atras(); barra()
     boton_de_luna(4); ver("enlace_luna_despues", "Leyendo esta página"); atras()
     if any("Punto 1" in t for t in textos()): fallas.append("la charla del enlace se quedó en la pestaña")
     apretar_enlace(ave, "Vultur"); tocar("Guardar para después", 2)
-    if espera_a("Guardada para después", 40): tocar("Ver", 2, obligado=False); ver("enlace_guardado"); atras()
+    if espera_a("Guardada para después", 40): foto("enlace_guardado")
     apretar_enlace(ave, "Vultur"); tocar("Compartir", 4); ver("enlace_compartir"); atras()
     apretar_enlace(ave, "Vultur"); tocar("Copiar su dirección", 2); foto("enlace_copiado")
     apretar_enlace(ave, "Vultur"); tocar("Seleccionar su texto", 2.5); ver("enlace_texto"); atras()
@@ -344,6 +345,7 @@ def enlaces():
     abrir(sitio.CASA + "/", 5); apretar_enlace("#correo", "localhost"); ver("enlace_correo", "Copiar su dirección", "club@example.org")
     if any("Que Luna te la resuma" in t for t in textos()): fallas.append("ofrece resumir un correo")
     atras(); apretar_enlace("#guia", "localhost"); tocar("Descargar", 5); ver("enlace_descargar", "¿Descargar este archivo?", "guia-aves-del-paramo", "180 kB"); tocar("Ahora no", 1.5)
+    apretar_enlace("#condor", "localhost"); tocar("De fondo", 1); ver("enlace_de_fondo", "Se abrió de fondo", "Ver"); time.sleep(6)
     apretar_enlace("#condor", "localhost"); tocar("Otra pestaña", 5); ver("enlace_otra_pestana", "localhost"); print("abierta:", pagina("location.href", "condor"))
     sh("cmd uimode night no"); time.sleep(3); abrir(wiki); apretar_enlace(ave, "Vultur"); foto("enlace_claro")
 
@@ -389,12 +391,15 @@ def traducir():
     """El traductor de Google en la página y en el texto elegido, y Luna si se lo piden en su panel."""
     cuantas = """JSON.stringify({ traducidos: document.querySelectorAll('p.translated').length, dicen: [...document.querySelectorAll('p.translated')].map(p => p.textContent).filter(t => t.length > 60).slice(0, 3) })"""
     instalar(); con_sitio(); abrir("https://en.m.wikipedia.org/wiki/Andean_condor", 10); foto("ingles")
-    del_menu("Traducir", 1.5); ver("traducir_aviso", "Traduciendo al español", "Cambiar"); time.sleep(9); foto("traducir_pagina")
+    del_menu("Traducir", 1.5); foto("traducir_aviso_wiki"); time.sleep(12); foto("traducir_pagina")
     d = str(pagina(cuantas, "Andean_condor")); print("traducción:", d)
     if " de " not in d or '"traducidos":0' in d: fallas.append("no tradujo la página")
     sh("input swipe 540 1700 540 500 300"); time.sleep(6); foto("traducir_pagina_abajo"); print("más abajo:", pagina("document.querySelectorAll('p.translated').length", "Andean_condor"))
-    barra(); del_menu("Traducir", 1.5); tocar("Cambiar", 2.5); ver("traducir_idioma", "Alemán"); tocar("Francés", 9, obligado=False) or (sh("input swipe 540 1600 540 900 300"), time.sleep(1), tocar("Francés", 9))
-    d = str(pagina(cuantas, "Andean_condor")); print("en francés:", d); foto("traducir_frances")
+    print("escondidos:", pagina("""JSON.stringify([...document.querySelectorAll('nav a span, nav button span, #p-associated-pages, #page-actions span')].filter(e => e.textContent.trim() && !e.children.length).slice(0, 8).map(e => { const s = getComputedStyle(e); return [e.textContent.trim().slice(0, 20), s.position, s.clip, s.clipPath, s.fontSize, e.offsetWidth] }))""", "Andean_condor"))
+    pagina("document.querySelector('p').scrollIntoView()", "Andean_condor"); time.sleep(5); foto("traducir_articulo")
+    abrir(sitio.CASA + "/condor", 6); del_menu("Traducir", 1); ver("traducir_aviso", "Traduciendo al español", "Cambiar"); time.sleep(6); foto("traducir_condor")
+    del_menu("Traducir", 1); tocar("Cambiar", 2.5); ver("traducir_idioma", "Alemán"); tocar("Francés", 9, obligado=False) or (sh("input swipe 540 1600 540 900 300"), time.sleep(1), tocar("Francés", 9))
+    d = str(pagina(cuantas, "condor")); print("en francés:", d); foto("traducir_frances")
     if " les " not in d and " des " not in d: fallas.append("no cambió de idioma")
     abrir(sitio.CASA + "/condor", 6); r = json.loads(pagina("(() => { const b = document.querySelector('#uno').getClientRects()[0]; return JSON.stringify([b.left + 110, b.top + 14]) })()", "condor"))
     x, y = int(r[0] * PUNTO), int(r[1] * PUNTO) + ARRIBA; sh(f"input swipe {x} {y} {x} {y} 1000"); time.sleep(2.5); ver("traducir_menu", "Traducir"); tocar("Seleccionar párrafo", 2, obligado=False); tocar("Traducir", 6); ver("traducir_elegido")

@@ -207,7 +207,19 @@ function generateUUID() {
   return uuid;
 }
 
+// Labels only screen readers see (the name of an icon button, a skipped heading). Their
+// translation would land on top of the icon. Only clip is read, which needs no layout.
+function isHiddenLabel(node) {
+  if (node.textContent.length > 80) return false;
+  for (var e = node, i = 0; e && e !== document.body && i < 3; e = e.parentElement, i++) {
+    var s = window.getComputedStyle(e);
+    if (s.position === "absolute" && (/^rect\((0|1)px/.test(s.clip) || /^inset\((50|100)%/.test(s.clipPath))) return true;
+  }
+  return false;
+}
+
 function injectTranslateTag(node) {
+  if (isHiddenLabel(node)) return;
   // for monitoring visibility
   node.className += " to-translate";
   // for locating element's position

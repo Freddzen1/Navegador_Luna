@@ -443,7 +443,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private fun decir(que: String, boton: String? = null, hacer: () -> Unit = {}) {
         val este = Aviso(que, boton, hacer)
         aviso = este
-        scope.launch { delay(if (boton == null) 2600 else 4500); if (aviso === este) aviso = null }
+        scope.launch { delay(if (boton == null) 2600 else 6000); if (aviso === este) aviso = null }
     }
 
     private fun lanzar(i: Intent) = runCatching { activity.startActivity(i) }
@@ -464,12 +464,17 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         decir("Toca la cámara para buscar con una imagen")
     }
 
-    /** Al dejar apretada una imagen de la página. Un iconito dentro de un enlace, como los de Google, es el enlace. */
-    fun verImagen(url: String, enlace: String?) {
+    /**
+     * Al dejar apretada una imagen de la página, en [x] e [y] (de 0 a 1, dentro de la página).
+     * Un iconito de un enlace, como los que Google pone junto a cada título, es el enlace.
+     */
+    fun verImagen(url: String, enlace: String?, x: Float, y: Float) {
         val v = vista ?: return
-        if (enlace == null) return verImagenGrande(v, url, null)
-        v.evaluateJavascript(ES_GRANDE.replace("DIRECCION", JSONObject.quote(url))) { r ->
-            if (v === vista) if (r == "false") verEnlace(enlace) else verImagenGrande(v, url, enlace)
+        v.evaluateJavascript(ENLACE_DEL_ICONITO.replace("DATOS", "${JSONObject.quote(url)}, $x, $y")) { r ->
+            if (v !== vista) return@evaluateJavascript
+            val chico = runCatching { JSONTokener(r).nextValue() as? String }.getOrNull()
+            val suyo = enlace ?: chico
+            if (chico != null && !suyo.isNullOrBlank()) verEnlace(suyo) else verImagenGrande(v, url, enlace)
         }
     }
 
@@ -1369,11 +1374,16 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
               return (i.alt || i.title || (p ? p.innerText : '')).trim().replace(/\s+/g, ' ').slice(0, 140);
             })(DIRECCION)
         """.trimIndent()
-        private val ES_GRANDE = """
-            (function (u) {
+        /** Si la imagen es un iconito, el enlace que tiene debajo del dedo o al lado (vacío si no hay); null si es una imagen de verdad. */
+        private val ENLACE_DEL_ICONITO = """
+            (function (u, fx, fy) {
               var i = Array.from(document.images).filter(function (e) { return e.currentSrc === u || e.src === u; });
-              return !i.length || i.some(function (e) { return Math.min(e.offsetWidth, e.offsetHeight) >= 56; });
-            })(DIRECCION)
+              if (!i.length || i.some(function (e) { return Math.min(e.offsetWidth, e.offsetHeight) >= 56; })) return null;
+              var v = window.visualViewport, e = document.elementFromPoint(v.offsetLeft + fx * v.width, v.offsetTop + fy * v.height);
+              var a = e && e.closest('a[href]');
+              for (var p = e; p && !a && p !== document.body && p.offsetHeight < 160; p = p.parentElement) a = p.querySelector('a[href]');
+              return a ? a.href : '';
+            })(DATOS)
         """.trimIndent()
         /** El título de un enlace: su encabezado si trae uno, o su línea más larga (las otras suelen ser el sitio o la fecha). */
         private val QUE_DICE = """

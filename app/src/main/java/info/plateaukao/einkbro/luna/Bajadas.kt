@@ -183,7 +183,7 @@ object Bajadas {
         val limpio = nombre.replace(Regex("[/\\\\\\x00-\\x1f]"), "_").trim()
         if (limpio == f.nombre) return true
         // En Android 10 lo que bajó Android no se puede renombrar: se guarda otra vez con el nombre nuevo.
-        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && esDeAndroid(uri)) return guardarComo(context, f, uri, limpio)
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && f.deAndroid) return guardarComo(context, f, uri, limpio)
         val nueva = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !esDeAndroid(uri) && uri.scheme == "content") {
                 val r = context.contentResolver
@@ -212,7 +212,10 @@ object Bajadas {
                 put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
             },
         ) ?: return false
-        val copiado = runCatching { r.openInputStream(uri)!!.use { de -> r.openOutputStream(nueva)!!.use { a -> de.copyTo(a) } } }.getOrDefault(-1L)
+        val suyas = listOfNotNull(uri, runCatching { android(context).getUriForDownloadedFile(f.id) }.getOrNull())
+        val copiado = suyas.firstNotNullOfOrNull { de ->
+            runCatching { r.openInputStream(de)!!.use { e -> r.openOutputStream(nueva, "wt")!!.use { a -> e.copyTo(a) } } }.getOrNull()
+        } ?: -1L
         if (copiado < 0 || copiado < f.peso) { r.delete(nueva, null, null); return false }
         runCatching { android(context).remove(f.id) }
         guardar(context, notas(context).filter { it.dm != f.id } + Nota(-1, nueva.toString(), nombre, f.tipo, f.url, f.pagina.orEmpty(), f.hora))

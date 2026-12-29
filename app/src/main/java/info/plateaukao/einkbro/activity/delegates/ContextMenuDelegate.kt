@@ -40,7 +40,7 @@ class ContextMenuDelegate(
             val imagen = BrowserUnit.getWebViewLinkImageUrl(ebWebView, message)
             val enlace = message.data.getString("url")?.takeIf { tipo == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE && it.isNotBlank() && it != imagen }
             val cara = state.cara
-            if (cara != null && imagen.isNotBlank()) return cara.verImagen(imagen, enlace)
+            if (cara != null && imagen.isNotBlank()) return cara.verImagen(imagen, enlace, longPressPoint.x / ebWebView.width.toFloat(), longPressPoint.y / ebWebView.height.toFloat())
         }
         val extra = ebWebView.hitTestResult.extra.orEmpty()
         val otro = when (tipo) {
