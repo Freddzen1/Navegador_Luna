@@ -2,6 +2,7 @@ package info.plateaukao.einkbro.luna.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,6 +35,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
@@ -181,6 +184,50 @@ fun HojaDeAcceso(
     }
 }
 
+/** [enlace]: a dónde lleva la imagen al tocarla, si lleva a algún lado. */
+@Immutable
+data class DatosDeImagen(val foto: ImageBitmap?, val titulo: String, val sitio: String, val enlace: String? = null)
+
+enum class DeImagen { Lens, Guardar, Compartir, Abrir, Copiar, AbrirEnlace, MasDelEnlace }
+
+/** Lo que sale al dejar apretada una imagen. */
+@Composable
+fun HojaDeImagen(d: DatosDeImagen, altoPantalla: Dp, abajo: Dp, quieta: Boolean = false, alCerrar: () -> Unit, alPedir: (DeImagen) -> Unit) =
+    Hoja(altoPantalla, abajo, alCerrar, quieta) {
+        val c = LocalColores.current
+        Row(Modifier.fillMaxWidth().padding(6.dp, 14.dp, 6.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Box(Modifier.size(76.dp).clip(RoundedCornerShape(22.dp)).background(c.tarjeta)) {
+                d.foto?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            }
+            Column(Modifier.weight(1f)) {
+                Texto(d.titulo, 18.0, c.texto, peso = 600, lineas = 2, alto = 1.2)
+                Texto(d.sitio, 13.5, c.tenue, lineas = 1)
+            }
+        }
+        val forma = RoundedCornerShape(26.dp)
+        Row(
+            Modifier.fillMaxWidth().background(c.priCaja, forma).toque(forma) { alPedir(DeImagen.Lens) }.padding(12.dp, 13.dp, 16.dp, 13.dp),
+            Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(50.dp).background(c.pri, Galleta(8, .07f)), Alignment.Center) { Icono(Iconos.lens, 27.dp, c.sobrePri) }
+            Column(Modifier.weight(1f)) {
+                Texto("Buscar con Google Lens", 17.0, c.sobrePriCaja, peso = 600, lineas = 1)
+                Texto("De dónde sale, parecidas y su texto", 13.0, c.sobrePriCaja.copy(alpha = .8f), lineas = 1)
+            }
+            Icono(Iconos.derecha, 24.dp, c.sobrePriCaja)
+        }
+        Column(Modifier.padding(top = 6.dp)) {
+            Fila(Iconos.descargar, "Guardar imagen") { alPedir(DeImagen.Guardar) }
+            Fila(Iconos.compartir, "Compartir imagen") { alPedir(DeImagen.Compartir) }
+            Fila(Iconos.pestanas, "Abrir en otra pestaña") { alPedir(DeImagen.Abrir) }
+            Fila(Iconos.copiar, "Copiar su dirección") { alPedir(DeImagen.Copiar) }
+            if (d.enlace != null) {
+                Fila(Iconos.abrirAfuera, "Abrir a dónde lleva", d.enlace) { alPedir(DeImagen.AbrirEnlace) }
+                Fila(Iconos.puntos, "Más opciones del enlace") { alPedir(DeImagen.MasDelEnlace) }
+            }
+        }
+    }
+
 /** Una pregunta corta con su sí y su no. */
 @Composable
 fun HojaDePregunta(pregunta: String, detalle: String, si: String, altoPantalla: Dp, abajo: Dp, alCerrar: () -> Unit, alAceptar: () -> Unit) =
@@ -224,7 +271,7 @@ private fun Campo(nombre: String, valor: String, teclado: KeyboardType = Keyboar
 data class DatosDeAjustes(
     val buscador: String,
     val buscadores: List<String>,
-    val logos: Map<String, ImageBitmap> = emptyMap(),
+    val logos: Map<String, Logo> = emptyMap(),
     val bloqueador: Boolean,
     val listas: String,
     val tema: Int,
@@ -273,7 +320,7 @@ fun PantallaDeAjustes(d: DatosDeAjustes, a: AccionesDeAjustes, arriba: Dp, abajo
             Caja("Buscador") {
                 for (b in d.buscadores) {
                     val si = b == d.buscador
-                    Fila(Iconos.buscar, b, null, c.alto, c.tenue, d.logos[b], derecha = {
+                    Fila(Iconos.buscar, b, null, c.alto, c.tenue, dibujo = d.logos[b]?.let { { LogoDelBuscador(24.dp, it) } }, derecha = {
                         if (si) Icono(Iconos.listo, 22.dp, c.pri, Modifier.padding(end = 10.dp))
                     }) { a.buscador(b) }
                 }

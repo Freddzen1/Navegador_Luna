@@ -55,6 +55,7 @@ interface AccionesDeInicio {
     fun incognito()
     fun buscar()
     fun dictar()
+    fun lens()
     fun hablarConLuna()
     fun paraDespues()
     fun descargas()
@@ -83,11 +84,12 @@ fun PantallaDeInicio(d: DatosDeInicio, a: AccionesDeInicio, arriba: Dp, abajo: D
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(74.dp)
                     .background(c.tarjeta, CircleShape).toque(CircleShape, alTocar = a::buscar)
                     .padding(start = 22.dp, end = 12.dp),
-                Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+                Arrangement.spacedBy(0.dp), Alignment.CenterVertically,
             ) {
                 LogoDelBuscador(27.dp)
-                Texto("Busca o escribe una web", 19.5, c.tenue, Modifier.weight(1f), lineas = 1)
-                BotonRedondo(Iconos.microfono, "Dictar", tam = 50.dp, tamIcono = 25.dp, fondo = c.alto, alTocar = a::dictar)
+                Texto("Busca o escribe una web", 18.0, c.tenue, Modifier.weight(1f).padding(start = 12.dp), lineas = 1)
+                BotonFundido(Iconos.microfonoLleno, "Dictar", alTocar = a::dictar)
+                BotonFundido(Iconos.lens, "Google Lens", alTocar = a::lens)
             }
             Row(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp).height(62.dp), Arrangement.spacedBy(8.dp)) {
                 Row(

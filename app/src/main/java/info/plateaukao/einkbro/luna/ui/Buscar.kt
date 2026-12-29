@@ -43,6 +43,7 @@ interface AccionesDeBuscar {
     fun cambia(texto: TextFieldValue)
     fun volver()
     fun dictar()
+    fun lens()
     fun preguntarALuna()
     fun abrir(s: Sugerencia)
     fun rellenar(s: Sugerencia)
@@ -88,7 +89,8 @@ fun PantallaDeBuscar(
             if (texto.text.isNotEmpty()) {
                 BotonRedondo(Iconos.cerrar, "Borrar", tam = 40.dp, tamIcono = 22.dp, color = c.tenue) { a.cambia(TextFieldValue("")) }
             }
-            BotonRedondo(Iconos.microfono, "Dictar", tam = 42.dp, tamIcono = 22.dp, fondo = c.alto, alTocar = a::dictar)
+            BotonFundido(Iconos.microfonoLleno, "Dictar", 42.dp, 28.dp, a::dictar)
+            if (texto.text.isEmpty()) BotonFundido(Iconos.lens, "Google Lens", 42.dp, 28.dp, a::lens)
         }
         val caja = RoundedCornerShape(28.dp)
         Row(

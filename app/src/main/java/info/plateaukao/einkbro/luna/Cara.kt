@@ -11,6 +11,7 @@ import android.content.SharedPreferences
 import android.graphics.Color as ColorAndroid
 import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -75,6 +76,7 @@ import info.plateaukao.einkbro.search.SearchEngine
 import info.plateaukao.einkbro.search.suggestion.SearchSuggestionViewModel
 import info.plateaukao.einkbro.unit.BrowserUnit
 import info.plateaukao.einkbro.unit.IntentUnit
+import info.plateaukao.einkbro.unit.DownloadHelper
 import info.plateaukao.einkbro.unit.ShareUtil
 import info.plateaukao.einkbro.unit.UrlHelper
 import info.plateaukao.einkbro.unit.ViewUnit
@@ -83,11 +85,14 @@ import info.plateaukao.einkbro.view.Album
 import info.plateaukao.einkbro.view.EBWebView
 import info.plateaukao.einkbro.viewmodel.AlbumViewModel
 import io.github.edsuns.adfilter.AdFilter
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import org.json.JSONTokener
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -116,6 +121,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private val red: okhttp3.OkHttpClient by inject()
     private val recuerdos = Recuerdos(activity.applicationContext, sp, red)
     private val logos = Logos(activity.applicationContext, red)
+    private val imagenes = Imagenes(activity.applicationContext, red)
     private val buscador = Buscador(activity, sugeridor, marcadores)
     private val puente = PuenteConLuna(activity.applicationContext)
 
@@ -126,11 +132,15 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private sealed interface Abierta {
         data object Menu : Abierta
         data class DeAcceso(val indice: Int?, val nombre: String, val url: String) : Abierta
+        data class DeImagen(val url: String, val enlace: String?, val masDelEnlace: () -> Unit) : Abierta
         data class Pregunta(val que: String, val detalle: String, val si: String, val hacer: () -> Unit) : Abierta
     }
 
     private var pantalla by mutableStateOf<Pantalla?>(null)
     private var hoja by mutableStateOf<Abierta?>(null)
+    private var imagen by mutableStateOf(DatosDeImagen(null, "", ""))
+    private var traida: Deferred<Imagenes.Imagen?>? = null
+    private var lensDesde = 0L
     private var panel by mutableStateOf<Platica?>(null)
     private var panelGrande by mutableStateOf(false)
     private var barraVisible by mutableStateOf(true)
@@ -289,6 +299,9 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     fun alVolverALaApp() {
         descanso?.cancel()
         bordes()
+        // Hay celulares donde la app de Google abre Lens y lo cierra al instante: ahí sirve el de la web.
+        if (SystemClock.elapsedRealtime() - lensDesde < 2500) lensEnLaWeb()
+        lensDesde = 0
         if (enInicio) cargarInicio()
         if (panel != null) puente.conectar()
     }
@@ -401,6 +414,68 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     private fun lanzar(i: Intent) = runCatching { activity.startActivity(i) }
         .onFailure { decir("No hay una app para eso") }
+
+    // ── Google Lens y las imágenes ───────────────────────────────────────
+
+    /** La cámara de Lens, en la app de Google. */
+    private fun abrirLens() {
+        esconderTeclado()
+        val i = Intent(Intent.ACTION_VIEW, Uri.parse("google://lens")).setPackage(GOOGLE)
+        if (runCatching { activity.startActivity(i) }.isSuccess) lensDesde = SystemClock.elapsedRealtime() else lensEnLaWeb()
+    }
+
+    private fun lensEnLaWeb() {
+        abrir("https://www.google.com/")
+        decir("Toca la cámara para buscar con una imagen")
+    }
+
+    /** Al dejar apretada una imagen de la página. */
+    fun verImagen(url: String, enlace: String?, masDelEnlace: () -> Unit) {
+        val v = vista ?: return
+        val pagina = this.url
+        imagen = DatosDeImagen(null, titulo.ifBlank { "Imagen" }, sitioDe(pagina), enlace?.let { sitioDe(it) + (Uri.parse(it).path.orEmpty().trimEnd('/')) })
+        val esta = Abierta.DeImagen(url, enlace, masDelEnlace)
+        hoja = esta
+        v.evaluateJavascript(QUE_ES.replace("DIRECCION", JSONObject.quote(url))) { r ->
+            val dice = runCatching { JSONTokener(r).nextValue() as? String }.getOrNull()
+            if (hoja === esta && !dice.isNullOrBlank()) imagen = imagen.copy(titulo = dice)
+        }
+        val navegador = v.settings.userAgentString.orEmpty()
+        traida = scope.async { imagenes.traer(url, pagina, navegador) }.also { t ->
+            scope.launch {
+                val foto = t.await()?.let { imagenes.miniatura(it) } ?: return@launch
+                if (hoja === esta) imagen = imagen.copy(foto = foto.asImageBitmap())
+            }
+        }
+    }
+
+    private fun pedirDeImagen(h: Abierta.DeImagen, que: DeImagen) {
+        hoja = null
+        when (que) {
+            // Con la dirección basta: Google la mira y contesta en otra pestaña. Las que van dentro de la página se le pasan a su app.
+            DeImagen.Lens -> if (h.url.startsWith("http")) otraPestana("https://lens.google.com/uploadbyurl?url=${Uri.encode(h.url)}") else conLaImagen {
+                val i = imagenes.paraMandar(it).setClassName(GOOGLE, "com.google.android.apps.search.lens.LensShareEntryPointActivity")
+                runCatching { activity.startActivity(i) }.onFailure { decir("Para buscar esta imagen hace falta la app de Google") }
+            }
+            DeImagen.Guardar -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) DownloadHelper.download(activity, h.url, "", "image/*", vista)
+            else conLaImagen { decir(if (imagenes.guardar(it)) "Guardada en tu galería" else "No pude guardarla") }
+            DeImagen.Compartir -> conLaImagen { lanzar(Intent.createChooser(imagenes.paraMandar(it), "Compartir imagen")) }
+            DeImagen.Abrir -> otraPestana(h.url)
+            DeImagen.Copiar -> ShareUtil.copyToClipboard(activity, h.url)
+            DeImagen.AbrirEnlace -> h.enlace?.let(::otraPestana)
+            DeImagen.MasDelEnlace -> h.masDelEnlace()
+        }
+    }
+
+    private fun conLaImagen(hacer: suspend (Imagenes.Imagen) -> Unit) = scope.launch {
+        val i = traida?.await()
+        if (i == null) decir("No pude traer esa imagen") else hacer(i)
+    }
+
+    private fun otraPestana(direccion: String) {
+        activity.tabManager.addAlbum("", direccion, incognito = vista?.incognito == true)
+        refrescar()
+    }
 
     // ── Datos ────────────────────────────────────────────────────────────
 
@@ -739,6 +814,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 cerrar(); cargarInicio()
                 if (h.indice == null && !enInicio) decir("Ya está en tu inicio")
             }
+            is Abierta.DeImagen -> HojaDeImagen(imagen, alto, abajo, alCerrar = cerrar) { pedirDeImagen(h, it) }
             is Abierta.Pregunta -> HojaDePregunta(h.que, h.detalle, h.si, alto, abajo, cerrar) { cerrar(); h.hacer() }
         }
     }
@@ -819,6 +895,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         override fun incognito() = nuevaPestana(true)
         override fun buscar() = this@Cara.buscar()
         override fun dictar() = this@Cara.dictar()
+        override fun lens() = abrirLens()
         override fun hablarConLuna() = abrirLuna()
         override fun paraDespues() = verGuardado(0)
         override fun descargas() { verDescargas() }
@@ -847,6 +924,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         }
         override fun volver() = cerrarPantalla()
         override fun dictar() = this@Cara.dictar()
+        override fun lens() = abrirLens()
         override fun preguntarALuna() = abrirLuna(texto.text.takeIf { it != url })
         override fun ir() { if (texto.text.isNotBlank()) this@Cara.abrir(texto.text) }
         override fun rellenar(s: Sugerencia) = cambia(TextFieldValue(s.texto, TextRange(s.texto.length)))
@@ -986,6 +1064,17 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     private companion object {
         const val K_DEL_FONDO = "luna_colores_del_fondo"
+        const val GOOGLE = "com.google.android.googlequicksearchbox"
+
+        /** Cómo llama la página a una imagen: su descripción o su pie de foto. */
+        val QUE_ES = """
+            (function (u) {
+              var i = Array.from(document.images).find(function (e) { return e.currentSrc === u || e.src === u; });
+              if (!i) return '';
+              var f = i.closest('figure'), p = f && f.querySelector('figcaption');
+              return (i.alt || i.title || (p ? p.innerText : '')).trim().replace(/\s+/g, ' ').slice(0, 140);
+            })(DIRECCION)
+        """.trimIndent()
         val BUSCADORES = linkedMapOf(
             "Google" to SearchEngine.GOOGLE, "DuckDuckGo" to SearchEngine.DUCKDUCKGO, "Bing" to SearchEngine.BING,
             "Startpage" to SearchEngine.STARTPAGE, "Ecosia" to SearchEngine.ECOSIA,

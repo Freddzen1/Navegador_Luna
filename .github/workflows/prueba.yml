@@ -29,7 +29,7 @@ jobs:
       matrix:
         include: ${{ fromJson(inputs.partes || '[
           {"android":"nuevo","parte":"cara"}, {"android":"nuevo","parte":"mas"}, {"android":"nuevo","parte":"luna"},
-          {"android":"nuevo","parte":"logos"}, {"android":"nuevo","parte":"anuncios"}, {"android":"nuevo","parte":"anuncios2"},
+          {"android":"nuevo","parte":"logos"}, {"android":"nuevo","parte":"lens"}, {"android":"nuevo","parte":"anuncios"}, {"android":"nuevo","parte":"anuncios2"},
           {"android":"nuevo","parte":"youtube"}, {"android":"nuevo","parte":"youtube","vez":2},
           {"android":"29","parte":"cara"}, {"android":"29","parte":"luna"}]') }}
     steps:

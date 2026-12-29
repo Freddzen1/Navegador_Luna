@@ -4,7 +4,8 @@ Navegador para Android con Luna adentro: una IA que corre en el mismo celular, l
 
 - Cara nueva con Material You: toma los colores de tu fondo de pantalla.
 - Bloqueador de anuncios prendido desde que lo instalas, con sus listas adentro del APK.
-- Sin noticias, sin cuentas y sin servidores: lo que lees se queda en tu celular.
+- Google Lens a mano: en la barra, y al dejar apretada una imagen de cualquier página.
+- Sin noticias, sin cuentas y sin servidores propios: lo que lees se queda en tu celular. Una imagen llega a Google solo cuando la buscas con Lens.
 
 ## De dónde viene
 

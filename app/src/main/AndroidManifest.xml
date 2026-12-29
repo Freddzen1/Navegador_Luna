@@ -6,6 +6,8 @@
         <package android:name="com.ideashower.readitlater.pro" />
         <!-- La app de Luna, donde vive su modelo. -->
         <package android:name="com.freddzen.luna" />
+        <!-- La app de Google, para abrir Lens. -->
+        <package android:name="com.google.android.googlequicksearchbox" />
 
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />

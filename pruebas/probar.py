@@ -242,23 +242,31 @@ def logos():
     sh("svc wifi enable; svc data enable")
 
 
+def apretar_imagen(cual=0):
+    """Deja apretada una imagen de la página, como con el dedo."""
+    r = json.loads(pagina(f"""(() => {{ const i = [...document.images].filter(e => e.offsetWidth > 120 && e.offsetHeight > 80)[{cual}]; i.scrollIntoView({{block: 'center'}});
+      const b = i.getBoundingClientRect(); return JSON.stringify([(b.left + b.width / 2) * devicePixelRatio, (b.top + b.height / 2) * devicePixelRatio, i.currentSrc]) }})()"""))
+    x, y = int(r[0]), int(r[1]) + 142; print("imagen en", x, y, r[2]); time.sleep(1.5); sh(f"input swipe {x} {y} {x} {y} 1200"); time.sleep(4)
+
+
 def lens():
-    """Google Lens: con la dirección de una imagen (una foto y una placa con texto), y con la app de Google."""
-    instalar(False); G = "com.google.android.googlequicksearchbox"
-    for n, u in (("foto", "Vultur_gryphus"), ("placa", "Placa_conmemorativa")):
-        abrir("https://es.m.wikipedia.org/wiki/" + u)
-        img = str(pagina("[...document.images].map(i => i.src).filter(s => /jpe?g/i.test(s))[0]", "wikipedia")); print("imagen:", img)
-        abrir("https://lens.google.com/uploadbyurl?url=" + urllib.parse.quote(img, safe=""), 16); foto("lens_" + n, ancho=600)
-        print(n, str(pagina("document.body.innerText.slice(0, 700)", "google")).replace("\n", " / "))
-        print("botones:", pagina("[...new Set([...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')))].slice(0, 70).join(' | ')", "google"))
-    abrir("https://www.google.com/", 9); foto("google_web", ancho=500)
-    print("cámara en la web:", pagina("[...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).filter(t => /im[aá]gen|lens|c[aá]mara/i.test(t)).join(' | ')", "google"))
-    print("app de Google:", sh(f"dumpsys package {G} | grep -m1 versionName").strip() or "no está")
-    for q in ("google://lens", "googleapp://lens"):
-        print(q, sh(f"am start -W -a android.intent.action.VIEW -d {q}").replace("\n", " | "))
-        for t in (4, 12):
-            time.sleep(t); print("  delante:", sh("dumpsys activity activities | grep -m1 topResumedActivity").strip()); foto(f"lens_app_{q[:7]}_{t}")
-        atras(); atras()
+    """Google Lens desde la barra y desde una imagen, y lo demás que se hace con ella."""
+    instalar(False)
+    foto("barra_pintada", (0, .12, 1, .4), 900); sh("cmd uimode night no"); time.sleep(3); foto("barra_pintada_clara", (0, .12, 1, .4), 900); sh("cmd uimode night yes"); time.sleep(3)
+    abrir("https://es.m.wikipedia.org/wiki/Placa_conmemorativa"); apretar_imagen(); ver("imagen", "Buscar con Google Lens", "Guardar imagen", "Más opciones del enlace")
+    tocar("Más opciones del enlace", 3); ver("imagen_enlace"); atras()
+    apretar_imagen(); tocar("Guardar imagen", 2); ver("imagen_guardada"); print("galería:", sh("content query --uri content://media/external/images/media --projection _display_name:relative_path:is_pending").strip())
+    apretar_imagen(); tocar("Compartir imagen", 4); ver("imagen_compartir"); atras()
+    apretar_imagen(); tocar("Buscar con Google Lens", 18); ver("imagen_lens", "google.com"); print("lens dice:", str(pagina("document.body.innerText.slice(0, 500)", "google")).replace("\n", " / "))
+    abrir("https://upload.wikimedia.org/wikipedia/commons/b/b9/AndeanCondorMale.jpg"); sh("input swipe 540 1100 540 1100 1200"); time.sleep(4); ver("imagen_sola", "Buscar con Google Lens"); atras()
+    tocar("Inicio", 3); adb("logcat", "-c"); tocar("Google Lens", 1); foto("lens_barra_1"); time.sleep(8); ver("lens_barra")
+    print("\n".join(l[:300] for l in adb("logcat", "-d", "-s", "ActivityTaskManager:I").splitlines() if "START" in l or "lens" in l.lower()))
+    t = [n for n in pantalla() if "cámara o fotos" in (n.get("content-desc") or "")]; print("botón de la cámara en la web:", len(t))
+    if t:
+        a, b, c, d = map(int, re.findall(r"\d+", t[0].get("bounds"))); sh(f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(5); ver("lens_web_camara")
+    sh("input keyevent HOME"); time.sleep(3); adb("logcat", "-c")
+    if tocar("Búsqueda con cámara", 8, obligado=False):
+        foto("lens_del_launcher"); print("el launcher:", "\n".join(l[:400] for l in adb("logcat", "-d", "-s", "ActivityTaskManager:I").splitlines() if "START" in l or "lens" in l.lower())); print(textos()[:30])
 
 
 globals()[PARTE]()

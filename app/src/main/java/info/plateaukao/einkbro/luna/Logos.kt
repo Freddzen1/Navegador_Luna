@@ -5,8 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import info.plateaukao.einkbro.luna.ui.Logo
 import info.plateaukao.einkbro.unit.FaviconCandidates
 import info.plateaukao.einkbro.unit.FaviconCandidates.Candidate
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +21,7 @@ import java.util.concurrent.TimeUnit
  * guarda en el celular y se renueva cada mes. Mientras no haya, queda la lupa.
  */
 class Logos(context: Context, red: OkHttpClient) {
-    val listos = mutableStateMapOf<String, ImageBitmap>()
+    val listos = mutableStateMapOf<String, Logo>()
 
     private val red = red.newBuilder().callTimeout(20, TimeUnit.SECONDS).build()
     private val carpeta = File(context.filesDir, "logos")
@@ -32,7 +32,7 @@ class Logos(context: Context, red: OkHttpClient) {
         val fuente = FUENTES[nombre] ?: return
         if (!pedidos.add(nombre)) return
         val archivo = File(carpeta, "$nombre.png")
-        withContext(Dispatchers.IO) { BitmapFactory.decodeFile(archivo.path) }?.let { listos[nombre] = it.asImageBitmap() }
+        withContext(Dispatchers.IO) { BitmapFactory.decodeFile(archivo.path) }?.let { listos[nombre] = Logo(it.asImageBitmap(), fuente.pintar) }
         if (System.currentTimeMillis() - archivo.lastModified() < MES) return
         val nuevo = withContext(Dispatchers.IO) {
             mejor(fuente)?.let(::recortar)?.also { b ->
@@ -41,7 +41,7 @@ class Logos(context: Context, red: OkHttpClient) {
             }
         }
         // Sin internet se vuelve a intentar la próxima vez que haga falta.
-        if (nuevo == null) pedidos.remove(nombre) else listos[nombre] = nuevo.asImageBitmap()
+        if (nuevo == null) pedidos.remove(nombre) else listos[nombre] = Logo(nuevo.asImageBitmap(), fuente.pintar)
     }
 
     /** El primero que alcance para verse nítido; si ninguno llega, el más grande. */
@@ -88,7 +88,8 @@ class Logos(context: Context, red: OkHttpClient) {
         else Bitmap.createScaledBitmap(corte, corte.width * GUARDADO / lado, corte.height * GUARDADO / lado, true)
     }
 
-    private class Fuente(val sitio: String, val directo: String? = null)
+    /** [pintar]: la barra lo muestra con los colores del tema, sin tocar el que se guarda. */
+    private class Fuente(val sitio: String, val directo: String? = null, val pintar: Boolean = false)
 
     private companion object {
         const val TAG = "Logos"
@@ -98,7 +99,7 @@ class Logos(context: Context, red: OkHttpClient) {
         const val MES = 30L * 24 * 60 * 60 * 1000
         const val NAVEGADOR = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"
         val FUENTES = mapOf(
-            "Google" to Fuente("https://www.google.com/", "https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png"),
+            "Google" to Fuente("https://www.google.com/", "https://www.google.com/images/branding/googleg/1x/googleg_standard_color_128dp.png", pintar = true),
             "DuckDuckGo" to Fuente("https://duckduckgo.com/"),
             "Bing" to Fuente("https://www.bing.com/"),
             "Startpage" to Fuente("https://www.startpage.com/"),

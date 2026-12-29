@@ -3,6 +3,7 @@ package info.plateaukao.einkbro.activity.delegates
 import android.graphics.Point
 import android.os.Message
 import android.view.MotionEvent
+import android.webkit.WebView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import info.plateaukao.einkbro.R
@@ -52,6 +53,18 @@ class ContextMenuDelegate(
         val rawPoint = event?.toRawPoint() ?: Point(0, 0)
 
         val url = BrowserUnit.getWebViewLinkUrl(ebWebView, message)
+        val tipo = ebWebView.hitTestResult.type
+        val cara = state.cara
+        if (cara != null && (tipo == WebView.HitTestResult.IMAGE_TYPE || tipo == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE)) {
+            val imagen = BrowserUnit.getWebViewLinkImageUrl(ebWebView, message)
+            val enlace = message.data.getString("url")?.takeIf { tipo == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE && it.isNotBlank() && it != imagen }
+            if (imagen.isNotBlank()) {
+                cara.verImagen(imagen, enlace) {
+                    showLinkContextMenu(ebWebView, enlace.orEmpty(), imagen, enlace.orEmpty(), rawPoint, trackFinger = false)
+                }
+                return
+            }
+        }
         if (url.isNotBlank()) {
             val linkImageUrl = BrowserUnit.getWebViewLinkImageUrl(ebWebView, message)
             BrowserUnit.getWebViewLinkTitle(ebWebView) { linkTitle ->

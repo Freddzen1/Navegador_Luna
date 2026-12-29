@@ -35,6 +35,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Outline
@@ -109,13 +117,62 @@ val LocalLetra = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 /** La carita de Luna la manda su app; mientras no llegue se ve una lunita. */
 val LocalCarita = staticCompositionLocalOf<ImageBitmap?> { null }
 
-/** El logo del buscador elegido, como lo da su propia página. Sin él, la lupa. */
-val LocalLogo = staticCompositionLocalOf<ImageBitmap?> { null }
+/** El logo de un buscador, como lo da su propia página. [pintar]: con los colores del tema, como la G. */
+@Immutable
+class Logo(val imagen: ImageBitmap, val pintar: Boolean)
+
+/** El del buscador elegido. Sin él, la lupa. */
+val LocalLogo = staticCompositionLocalOf<Logo?> { null }
 
 @Composable
-fun LogoDelBuscador(tam: Dp) {
-    val logo = LocalLogo.current
-    if (logo != null) Image(logo, null, Modifier.size(tam).clip(RoundedCornerShape(tam * .25f)), filterQuality = FilterQuality.High) else Icono(Iconos.buscar, tam, LocalColores.current.tenue)
+fun LogoDelBuscador(tam: Dp, logo: Logo? = LocalLogo.current) {
+    if (logo == null) return Icono(Iconos.buscar, tam, LocalColores.current.tenue)
+    val t = Tonos(LocalColores.current)
+    val m = Modifier.size(tam)
+    Image(
+        logo.imagen, null,
+        if (logo.pintar) m.fundido(Zona(Rect(0f, 0f, 1f, 1f), .5f, .5f, t.vuelta), Zona(Rect(.5f, .4f, 1f, .604f), listOf(t.uno, t.uno)))
+        else m.clip(RoundedCornerShape(tam * .25f)),
+        filterQuality = FilterQuality.High,
+    )
+}
+
+/** Los cuatro tonos del tema que se funden en la G, el micrófono y Lens. */
+private class Tonos(c: Colores) {
+    val uno = if (c.oscuro) c.sobreTerCaja else vivo(lerp(c.terCaja, c.sobreTerCaja, .5f))
+    val dos = if (c.oscuro) lerp(c.pri, c.priCaja, .5f) else lerp(c.pri, c.sobrePriCaja, .45f)
+    val tres = if (c.oscuro) lerp(c.texto, Color.White, .8f) else lerp(c.pri, c.priCaja, .45f)
+    val cuatro = c.pri
+    val medio = lerp(dos, cuatro, .25f)
+
+    val vuelta = arrayOf(0f to uno, 52f to uno, 80f to medio, 104f to dos, 122f to dos, 133f to medio, 163f to tres, 206f to tres, 243f to cuatro, 330f to cuatro, 330.1f to uno, 360f to uno)
+    val deArco = arrayOf(0f to cuatro, 40f to cuatro, 74f to medio, 92f to dos, 104f to dos, 118f to medio, 160f to tres, 269.9f to tres, 270f to cuatro, 360f to cuatro)
+    val deMarco = arrayOf(0f to tres, 11.9f to tres, 12f to medio, 24f to medio, 36f to dos, 56f to dos, 88f to medio, 118f to cuatro, 160f to cuatro, 200f to uno, 286f to uno, 322f to tres, 360f to tres)
+    val centro = listOf(uno, uno, lerp(uno, cuatro, .35f), lerp(uno, cuatro, .8f))
+}
+
+/** El mismo color con más fuerza: en claro, el tono del medio sale apagado. */
+private fun vivo(c: Color): Color {
+    val gris = c.red * .299f + c.green * .587f + c.blue * .114f
+    fun mas(x: Float) = (gris + (x - gris) * 1.9f).coerceIn(0f, 1f)
+    return Color(mas(c.red), mas(c.green), mas(c.blue))
+}
+
+/** Un pedazo del dibujo, de 0 a 1, y con qué se pinta: una vuelta alrededor de un punto o un degradado de arriba abajo. */
+private class Zona private constructor(val caja: Rect, val brocha: (Size) -> Brush) {
+    constructor(caja: Rect, x: Float, y: Float, vuelta: Array<Pair<Float, Color>>) :
+        this(caja, { s -> Brush.sweepGradient(*vuelta.map { it.first / 360 to it.second }.toTypedArray(), center = Offset(s.width * x, s.height * y)) })
+    constructor(caja: Rect, tonos: List<Color>) :
+        this(caja, { s -> Brush.verticalGradient(tonos, s.height * caja.top, s.height * caja.bottom) })
+}
+
+/** Cambia los colores de lo que haya dibujado, sin tocar su forma. */
+private fun Modifier.fundido(vararg zonas: Zona) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    for (z in zonas) drawRect(
+        z.brocha(size), Offset(size.width * z.caja.left, size.height * z.caja.top),
+        Size(size.width * z.caja.width, size.height * z.caja.height), blendMode = BlendMode.SrcAtop,
+    )
 }
 
 @Composable
@@ -170,6 +227,18 @@ fun Icono(dibujo: String, tam: Dp, color: Color, modifier: Modifier = Modifier, 
         modifier = modifier.size(tam),
         colorFilter = ColorFilter.tint(color),
     )
+}
+
+/** El micrófono y Lens, pintados igual que la G. */
+@Composable
+fun BotonFundido(icono: String, dice: String, tam: Dp = 46.dp, tamIcono: Dp = 31.dp, alTocar: () -> Unit) {
+    val t = Tonos(LocalColores.current)
+    val todo = Rect(0f, 0f, 1f, 1f)
+    val zonas = if (icono == Iconos.lens) arrayOf(Zona(todo, .5f, .54f, t.deMarco), Zona(Rect(.36f, .4f, .64f, .68f), t.centro))
+    else arrayOf(Zona(todo, .5f, .45f, t.deArco), Zona(Rect(.38f, .05f, .62f, .565f), t.centro))
+    Box(Modifier.size(tam).toque(CircleShape, alTocar = alTocar), Alignment.Center) {
+        Icono(icono, tamIcono, Color.Black, Modifier.fundido(*zonas), dice)
+    }
 }
 
 /** Recorta y hace que se pueda tocar, en ese orden, para que la onda no se salga de la forma. */
@@ -251,6 +320,7 @@ fun Fila(
     fondoIcono: Color = LocalColores.current.tarjeta,
     colorIcono: Color = LocalColores.current.tenue,
     imagen: ImageBitmap? = null,
+    dibujo: (@Composable () -> Unit)? = null,
     largo: (() -> Unit)? = null,
     derecha: (@Composable RowScope.() -> Unit)? = null,
     alTocar: () -> Unit,
@@ -262,7 +332,8 @@ fun Fila(
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
     ) {
         Box(Modifier.size(42.dp).background(fondoIcono, CircleShape), Alignment.Center) {
-            if (imagen != null) Image(imagen, null, Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)))
+            if (dibujo != null) dibujo()
+            else if (imagen != null) Image(imagen, null, Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)))
             else Icono(icono, 21.dp, colorIcono)
         }
         Column(Modifier.weight(1f)) {
