@@ -5,20 +5,27 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.Base64
+import android.util.Log
 import android.webkit.CookieManager
 import android.webkit.MimeTypeMap
 import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 /** Las imágenes de una página: traerlas, guardarlas en la galería y pasárselas a otra app. */
@@ -99,7 +106,38 @@ class Imagenes(private val context: Context, red: OkHttpClient) {
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri(null, uri) }
     }
 
+    /**
+     * Le entrega la imagen misma a Google Lens, que contesta con la dirección de su respuesta.
+     * Así también sirven las que un sitio no deja ver desde afuera. Nulo si no la recibió.
+     */
+    suspend fun lens(i: Imagen, navegador: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val m = medir(i.datos)
+            var salto = 1
+            while (maxOf(m.outWidth, m.outHeight) / (salto * 2) >= LADO) salto *= 2
+            val foto = BitmapFactory.decodeByteArray(i.datos, 0, i.datos.size, BitmapFactory.Options().apply { inSampleSize = salto }) ?: return@runCatching null
+            val sobre = java.io.ByteArrayOutputStream().also { o ->
+                // Lo transparente quedaría negro en un JPEG.
+                val lista = if (foto.hasAlpha()) Bitmap.createBitmap(foto.width, foto.height, Bitmap.Config.ARGB_8888).also { b -> Canvas(b).apply { drawColor(Color.WHITE); drawBitmap(foto, 0f, 0f, null) } } else foto
+                lista.compress(Bitmap.CompressFormat.JPEG, 90, o)
+            }.toByteArray()
+            val carta = MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("encoded_image", "imagen.jpg", sobre.toRequestBody("image/jpeg".toMediaType()))
+                .addFormDataPart("processed_image_dimensions", "${foto.width},${foto.height}").build()
+            val pedido = Request.Builder().url("https://lens.google.com/v3/upload?hl=${Locale.getDefault().toLanguageTag()}&st=${System.currentTimeMillis()}")
+                .header("User-Agent", navegador).post(carta)
+            CookieManager.getInstance().getCookie("https://lens.google.com/")?.takeIf { it.isNotBlank() }?.let { pedido.header("Cookie", it) }
+            sinSeguir.newCall(pedido.build()).execute().use { r ->
+                Log.d("Lens", "contestó ${r.code}")
+                r.header("Location")?.takeIf { r.isRedirect }?.let { r.request.url.resolve(it) }?.takeIf { it.isHttps && (it.host == "google.com" || it.host.endsWith(".google.com")) }?.toString()
+            }
+        }.onFailure { Log.d("Lens", "$it") }.getOrNull()
+    }
+
+    private val sinSeguir = this.red.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
     private companion object {
+        const val LADO = 1000
         const val LIMITE = 30L * 1024 * 1024
     }
 }

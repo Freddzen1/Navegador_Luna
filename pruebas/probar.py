@@ -38,7 +38,7 @@ def cierres(donde):
     if P in c:
         fallas.append(f"se cerró en {donde}"); print(f"### CIERRE en {donde}\n" + c[:7000])
     adb("logcat", "-b", "crash", "-c")
-    w = [l for l in adb("logcat", "-d", "-v", "brief", "prueba:V", "Logos:V", "AndroidRuntime:E", "ActivityManager:E", "*:S").splitlines() if l and "beginning of" not in l]
+    w = [l for l in adb("logcat", "-d", "-v", "brief", "prueba:V", "Logos:V", "Lens:V", "AndroidRuntime:E", "ActivityManager:E", "*:S").splitlines() if l and "beginning of" not in l]
     if w: print(f"--- registro en {donde}\n" + "\n".join(w[:30]))
     adb("logcat", "-c")
 
@@ -262,15 +262,13 @@ def lens():
     apretar_imagen(); tocar("Guardar imagen", 2); ver("imagen_guardada"); print("galería:", sh("content query --uri content://media/external/images/media --projection _display_name:relative_path:is_pending").strip())
     apretar_imagen(); tocar("Compartir imagen", 4); ver("imagen_compartir"); atras()
     apretar_imagen(); tocar("Buscar con Google Lens", 18); ver("imagen_lens", "google.com"); print("lens dice:", str(pagina("document.body.innerText.slice(0, 500)", "google")).replace("\n", " / "))
-    abrir("https://upload.wikimedia.org/wikipedia/commons/b/b9/AndeanCondorMale.jpg"); sh("input swipe 540 1100 540 1100 1200"); time.sleep(4); ver("imagen_sola", "Buscar con Google Lens"); atras()
-    tocar("Inicio", 3); adb("logcat", "-c"); tocar("Google Lens", 1); foto("lens_barra_1"); time.sleep(8); ver("lens_barra")
-    print("\n".join(l[:300] for l in adb("logcat", "-d", "-s", "ActivityTaskManager:I").splitlines() if "START" in l or "lens" in l.lower()))
+    abrir("https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png"); sh("input swipe 540 1230 540 1230 1200"); time.sleep(4); ver("imagen_sola"); atras()
+    arranques = lambda: print("\n".join(l[:900] for l in adb("logcat", "-d", "-s", "ActivityTaskManager:*").splitlines() if "START" in l or "lens" in l.lower()))
+    tocar("Inicio", 3); adb("logcat", "-c"); tocar("Google Lens", 1); foto("lens_barra_1"); time.sleep(8); print("al tocar Lens en la barra:"); arranques(); ver("lens_barra")
     t = [n for n in pantalla() if "cámara o fotos" in (n.get("content-desc") or "")]; print("botón de la cámara en la web:", len(t))
     if t:
-        a, b, c, d = map(int, re.findall(r"\d+", t[0].get("bounds"))); sh(f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(5); ver("lens_web_camara")
-    sh("input keyevent HOME"); time.sleep(3); adb("logcat", "-c")
-    if tocar("Búsqueda con cámara", 8, obligado=False):
-        foto("lens_del_launcher"); print("el launcher:", "\n".join(l[:400] for l in adb("logcat", "-d", "-s", "ActivityTaskManager:I").splitlines() if "START" in l or "lens" in l.lower())); print(textos()[:30])
+        adb("logcat", "-c"); a, b, c, d = map(int, re.findall(r"\d+", t[0].get("bounds"))); sh(f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(6); print("al tocar la cámara de la web:"); arranques(); ver("lens_web_camara")
+        if tocar("Solo esta vez", 6, obligado=False): ver("lens_web_camara_2")
 
 
 globals()[PARTE]()

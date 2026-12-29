@@ -452,10 +452,13 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private fun pedirDeImagen(h: Abierta.DeImagen, que: DeImagen) {
         hoja = null
         when (que) {
-            // Con la dirección basta: Google la mira y contesta en otra pestaña. Las que van dentro de la página se le pasan a su app.
-            DeImagen.Lens -> if (h.url.startsWith("http")) otraPestana("https://lens.google.com/uploadbyurl?url=${Uri.encode(h.url)}") else conLaImagen {
-                val i = imagenes.paraMandar(it).setClassName(GOOGLE, "com.google.android.apps.search.lens.LensShareEntryPointActivity")
-                runCatching { activity.startActivity(i) }.onFailure { decir("Para buscar esta imagen hace falta la app de Google") }
+            DeImagen.Lens -> scope.launch {
+                decir("Mandando la imagen a Lens")
+                val respuesta = traida?.await()?.let { imagenes.lens(it, vista?.settings?.userAgentString.orEmpty()) }
+                // Si no la recibió, que la busque Google por su dirección.
+                    ?: h.url.takeIf { it.startsWith("http") }?.let { "https://lens.google.com/uploadbyurl?url=${Uri.encode(it)}" }
+                aviso = null
+                if (respuesta == null) decir("No pude mandar esa imagen a Lens") else otraPestana(respuesta)
             }
             DeImagen.Guardar -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) DownloadHelper.download(activity, h.url, "", "image/*", vista)
             else conLaImagen { decir(if (imagenes.guardar(it)) "Guardada en tu galería" else "No pude guardarla") }
