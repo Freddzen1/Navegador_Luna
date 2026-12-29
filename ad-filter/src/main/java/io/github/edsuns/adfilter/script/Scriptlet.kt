@@ -20,23 +20,26 @@ internal class Scriptlet constructor(
     private val earlyWebViews: MutableSet<WebView> = Collections.newSetFromMap(WeakHashMap())
 
     /**
-     * Video sites read their ad configuration in the very first script of the
-     * page, long before onPageStarted can inject anything, so there the
-     * scriptlets are registered to run ahead of the document.
+     * YouTube carries each video's ads inside the player response, read by the
+     * very first scripts of the page, long before onPageStarted can inject
+     * anything. Its CSP also forbids the eval the scriptlets library relies on,
+     * so it gets a script of its own, registered to run ahead of the document.
      */
     fun runBeforePage(webView: WebView) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
         if (webView in earlyWebViews) return
-        val js = JsAssets.load("scriptlets.min.js") +
-            ScriptInjection.parseScript(this, JsAssets.load("scriptlets_inject.js"))
-        runCatching { WebViewCompat.addDocumentStartJavaScript(webView, js, EARLY_ORIGINS) }
+        runCatching { WebViewCompat.addDocumentStartJavaScript(webView, youtubeJS, EARLY_ORIGINS) }
             .onSuccess { earlyWebViews += webView }
-            .onFailure { Timber.w(it, "Can't register early scriptlets") }
+            .onFailure { Timber.w(it, "Can't register the YouTube script") }
     }
 
-    private fun isEarly(webView: WebView, url: String): Boolean {
+    private val youtubeJS: String by lazy(LazyThreadSafetyMode.NONE) {
+        ScriptInjection.parseScript(this, JsAssets.load("youtube.js"))
+    }
+
+    private fun isYouTube(url: String): Boolean {
         val host = Uri.parse(url).host ?: return false
-        return webView in earlyWebViews && EARLY_HOSTS.any { host == it || host.endsWith(".$it") }
+        return EARLY_HOSTS.any { host == it || host.endsWith(".$it") }
     }
 
     private val scriptletsJS: String by lazy(LazyThreadSafetyMode.NONE) {
@@ -46,14 +49,21 @@ internal class Scriptlet constructor(
     }
 
     fun perform(webView: WebView?, url: String?) {
+        if (webView == null || url == null) return
+        if (isYouTube(url)) {
+            if (webView !in earlyWebViews) webView.evaluateJavascript(youtubeJS, null)
+            return
+        }
         // The scriptlets library is 147 KB of JS; most pages have no scriptlet
         // rules, and the native lookup deciding that costs far less than the
         // renderer parsing the library.
-        if (url == null || detector.getScriptlets(url).isEmpty()) return
-        if (webView != null && isEarly(webView, url)) return
-        webView?.evaluateJavascript(scriptletsJS, null)
+        if (detector.getScriptlets(url).isEmpty()) return
+        webView.evaluateJavascript(scriptletsJS, null)
         Timber.v("Evaluated Scriptlets Javascript for $url")
     }
+
+    @JavascriptInterface
+    fun isOn(documentUrl: String): Boolean = isEnabledFor(documentUrl)
 
     @JavascriptInterface
     fun getScriptlets(documentUrl: String): String {
