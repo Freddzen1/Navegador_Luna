@@ -1,0 +1,15 @@
+gen/
+.kotlin/
+local.properties
+keystore.properties
+*.keystore
+!signing/debug.keystore
+.idea/
+.gradle
+build
+*.iml
+app/release
+.DS_Store
+.externalNativeBuild
+.cxx/
+listas/

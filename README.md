@@ -1,0 +1,27 @@
+# Luna Web
+
+Navegador para Android con Luna adentro: una IA que corre en el mismo celular, lee la página que tienes abierta y te responde encima de ella.
+
+- Cara nueva con Material You: toma los colores de tu fondo de pantalla.
+- Bloqueador de anuncios prendido desde que lo instalas, con sus listas adentro del APK.
+- Sin noticias, sin cuentas y sin servidores: lo que lees se queda en tu celular.
+
+## De dónde viene
+
+Luna Web es una versión modificada de [EinkBro](https://github.com/plateaukao/einkbro) 16.8.0, de Daniel Kao y su comunidad (ver [CONTRIBUTORS.md](CONTRIBUTORS.md)). Se modificó desde el 29 de diciembre de 2026: otra interfaz, otro nombre, el bloqueador de anuncios y la conexión con Luna. No es la versión oficial de EinkBro ni la mantiene su autor.
+
+El modelo de Luna y sus dibujos no están en este repo: viven en su propia app, y el navegador se conecta con ella dentro del celular.
+
+## Compilar
+
+Cada cambio en `main` se compila solo en GitHub Actions (flujo «APK»). El APK queda en los artefactos de la compilación.
+
+```bash
+./gradlew assembleRelease -PbuildAbis=arm64-v8a
+```
+
+## Licencia
+
+GPL-3.0 o posterior, como EinkBro. El texto completo está en [LICENSE](LICENSE).
+
+También usa: AdGuard Base, AdGuard Spanish/Portuguese y AdGuard Tracking Protection como listas del bloqueador (GPL-3.0), Google Sans Flex (OFL 1.1) y Material Symbols (Apache 2.0).
