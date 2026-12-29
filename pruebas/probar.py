@@ -90,7 +90,8 @@ def barra():
 
 def del_menu(cual, t=2.5):
     barra(); tocar("Menú", 2)
-    if cual not in textos(): sh("input swipe 540 1900 540 900 300"); time.sleep(1)
+    # Con botones abajo, como en Android 10, lo último de la lista queda detrás de ellos hasta que se desliza.
+    if not any(cual == n.get("text") and int(re.findall(r"\d+", n.get("bounds"))[3]) < H - 150 for n in pantalla()): sh("input swipe 540 1900 540 900 300"); time.sleep(1)
     tocar(cual, t)
 
 
@@ -565,7 +566,7 @@ def buscar_fila(titulo, vueltas=9):
         m = [n for n in pantalla() if n.get("text") == titulo]
         if m:
             _, b, _, d = map(int, re.findall(r"\d+", m[0].get("bounds")))
-            if d - b > 20 and d < 2300 and b > 330: return True
+            if d - b > 20 and d < (2300 if API >= 31 else 2210) and b > 330: return True
         sh("input swipe 540 1650 540 1050 350" if i < vueltas - 1 else "input swipe 540 700 540 2300 200"); time.sleep(.9)
     falla(f"no encontré la fila «{titulo}»"); return False
 
@@ -676,11 +677,13 @@ def ajustes():
 def dos_dedos(y0, y1):
     """Dos dedos a la vez, escritos en el táctil del emulador."""
     x = sh("getevent -pl"); que = None
-    for trozo in x.split("add device ")[1:]:
+    # Hay un táctil por cada pantalla que podría tener; el de esta es el que termina en 1.
+    for trozo in sorted(x.split("add device ")[1:], key=lambda t: not re.search(r'name: +"[^"]*touch_1"', t)):
         m = re.search(r"ABS_MT_POSITION_Y.*?max (\d+)", trozo)
         if m and "ABS_MT_TRACKING_ID" in trozo: que, tope = re.search(r"/dev/input/event\d+", trozo)[0], int(m[1]); break
     if not que: return falla("no encontré el táctil del emulador")
     o = []; e = lambda *a: o.append(f"sendevent {que} {a[0]} {a[1]} {a[2]}")
+    print("táctiles:", re.findall(r'name: +"([^"]*touch[^"]*)"', x)[:14])
     px, py = lambda v: v * tope // W, lambda v: v * tope // H
     for paso in range(13):
         y = y0 + (y1 - y0) * paso // 12
