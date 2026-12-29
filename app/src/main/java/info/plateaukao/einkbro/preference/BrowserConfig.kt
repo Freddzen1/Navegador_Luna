@@ -34,6 +34,7 @@ class BrowserConfig(private val sp: SharedPreferences) {
     var enableViBinding by BooleanPreference(sp, K_VI_BINDING, false)
     var webLoadCacheFirst by BooleanPreference(sp, "sp_web_load_cache_first", false)
     var enablePullToRefresh by BooleanPreference(sp, K_ENABLE_PULL_TO_REFRESH, true)
+    var isExternalSearchInSameTab by BooleanPreference(sp, "sp_external_search_in_same_tab", false)
 
     var lastShareComponentPackage by StringPreference(sp, K_LAST_SHARE_COMPONENT_PACKAGE, "")
     var lastShareComponentClass by StringPreference(sp, K_LAST_SHARE_COMPONENT_CLASS, "")

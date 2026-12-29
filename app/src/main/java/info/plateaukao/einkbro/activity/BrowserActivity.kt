@@ -44,8 +44,6 @@ import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.database.Record
 import info.plateaukao.einkbro.database.RecordRepository
 import info.plateaukao.einkbro.view.MainActivityLayout
-import info.plateaukao.einkbro.preference.ChatGPTActionInfo
-import info.plateaukao.einkbro.preference.AiConfig
 import info.plateaukao.einkbro.preference.BrowserConfig
 import info.plateaukao.einkbro.luna.Cara
 import info.plateaukao.einkbro.preference.ConfigManager
@@ -58,7 +56,6 @@ import info.plateaukao.einkbro.preference.TouchConfig
 import info.plateaukao.einkbro.preference.TtsConfig
 import info.plateaukao.einkbro.preference.FabPosition
 import info.plateaukao.einkbro.preference.FontType
-import info.plateaukao.einkbro.preference.TranslationMode
 import info.plateaukao.einkbro.preference.toggle
 import info.plateaukao.einkbro.search.suggestion.SearchSuggestionViewModel
 import info.plateaukao.einkbro.service.ClearService
@@ -84,11 +81,9 @@ import info.plateaukao.einkbro.view.dialog.compose.MenuDialogFragment
 import info.plateaukao.einkbro.view.dialog.compose.TouchAreaDialogFragment
 import info.plateaukao.einkbro.util.Constants
 import info.plateaukao.einkbro.activity.delegates.ActionModeDelegate
-import info.plateaukao.einkbro.activity.delegates.AiChatDelegate
 import info.plateaukao.einkbro.activity.delegates.BookmarkActionsDelegate
 import info.plateaukao.einkbro.activity.delegates.ChromeSetupDelegate
 import info.plateaukao.einkbro.activity.delegates.ExternalSearchDelegate
-import info.plateaukao.einkbro.task.TaskRunner
 import info.plateaukao.einkbro.activity.delegates.ContextMenuDelegate
 import info.plateaukao.einkbro.activity.delegates.DisplayConfigDelegate
 import info.plateaukao.einkbro.activity.delegates.FileHandlingDelegate
@@ -98,8 +93,6 @@ import info.plateaukao.einkbro.activity.delegates.InstapaperDelegate
 import info.plateaukao.einkbro.activity.delegates.IntentDispatchDelegate
 import info.plateaukao.einkbro.activity.delegates.SearchPanelDelegate
 import info.plateaukao.einkbro.activity.delegates.TabManager
-import info.plateaukao.einkbro.activity.delegates.TaskMenuDelegate
-import info.plateaukao.einkbro.activity.delegates.TranslationDelegate
 import info.plateaukao.einkbro.activity.delegates.TtsButtonDelegate
 import info.plateaukao.einkbro.view.handlers.GestureHandler
 import info.plateaukao.einkbro.view.handlers.MenuActionHandler
@@ -115,8 +108,6 @@ import info.plateaukao.einkbro.viewmodel.ExternalSearchViewModel
 import info.plateaukao.einkbro.viewmodel.InstapaperViewModel
 import info.plateaukao.einkbro.viewmodel.RemoteConnViewModel
 import info.plateaukao.einkbro.viewmodel.SplitSearchViewModel
-import info.plateaukao.einkbro.viewmodel.TRANSLATE_API
-import info.plateaukao.einkbro.viewmodel.TranslationViewModel
 import info.plateaukao.einkbro.viewmodel.TtsViewModel
 import io.github.edsuns.adfilter.AdFilter
 import kotlinx.coroutines.Dispatchers
@@ -137,7 +128,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     // ViewModels
     private val ttsViewModel: TtsViewModel by koinViewModel()
-    private val translationViewModel: TranslationViewModel by koinViewModel()
     private val splitSearchViewModel: SplitSearchViewModel by viewModels()
     private val remoteConnViewModel: RemoteConnViewModel by koinViewModel()
     private val externalSearchViewModel: ExternalSearchViewModel by koinViewModel()
@@ -220,33 +210,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         )
     }
 
-    private val aiChatDelegate: AiChatDelegate by lazy {
-        AiChatDelegate(
-            activity = this,
-            config = config,
-            state = browserState,
-            translationViewModel = translationViewModel,
-            ttsViewModel = ttsViewModel,
-            twoPaneControllerProvider = { twoPaneController },
-            isTwoPaneControllerInitialized = { isTwoPaneControllerInitialized() },
-            maybeInitTwoPaneController = { maybeInitTwoPaneController() },
-            addAlbum = { title, _ -> addAlbum(title) },
-            showTranslationDialog = { isWholePageMode -> translationDelegate.showTranslationDialog(isWholePageMode) },
-            showTaskMenu = { dispatch(BrowserAction.ShowTaskMenu) },
-        )
-    }
-
-    private val taskRunner: TaskRunner by lazy {
-        TaskRunner(
-            activity = this,
-            context = this,
-            webViewCallback = this,
-            browserState = browserState,
-            config = config,
-            ttsViewModel = ttsViewModel,
-        )
-    }
-
     private val contextMenuDelegate: ContextMenuDelegate by lazy {
         ContextMenuDelegate(activity = this, config = config, state = browserState)
     }
@@ -271,7 +234,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             state = browserState,
             externalSearchViewModel = externalSearchViewModel,
             remoteConnViewModel = remoteConnViewModel,
-            translationViewModel = translationViewModel,
             overviewDialogControllerProvider = { chromeSetupDelegate.overviewDialogController },
             addAlbumAction = { title, url, foreground, lazyLoad ->
                 addAlbum(title, url, foreground, lazyLoad = lazyLoad)
@@ -284,8 +246,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             openBookmarkPage = { openBookmarkPage() },
             focusOnInput = { focusOnInput() },
             readArticle = { readArticle() },
-            chatWithWeb = { useSplitScreen, content, action -> chatWithWeb(useSplitScreen, content, action) },
-            showTranslationDialog = { isWholePageMode -> translationDelegate.showTranslationDialog(isWholePageMode) },
         )
     }
 
@@ -295,35 +255,14 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             config = config,
             browserState = browserState,
             actionModeMenuViewModel = actionModeMenuViewModel,
-            translationViewModel = translationViewModel,
             ttsViewModel = ttsViewModel,
             splitSearchViewModel = splitSearchViewModel,
             remoteConnViewModel = remoteConnViewModel,
             externalSearchViewModel = externalSearchViewModel,
             bookmarkManager = bookmarkManager,
             getFocusedWebView = { getFocusedWebView() },
-            showTranslationDialog = { isWholePageMode -> translationDelegate.showTranslationDialog(isWholePageMode) },
-            updateTranslationInput = { translationDelegate.updateTranslationInput() },
             toggleSplitScreen = { url -> toggleSplitScreen(url) },
-            chatWithWeb = { useSplitScreen, content, action -> chatWithWeb(useSplitScreen, content, action) },
         )
-    }
-
-    protected val translationDelegate: TranslationDelegate by lazy {
-        TranslationDelegate(
-            activity = this,
-            config = config,
-            state = browserState,
-            translationViewModel = translationViewModel,
-            actionModeMenuViewModel = actionModeMenuViewModel,
-            focusedWebViewProvider = { getFocusedWebView() },
-            twoPaneControllerProvider = { twoPaneController },
-            isTwoPaneControllerInitialized = { isTwoPaneControllerInitialized() },
-            maybeInitTwoPaneController = { maybeInitTwoPaneController() },
-            addAlbum = { tabManager.addAlbum() },
-        ).also {
-            it.showSiteSettingsAction = { showSiteSettingsDialog() }
-        }
     }
 
     val tabManager: TabManager by lazy {
@@ -340,7 +279,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             keyHandlerSetWebView = { keyHandler.setWebView(it) },
             addHistoryAction = { title, url -> addHistory(title, url) },
             adFilterProvider = { adFilter },
-            updateLanguageLabel = { translationDelegate.updateLanguageLabel() },
         )
     }
 
@@ -361,19 +299,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             updateAlbum = { url -> updateAlbum(url) },
             addAlbum = { title, url, foreground -> addAlbum(title, url, foreground) },
             toggleSplitScreen = { url -> toggleSplitScreen(url) },
-        )
-    }
-
-    private val taskMenuDelegate: TaskMenuDelegate by lazy {
-        TaskMenuDelegate(
-            activity = this,
-            state = browserState,
-            config = config,
-            taskRunner = taskRunner,
-            translationViewModel = translationViewModel,
-            dispatch = { dispatch(it) },
-            showTranslationDialog = { isWholePage -> translationDelegate.showTranslationDialog(isWholePage) },
-            chatWithWebAgent = { prompt, snapshot -> aiChatDelegate.chatWithWebAgent(prompt, snapshot) },
         )
     }
 
@@ -409,10 +334,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             activity = this,
             state = browserState,
             remoteConnViewModel = remoteConnViewModel,
-            translationViewModel = translationViewModel,
             fabImageViewControllerProvider = { fabImageViewController },
-            showTranslationDialog = { isWholePageMode -> translationDelegate.showTranslationDialog(isWholePageMode) },
-            chatWithWeb = { useSplitScreen, content, action -> chatWithWeb(useSplitScreen, content, action) },
             hideSearchPanel = { hideSearchPanel() },
         )
     }
@@ -504,9 +426,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         is BrowserAction.ToggleFullscreen -> toggleFullscreen()
         is BrowserAction.ToggleSplitScreen -> toggleSplitScreen(action.url)
         is BrowserAction.ShowTranslation -> showTranslation()
-        is BrowserAction.ShowTranslationConfigDialog -> showTranslationConfigDialog(action.translateDirectly)
-        is BrowserAction.Translate -> translate(action.mode)
-        is BrowserAction.ConfigureTranslationLanguage -> configureTranslationLanguage(action.api)
         is BrowserAction.HandleTtsButton -> handleTtsButton()
         is BrowserAction.OpenBookmarkPage -> openBookmarkPage()
         is BrowserAction.OpenHistoryPage -> openHistoryPage(action.amount)
@@ -526,12 +445,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         is BrowserAction.ToggleSwitchTouchAreaAction -> toggleSwitchTouchAreaAction()
         is BrowserAction.ShowTouchAreaDialog -> showTouchAreaDialog()
         is BrowserAction.ToggleTouchPagination -> toggleTouchPagination()
-        is BrowserAction.SummarizeContent -> summarizeContent()
-        is BrowserAction.ChatWithWeb -> chatWithWeb(action.useSplitScreen, action.content, action.runWithAction)
-        is BrowserAction.ShowPageAiActionMenu -> showPageAiActionMenu()
-        is BrowserAction.ShowTaskMenu -> showTaskMenu()
-        is BrowserAction.RunTask -> runTaskById(action.taskId)
-        is BrowserAction.RunCustomTask -> runCustomTask(action.prompt)
         is BrowserAction.ShowEpubDialog -> showEpubDialog()
         is BrowserAction.SavePageForLater -> savePageForLater()
         is BrowserAction.ShowSavedPages -> showSavedPages()
@@ -573,11 +486,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun sendLeftKey() { ebWebView.dispatchKeyEvent(KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)) }
     override fun sendRightKey() { ebWebView.dispatchKeyEvent(KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)) }
 
-    override fun translate(translationMode: TranslationMode) = translationDelegate.translate(translationMode)
-    override fun resetTranslateUI() = translationDelegate.resetTranslateUI()
-    override fun configureTranslationLanguage(translateApi: TRANSLATE_API) = translationDelegate.configureTranslationLanguage(translateApi)
-    override fun showTranslation(webView: EBWebView?) = translationDelegate.showTranslation(webView)
-    override fun showTranslationConfigDialog(translateDirectly: Boolean) = translationDelegate.showTranslationConfigDialog(translateDirectly)
+    override fun showTranslation() { browserState.cara?.traducir() }
 
     override fun toggleTouchPagination() = toggleTouchTurnPageFeature()
     override fun toggleTextSearch() { remoteConnViewModel.toggleTextSearch() }
@@ -621,22 +530,12 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun focusOnInput() = browserState.cara?.buscar() ?: inputBarDelegate.focusOnInput()
 
     override fun onRenderProcessGone(webView: EBWebView) {
-        // Not a tab (AI link preview, tool WebView, ...): nothing to rebuild.
+        // Not a tab (link preview, second pane, ...): nothing to rebuild.
         if (!tabManager.recoverCrashedTab(webView)) {
             (webView.parent as? ViewGroup)?.removeView(webView)
             webView.destroy()
         }
     }
-
-    override fun summarizeContent() = aiChatDelegate.summarizeContent()
-    override fun chatWithWeb(useSplitScreen: Boolean, content: String?, runWithAction: ChatGPTActionInfo?) = aiChatDelegate.chatWithWeb(useSplitScreen, content, runWithAction)
-    override fun showPageAiActionMenu() = aiChatDelegate.showPageAiActionMenu()
-
-    private fun showTaskMenu() = taskMenuDelegate.showTaskMenu()
-
-    private fun runTaskById(taskId: String) = taskMenuDelegate.runTaskById(taskId)
-
-    private fun runCustomTask(prompt: String) = taskMenuDelegate.runCustomTask(prompt)
 
     override fun updateSelectionRect(left: Float, top: Float, right: Float, bottom: Float) = actionModeDelegate.updateSelectionRect(left, top, right, bottom)
 
@@ -653,7 +552,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         ViewUnit.hideKeyboard(this)
         browserState.cara?.let { cara ->
             if (onHideCustomView() || cara.atras()) return
-            if (!ebWebView.isTranslatePage && ebWebView.canGoBack()) ebWebView.goBack()
+            if (ebWebView.canGoBack()) ebWebView.goBack()
             else if (config.tab.closeTabWhenNoMoreBackHistory) removeAlbum()
             else moveTaskToBack(true)
             return
@@ -666,7 +565,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         } else if (!composeToolbarViewController.isDisplayed()) {
             composeToolbarViewController.show()
         } else {
-            if (!ebWebView.isTranslatePage && ebWebView.canGoBack()) {
+            if (ebWebView.canGoBack()) {
                 ebWebView.goBack()
             } else {
                 if (config.tab.closeTabWhenNoMoreBackHistory) removeAlbum()
@@ -923,11 +822,9 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
         if (config.ui.keepAwake) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        translationDelegate.initLanguageLabel()
         chromeSetupDelegate.initTouchAreaViewController()
         searchPanelDelegate.initTextSearchButton()
         externalSearchDelegate.init()
-        translationDelegate.initTranslationViewModel()
         ttsButtonDelegate.init()
 
         if (config.ui.hideStatusbar) fullscreenDelegate.hideStatusBar()
@@ -1119,17 +1016,11 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     private fun maybeInitTwoPaneController() {
         if (!isTwoPaneControllerInitialized()) {
             twoPaneController = TwoPaneController(
-                this, lifecycleScope, browserState.translationPanelView, binding.twoPanelLayout,
-                { showTranslation() },
+                this, browserState.translationPanelView, binding.twoPanelLayout,
                 { if (ebWebView.isReaderModeOn) ebWebView.toggleReaderMode() },
-                { url -> ebWebView.loadUrl(url) },
-                { api, webView -> translationDelegate.translateByParagraph(api, webView) },
-                this::translateWebView
             )
         }
     }
-
-    private fun translateWebView() = translationDelegate.translateWebView()
 
     private fun hideSearchPanel() = fullscreenDelegate.hideSearchPanel()
 
@@ -1247,7 +1138,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             BrowserConfig.K_ENABLE_PULL_TO_REFRESH -> { browserState.swipeRefreshLayout.isEnabled = config.browser.enablePullToRefresh }
             TouchConfig.K_ENABLE_TOUCH -> { composeToolbarViewController.updateIcons(); chromeSetupDelegate.touchController?.toggleTouchPageTurn(config.touch.enableTouchTurn) }
             TouchConfig.K_TOUCH_AREA_ACTION_SWITCH -> composeToolbarViewController.updateIcons()
-            AiConfig.K_GPT_ACTION_ITEMS -> actionModeMenuViewModel.updateMenuInfos(this, translationViewModel)
         }
     }
 

@@ -8,7 +8,6 @@ import info.plateaukao.einkbro.database.Bookmark
 import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.database.DomainConfigurationData
 import info.plateaukao.einkbro.util.Constants
-import info.plateaukao.einkbro.util.TranslationLanguage
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.Json.Default.decodeFromString
 import org.koin.core.component.KoinComponent
@@ -20,7 +19,6 @@ class ConfigManager(
 ) : KoinComponent {
     private val bookmarkManager: BookmarkManager by inject()
 
-    val ai = AiConfig(sp)
     val tts = TtsConfig(sp)
     val translation = TranslationConfig(sp)
     val touch = TouchConfig(sp)
@@ -68,7 +66,7 @@ class ConfigManager(
     // Per-domain configuration (extracted to DomainConfigManager); forwards kept so
     // existing call sites are unchanged.
     val domain = DomainConfigManager(
-        display, browser, translation, touch,
+        display, browser, touch,
         persist = { bookmarkManager.addDomainConfiguration(it) },
         remove = { bookmarkManager.deleteDomainConfiguration(it) },
     )
@@ -89,14 +87,6 @@ class ConfigManager(
     fun shouldFixScroll(url: String): Boolean = domain.shouldFixScroll(url)
 
     fun toggleFixScroll(url: String): Boolean = domain.toggleFixScroll(url)
-
-    var translateSiteList: List<String>
-        get() = sp.getStringSet(K_TRANSLATE_SITE_LIST, mutableSetOf())?.toList() ?: emptyList()
-        set(value) = sp.edit { putStringSet(K_TRANSLATE_SITE_LIST, value.toSet()) }
-
-    fun shouldTranslateSite(url: String): Boolean = domain.shouldTranslateSite(url)
-
-    fun toggleTranslateSite(url: String): Boolean = domain.toggleTranslateSite(url)
 
     // use string set to store the url list of having white background
     var whiteBackgroundList: List<String>
@@ -138,8 +128,6 @@ class ConfigManager(
     fun getDesktopViewportWidth(url: String): Int? = domain.getDesktopViewportWidth(url)
 
     fun getEnableJavascript(url: String): Boolean = domain.getEnableJavascript(url)
-
-    fun getTranslationMode(url: String): TranslationMode = domain.getTranslationMode(url)
 
     fun getPageReservedOffset(url: String): String = domain.getPageReservedOffset(url)
 
@@ -291,16 +279,29 @@ class ConfigManager(
     var instapaperUsername by StringPreference(sp, K_INSTAPAPER_USERNAME, "")
     var instapaperPassword by StringPreference(sp, K_INSTAPAPER_PASSWORD, "")
 
-    // Serialized DriveAuthState (Google Drive backup sync); empty when signed out.
-    var driveAuthStateJson by StringPreference(sp, K_DRIVE_AUTH_STATE, "")
-
-    // In-flight sign-in (PKCE verifier + state) between opening the consent URL
-    // in the browser and the custom-scheme redirect coming back.
-    var drivePendingAuthJson by StringPreference(sp, K_DRIVE_PENDING_AUTH, "")
+    /**
+     * The browser no longer calls outside AIs, Google Translate or Google Drive: Luna is
+     * the only one. Clears what older versions saved for them, keys and sessions included.
+     */
+    fun forgetOutsideAis() {
+        val left = sp.all.keys.filter { it in OUTSIDE_AI_KEYS || it.startsWith("sp_gpt_") || it.startsWith("sp_gemini_") }
+        if (left.isNotEmpty()) sp.edit { left.forEach { remove(it) } }
+    }
 
     companion object {
+        private val OUTSIDE_AI_KEYS = setOf(
+            "sp_gp_model", "sp_alternative_model", "sp_jev_api_key", "sp_smart_reader_mode",
+            "sp_enable_open_ai_stream", "sp_reasoning_effort", "sp_responses_api_models",
+            "sp_use_custom_gpt_url", "sp_use_gemini_api", "sp_use_openai_tts", "K_GPT_VOICE_OPTION",
+            "sp_image_api_key", "K_IMAGE_TRANSLATE_INTERVAL", "sp_remote_query_action_name",
+            "sp_external_search_with_gpt", "sp_external_search_with_pop", "sp_external_search_method",
+            "K_TTS_TYPE", "K_TTS_SHOW_TEXT_TRANSLATION", "K_ETTS_VOICE", "sp_recent_used_tts_voices",
+            "sp_translate_language", "sp_source_language", "sp_translation_mode", "K_TRANSLATION_TEXT_STYLE",
+            "sp_show_translated_image_to_second_panel", "sp_enable_in_place_paragraph_translate",
+            "sp_translated_langs", "sp_translate_site_list", "sp_drive_auth_state", "sp_drive_pending_auth",
+        )
+
         const val K_SCROLL_FIX_LIST = "sp_scroll_fix_list"
-        const val K_TRANSLATE_SITE_LIST = "sp_translate_site_list"
         const val K_WHITE_BACKGROUND_LIST = "sp_white_background_list"
         const val K_FAVORITE_URL = "favoriteURL"
         const val K_DB_VERSION = "sp_db_version"
@@ -322,9 +323,6 @@ class ConfigManager(
 
         const val K_INSTAPAPER_USERNAME = "sp_instapaper_username"
         const val K_INSTAPAPER_PASSWORD = "sp_instapaper_password"
-
-        const val K_DRIVE_AUTH_STATE = "sp_drive_auth_state"
-        const val K_DRIVE_PENDING_AUTH = "sp_drive_pending_auth"
 
         private const val RECENT_BOOKMARKS_SEPARATOR = "::::"
 

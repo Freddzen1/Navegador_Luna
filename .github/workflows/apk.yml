@@ -5,16 +5,30 @@ on:
     branches: [main]
     paths-ignore: ['**.md', 'pruebas/**', '.github/workflows/prueba.yml']
   workflow_dispatch:
+    inputs:
+      unidad: {description: 'Solo las pruebas de unidad, sin sacar APK', type: boolean, default: false}
 
 permissions:
   contents: read
 
 concurrency:
-  group: apk-${{ github.ref }}
+  group: apk-${{ github.ref }}-${{ inputs.unidad }}
   cancel-in-progress: true
 
 jobs:
+  unidad:
+    if: inputs.unidad
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: 17}
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :app:testDebugUnitTest --continue --console=plain
+
   apk:
+    if: ${{ !inputs.unidad }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

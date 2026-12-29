@@ -14,15 +14,12 @@ import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebSettings
 import android.webkit.WebView
-import androidx.lifecycle.LifecycleCoroutineScope
 import info.plateaukao.einkbro.BuildConfig
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.browser.AlbumCallback
 import info.plateaukao.einkbro.browser.AlbumController
-import info.plateaukao.einkbro.browser.ChatWebInterface
 import info.plateaukao.einkbro.browser.InputController
 import info.plateaukao.einkbro.browser.JsBrowserCallback
-import info.plateaukao.einkbro.browser.TabController
 import info.plateaukao.einkbro.browser.WebChromeCallback
 import info.plateaukao.einkbro.browser.WebViewCallback
 import info.plateaukao.einkbro.browser.Cookie
@@ -32,11 +29,9 @@ import info.plateaukao.einkbro.browser.EBWebChromeClient
 import info.plateaukao.einkbro.browser.EBWebViewClient
 import info.plateaukao.einkbro.browser.Javascript
 import info.plateaukao.einkbro.browser.JsWebInterface
-import info.plateaukao.einkbro.caption.CaptionFetchResult
 import info.plateaukao.einkbro.caption.DualCaptionProcessor
 import info.plateaukao.einkbro.caption.YouTubeCaptionFetcher
 import info.plateaukao.einkbro.database.BookmarkManager
-import info.plateaukao.einkbro.preference.ChatGPTActionInfo
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.HighlightStyle
 import info.plateaukao.einkbro.unit.BookmarkRenderer
@@ -47,7 +42,6 @@ import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.unit.ViewUnit
 import info.plateaukao.einkbro.unit.ViewUnit.dp
 import info.plateaukao.einkbro.util.PdfDocumentAdapter
-import info.plateaukao.einkbro.viewmodel.TRANSLATE_API
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -80,7 +74,6 @@ open class EBWebView(
     }
 
     var dualCaption: String? = null
-    var shouldHideTranslateContext: Boolean = false
 
     var baseUrl: String? = null
 
@@ -108,7 +101,6 @@ open class EBWebView(
 
     // Helpers for delegated concerns
     val readerHelper = WebViewReaderHelper(this, config)
-    val translationHelper = WebViewTranslationHelper(this, config)
     val navigationHelper = WebViewNavigationHelper(this, config) { info ->
         (webViewCallback as? InputController)?.updatePageInfo(info)
     }
@@ -136,22 +128,6 @@ open class EBWebView(
         set(value) { readerHelper.isEpubReaderMode = value }
     val isTwoColumnReaderOn: Boolean
         get() = readerHelper.isTwoColumnActive()
-
-    // Delegated translation state
-    var translateApi: TRANSLATE_API
-        get() = translationHelper.translateApi
-        set(value) { translationHelper.translateApi = value }
-    var isTranslateByParagraph: Boolean
-        get() = translationHelper.isTranslateByParagraph
-        set(value) { translationHelper.isTranslateByParagraph = value }
-    override var isTranslatePage = false
-        set(value) {
-            field = value
-            if (value) {
-                album.isTranslatePage = true
-            }
-        }
-    override var isAIPage: Boolean = false
 
     var incognito: Boolean = false
         set(value) {
@@ -360,9 +336,6 @@ open class EBWebView(
     private fun resetState(partial: Boolean = false) {
         errorPageUrl = null
         dualCaption = null
-        isTranslatePage = false
-        isTranslateByParagraph = false
-        webViewCallback?.resetTranslateUI()
 
         if (!partial) {
             isVerticalRead = false
@@ -451,7 +424,6 @@ open class EBWebView(
     }
 
     init {
-        isAIPage = false
         isForeground = false
         webViewClient =
             EBWebViewClient(this) { title, url -> webViewCallback?.addHistory(title, url) }
@@ -478,21 +450,8 @@ open class EBWebView(
         setupJsWebInterface()
     }
 
-    /**
-     * The `androidApp` bridge. Retained so a translation session can be opened/closed on
-     * it: [JsWebInterface.getTranslation] is the only page-reachable method that spends
-     * the user's translation/LLM key, and it is gated on a token minted here.
-     */
     lateinit var jsWebInterface: JsWebInterface
         private set
-
-    /** Mint a translation-session token so the injected monitor may call getTranslation. */
-    fun beginTranslationSession(): String = jsWebInterface.beginTranslationSession()
-
-    /** End the translation session; further getTranslation calls are rejected. */
-    fun endTranslationSession() {
-        if (::jsWebInterface.isInitialized) jsWebInterface.endTranslationSession()
-    }
 
     /** Mint a per-document token for the injected blob_download_hook.js script. */
     fun beginBlobDownloadSession(): String = jsWebInterface.beginBlobDownloadSession()
@@ -693,7 +652,6 @@ open class EBWebView(
         }
 
         resetState()
-        if (url != ChatWebInterface.CHAT_PAGE_URL) detachAiPage()
         currentPageUrl = url
 
         applyFaviconCover(url)
@@ -725,8 +683,6 @@ open class EBWebView(
             EBToast.show(context, R.string.toast_load_error)
             return
         }
-
-        if (processedUrl != ChatWebInterface.CHAT_PAGE_URL) detachAiPage()
 
         if (processedUrl == Constants.START_PAGE_URL) {
             BookmarkRenderer.loadStartPage(this)
@@ -762,65 +718,6 @@ open class EBWebView(
     }
 
     fun setAlbumCover(bitmap: Bitmap) = album.setAlbumCover(bitmap)
-
-    private var chatWebInterface: ChatWebInterface? = null
-    fun setupAiPage(
-        lifecycleScope: LifecycleCoroutineScope,
-        webContent: String,
-        webTitle: String,
-        webUrl: String,
-        // Agent-mode extensions — all null in regular chat-with-web usage.
-        agentMode: Boolean = false,
-        initialSnapshot: info.plateaukao.einkbro.task.InitialPageSnapshot? = null,
-        agentContext: android.content.Context? = null,
-        agentBrowserState: info.plateaukao.einkbro.activity.BrowserState? = null,
-        agentTtsViewModel: info.plateaukao.einkbro.viewmodel.TtsViewModel? = null,
-    ) {
-        isAIPage = true
-
-        if (chatWebInterface == null) {
-            chatWebInterface = ChatWebInterface(
-                lifecycleScope = lifecycleScope,
-                webView = this,
-                webContent = webContent,
-                webTitle = webTitle,
-                webUrl = webUrl,
-                onOpenNewTab = { url -> (webViewCallback as? TabController)?.addNewTab(url) },
-                agentMode = agentMode,
-                initialSnapshot = initialSnapshot,
-                agentContext = agentContext,
-                agentWebViewCallback = webViewCallback,
-                agentBrowserState = agentBrowserState,
-                agentTtsViewModel = agentTtsViewModel,
-            )
-        } else {
-            chatWebInterface?.updateWebContent(webContent, webTitle, webUrl)
-        }
-
-        chatWebInterface?.markOnChatPage(true)
-        addJavascriptInterface(chatWebInterface!!, "AndroidInterface")
-        loadUrl(ChatWebInterface.CHAT_PAGE_URL)
-    }
-
-    /** Detaches the privileged AI chat bridge whenever leaving chat.html. */
-    fun detachAiPage() {
-        if (chatWebInterface != null || isAIPage) {
-            isAIPage = false
-            chatWebInterface?.markOnChatPage(false)
-            chatWebInterface?.disposeAgent()
-            chatWebInterface = null
-            removeJavascriptInterface("AndroidInterface")
-        }
-    }
-
-    fun runGptAction(gptActionInfo: ChatGPTActionInfo) {
-        chatWebInterface?.sendMessageWithGptActionInfo(gptActionInfo)
-    }
-
-    /** Fire an initial user prompt into an already-configured agent chat session. */
-    fun runAgentPrompt(prompt: String) {
-        chatWebInterface?.runAgentTurn(prompt)
-    }
 
     // Host of the last committed document, and the host whose icon the tab cover
     // was last set from a verified fetch (see FaviconFetcher).
@@ -873,7 +770,7 @@ open class EBWebView(
      * from — the association WebView's onReceivedIcon cannot provide.
      */
     fun probeFavicon(pageUrl: String) {
-        if (!pageUrl.startsWith("http") || isAIPage || errorPageUrl != null) return
+        if (!pageUrl.startsWith("http") || errorPageUrl != null) return
         val host = Uri.parse(pageUrl).host ?: return
         val aliasHost = redirectedFromHost?.takeIf { !faviconFetcher.isHandled(it) }
         if (faviconFetcher.isHandled(host) && aliasHost == null) return
@@ -962,9 +859,6 @@ open class EBWebView(
     var isWebViewDestroyed = false
         private set
 
-    /** Pauses every playing media element on the page. */
-    fun pauseMediaPlayback() = evaluateJsFile("pause_media.js", withPrefix = false)
-
     /**
      * Called by EBWebViewClient once the renderer process is gone. WebView forbids
      * any further use of this instance, so hand it to the host to swap out; a
@@ -982,14 +876,11 @@ open class EBWebView(
 
     override fun destroy() {
         isWebViewDestroyed = true
-        readerHelper.destroy()
         userScriptBridgeJob.cancel()
         userScriptBridge?.clearTokens()
-        chatWebInterface?.disposeAgent()
         removeJavascriptInterface("androidApp")
         removeJavascriptInterface("einkbroGM")
         removeJavascriptInterface("einkbroStartPage")
-        removeJavascriptInterface("AndroidInterface")
         webViewCallback = null
         stopLoading()
         onPause()
@@ -1065,7 +956,7 @@ open class EBWebView(
     suspend fun getRawReaderHtml() = suspendCancellableCoroutine<String> { continuation ->
         if (isPlainText && rawHtmlCache != null) {
             continuation.resume(rawHtmlCache!!)
-        } else if (!isReaderModeOn && !isTranslatePage) {
+        } else if (!isReaderModeOn) {
             jsBridge.injectMozReaderModeJs()
             jsBridge.getReaderModeBodyHtml(config.display.readerKeepExtraContent, url) { html ->
                 val processedHtml = HelperUnit.unescapeJava(html)
@@ -1085,57 +976,28 @@ open class EBWebView(
         }
     }
 
-    suspend fun getRawText(onGeminiTranscribe: (() -> Unit)? = null): String {
-        prepareYoutubeCaption(onGeminiTranscribe)
+    suspend fun getRawText(): String {
+        prepareYoutubeCaption()
         return suspendCancellableCoroutine { continuation ->
             getRawTextInto(continuation)
         }
     }
 
     // Video id of the last YouTube page whose caption fetch came up empty, so a
-    // caption-less video doesn't re-hit the network on every AI action.
+    // caption-less video doesn't re-hit the network every time it is read.
     private var noCaptionVideoId: String? = null
 
-    // On YouTube video pages, actively fetch the caption transcript so AI features
-    // (summarize / chat with web / page AI) work on it instead of the watch-page DOM.
-    // No-op when the player's own timedtext request was already captured, or when the
-    // video has no captions (getRawText then falls back to Readability extraction).
-    // Failures (members-only video, Gemini error) are shown as a toast so a silent
-    // fallback to page text isn't mistaken for a successful transcription.
-    private suspend fun prepareYoutubeCaption(onGeminiTranscribe: (() -> Unit)?) {
+    // On YouTube video pages, fetch the video's own captions so there is something to
+    // read (Luna, read aloud) instead of the watch-page DOM. No-op when the player's own
+    // timedtext request was already captured, or when the video has no captions
+    // (getRawText then falls back to Readability extraction).
+    private suspend fun prepareYoutubeCaption() {
         if (dualCaption != null) return
         val pageUrl = url ?: return
         val videoId = YouTubeCaptionFetcher.extractVideoId(pageUrl) ?: return
         if (videoId == noCaptionVideoId) return
-        // Callers with a dialog pass their own notice; everyone else at least gets a
-        // toast, because the Gemini fallback can take minutes with no other feedback.
-        val notify: () -> Unit = {
-            // Gemini reads the video from its YouTube URL, not from the player, so
-            // stop playback for the wait: a live decoder is what tips a 2 GB
-            // e-reader into the OOM kill that takes the renderer with it.
-            pauseMediaPlayback()
-            if (onGeminiTranscribe != null) onGeminiTranscribe()
-            else EBToast.show(context, R.string.gemini_transcribing_note)
-        }
-        // The full transcript is always fetched; this outer timeout only guards
-        // against a hung network. Sized above the Gemini fallback's 10-minute read
-        // timeout; on expiry getRawText falls back to page text.
-        val result = withTimeoutOrNull(660_000) {
-            YouTubeCaptionFetcher().fetchCaption(pageUrl, notify)
-        } ?: CaptionFetchResult.Failed("timeout", transient = true)
-        when (result) {
-            is CaptionFetchResult.Captions -> dualCaption = result.timedTextJson
-            CaptionFetchResult.None -> noCaptionVideoId = videoId
-            is CaptionFetchResult.Failed -> {
-                if (!result.transient) noCaptionVideoId = videoId
-                withContext(Dispatchers.Main) {
-                    EBToast.show(
-                        context,
-                        context.getString(R.string.video_transcription_failed, result.message)
-                    )
-                }
-            }
-        }
+        val captions = withTimeoutOrNull(30_000) { YouTubeCaptionFetcher().fetchCaption(pageUrl) }
+        if (captions != null) dualCaption = captions else noCaptionVideoId = videoId
     }
 
     private fun getRawTextInto(continuation: CancellableContinuation<String>) {
@@ -1191,22 +1053,6 @@ open class EBWebView(
     fun toggleReaderMode(isVertical: Boolean = false) = readerHelper.toggleReaderMode(isVertical)
 
     //endregion
-
-    //region Translation (delegated to WebViewTranslationHelper)
-
-    fun clearTranslationElements() = translationHelper.clearTranslationElements()
-
-    fun translateByParagraphInPlaceReplace() = translationHelper.translateByParagraphInPlaceReplace()
-
-    fun translateByParagraphInPlace() = translationHelper.translateByParagraphInPlace()
-
-    fun addGoogleTranslation() = translationHelper.addGoogleTranslation()
-
-    fun hideTranslateContext() = translationHelper.hideTranslateContext()
-
-    //endregion
-
-    fun showTranslation() = webViewCallback?.showTranslation(this)
 
     fun addSelectionChangeListener() = jsBridge.addSelectionChangeListener()
 

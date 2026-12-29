@@ -30,9 +30,6 @@ class LazyAlbumController(
     override val albumUrl: String = ""
     override var initAlbumUrl: String = url
 
-    override var isTranslatePage: Boolean = false
-    override var isAIPage: Boolean = false
-
     init {
         album.albumTitle = title
     }

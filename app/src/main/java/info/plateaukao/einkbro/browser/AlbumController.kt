@@ -8,10 +8,6 @@ interface AlbumController {
     val albumUrl: String
     var initAlbumUrl: String
 
-    var isTranslatePage: Boolean
-
-    var isAIPage: Boolean
-
     fun activate()
     fun deactivate()
 

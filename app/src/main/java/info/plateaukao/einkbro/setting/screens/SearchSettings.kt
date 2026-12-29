@@ -3,11 +3,9 @@ package info.plateaukao.einkbro.setting.screens
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.activity.DataListActivity
 import info.plateaukao.einkbro.activity.WhiteListType
-import info.plateaukao.einkbro.preference.ChatGPTActionInfo
 import info.plateaukao.einkbro.setting.ActionSettingItem
 import info.plateaukao.einkbro.setting.BooleanSettingItem
 import info.plateaukao.einkbro.setting.DividerSettingItem
-import info.plateaukao.einkbro.setting.ListSettingWithClassItem
 import info.plateaukao.einkbro.setting.ListSettingWithStrResIdItem
 import info.plateaukao.einkbro.setting.SettingItemInterface
 import info.plateaukao.einkbro.setting.ValueSettingItem
@@ -52,12 +50,6 @@ fun buildSearchSettingItems(deps: SettingScreenDeps): List<SettingItemInterface>
             R.string.setting_summary_custom_process_text_url,
             config = config.browser::processTextUrl,
         ),
-        BooleanSettingItem(
-            R.string.setting_title_external_search_pop,
-            0,
-            R.string.setting_summary_external_search_pop,
-            config.ai::externalSearchWithPopUp,
-        ),
         DividerSettingItem(),
         ActionSettingItem(
             R.string.setting_title_split_search_setting,
@@ -72,14 +64,7 @@ fun buildSearchSettingItems(deps: SettingScreenDeps): List<SettingItemInterface>
             R.string.setting_title_search_in_same_tab,
             0,
             R.string.setting_summary_search_in_same_tab,
-            config.ai::isExternalSearchInSameTab,
-        ),
-        DividerSettingItem(),
-        ListSettingWithClassItem<ChatGPTActionInfo>(
-            R.string.setting_title_remote_query,
-            0,
-            config = config.ai::remoteQueryActionName,
-            options = listOf("Search") + config.ai.gptActionList.map { it.name }
+            config.browser::isExternalSearchInSameTab,
         ),
     )
 }

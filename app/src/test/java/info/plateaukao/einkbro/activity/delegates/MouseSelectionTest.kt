@@ -36,7 +36,6 @@ class MouseSelectionTest {
                 every { this@mockk.lifecycle } returns lifecycle
             }
             val config = mockk<ConfigManager>(relaxed = true)
-            every { config.ai.gptActionList } returns emptyList()
             val menus = mockk<ActionModeMenuViewModel>(relaxed = true)
             val remote = mockk<RemoteConnViewModel>(relaxed = true)
             val webView = mockk<EBWebView>(relaxed = true)
@@ -45,9 +44,9 @@ class MouseSelectionTest {
             coEvery { webView.getSelectedTextWithContext() } returns "surrounding selected text"
             val delegate = ActionModeDelegate(
                 activity, config, mockk(relaxed = true), menus,
-                mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+                mockk(relaxed = true), mockk(relaxed = true),
                 remote, mockk(relaxed = true), mockk(relaxed = true),
-                { webView }, {}, {}, {}, { _, _, _ -> },
+                { webView }, {},
             )
 
             // Native-menu preference must not cause a second custom menu or action.

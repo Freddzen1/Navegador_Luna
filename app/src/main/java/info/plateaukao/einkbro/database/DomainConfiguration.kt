@@ -3,7 +3,6 @@ package info.plateaukao.einkbro.database
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import info.plateaukao.einkbro.preference.FontType
-import info.plateaukao.einkbro.preference.TranslationMode
 import kotlinx.serialization.Serializable
 
 @Entity(tableName = "domain_configuration")
@@ -24,7 +23,6 @@ data class DomainConfiguration(
 data class DomainConfigurationData(
     val domain: String,
     var shouldFixScroll: Boolean? = null,
-    var shouldTranslateSite: Boolean? = null,
     var shouldUseWhiteBackground: Boolean? = null,
     var shouldInvertColor: Boolean? = null,
     var webViewDarkMode: Boolean? = null,
@@ -40,7 +38,6 @@ data class DomainConfigurationData(
     var enableAdBlock: Boolean? = null,
     var enableCookies: Boolean? = null,
     var enableImages: Boolean? = null,
-    var translationMode: TranslationMode? = null,
     var pageReservedOffset: String? = null,
     var customCss: String? = null,
     var postLoadJavascript: String? = null,
@@ -65,11 +62,11 @@ data class DomainConfigurationData(
     /** Number of fields this rule sets explicitly. */
     val overrideCount: Int
         get() = listOf(
-            shouldFixScroll, shouldTranslateSite, shouldUseWhiteBackground, shouldInvertColor,
+            shouldFixScroll, shouldUseWhiteBackground, shouldInvertColor,
             webViewDarkMode,
             fontSize, fontType, boldFontStyle, blackFontStyle, fontBoldness,
             desktopMode, desktopViewportWidth, enableJavascript, enableAdBlock, enableCookies,
-            enableImages, translationMode, customCss?.takeIf { it.isNotBlank() },
+            enableImages, customCss?.takeIf { it.isNotBlank() },
             pageReservedOffset?.takeIf { it.isNotBlank() },
             postLoadJavascript?.takeIf { it.isNotBlank() },
         ).count { it != null }
@@ -83,7 +80,6 @@ data class DomainConfigurationData(
      */
     fun mergedWith(fallback: DomainConfigurationData): DomainConfigurationData = copy(
         shouldFixScroll = shouldFixScroll ?: fallback.shouldFixScroll,
-        shouldTranslateSite = shouldTranslateSite ?: fallback.shouldTranslateSite,
         shouldUseWhiteBackground = shouldUseWhiteBackground ?: fallback.shouldUseWhiteBackground,
         shouldInvertColor = shouldInvertColor ?: fallback.shouldInvertColor,
         webViewDarkMode = webViewDarkMode ?: fallback.webViewDarkMode,
@@ -98,7 +94,6 @@ data class DomainConfigurationData(
         enableAdBlock = enableAdBlock ?: fallback.enableAdBlock,
         enableCookies = enableCookies ?: fallback.enableCookies,
         enableImages = enableImages ?: fallback.enableImages,
-        translationMode = translationMode ?: fallback.translationMode,
         pageReservedOffset = pageReservedOffset?.takeIf { it.isNotBlank() } ?: fallback.pageReservedOffset,
         customCss = customCss?.takeIf { it.isNotBlank() } ?: fallback.customCss,
         postLoadJavascript = postLoadJavascript?.takeIf { it.isNotBlank() } ?: fallback.postLoadJavascript,
@@ -109,7 +104,7 @@ data class DomainConfigurationData(
     )
 
     /**
-     * Rows written before path rules existed stored the four legacy flags as
+     * Rows written before path rules existed stored the legacy flags as
      * plain `false`. On a host rule `false` and `null` resolve identically (the
      * host rule is the end of the chain), so normalise to null; otherwise old
      * rows would show every flag as an explicit override in the editor.
@@ -118,7 +113,6 @@ data class DomainConfigurationData(
         if (!isHostRule) return this
         return copy(
             shouldFixScroll = shouldFixScroll?.takeIf { it },
-            shouldTranslateSite = shouldTranslateSite?.takeIf { it },
             shouldUseWhiteBackground = shouldUseWhiteBackground?.takeIf { it },
             shouldInvertColor = shouldInvertColor?.takeIf { it },
         )

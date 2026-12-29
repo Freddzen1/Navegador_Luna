@@ -4,12 +4,10 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.util.TypedValue
-import android.view.Gravity
 import android.view.View
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
-import android.widget.TextView
 import androidx.core.widget.ImageViewCompat
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.unit.ViewUnit.dp
@@ -22,7 +20,6 @@ class TranslationPanelView(context: Context) : RelativeLayout(context) {
     val translationOrientation: ImageButton
     val linkHere: ImageButton
     val syncScroll: ImageButton
-    val translationLanguage: TextView
     val translationFontPlus: ImageButton
     val translationFontMinus: ImageButton
     val translationClose: ImageButton
@@ -77,16 +74,6 @@ class TranslationPanelView(context: Context) : RelativeLayout(context) {
         linkHere = createButton(R.drawable.ic_link_here)
         syncScroll = createButton(R.drawable.ic_sync_scroll)
 
-        translationLanguage = TextView(context).apply {
-            layoutParams = LinearLayout.LayoutParams(btnSize, btnSize).apply {
-                setMargins(margin, margin, margin, margin)
-            }
-            background = ThemedBorders.panel(context)
-            gravity = Gravity.CENTER
-            textAlignment = TEXT_ALIGNMENT_CENTER
-            textSize = 16f
-        }
-
         translationFontPlus = createButton(R.drawable.ic_font_increase)
         translationFontMinus = createButton(R.drawable.ic_font_decrease)
         translationClose = createButton(R.drawable.icon_close)
@@ -94,7 +81,6 @@ class TranslationPanelView(context: Context) : RelativeLayout(context) {
         controlsContainer.addView(translationOrientation)
         controlsContainer.addView(linkHere)
         controlsContainer.addView(syncScroll)
-        controlsContainer.addView(translationLanguage)
         controlsContainer.addView(translationFontPlus)
         controlsContainer.addView(translationFontMinus)
         controlsContainer.addView(translationClose)

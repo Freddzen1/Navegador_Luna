@@ -30,13 +30,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.core.net.toUri
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import info.plateaukao.einkbro.BuildConfig
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.view.compose.MyTheme
-import info.plateaukao.einkbro.activity.SettingActivity
-import info.plateaukao.einkbro.activity.SettingRoute
 import info.plateaukao.einkbro.caption.DualCaptionProcessor
-import info.plateaukao.einkbro.data.remote.GoogleDriveRepository
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.unit.BookmarkRenderer
 import info.plateaukao.einkbro.unit.BrowserUnit
@@ -52,7 +48,6 @@ import io.github.edsuns.adfilter.AdFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.io.ByteArrayInputStream
@@ -82,7 +77,6 @@ class EBWebViewClient(
 
     private val userScriptManager: info.plateaukao.einkbro.userscript.UserScriptManager by inject()
     private val coroutineScope: CoroutineScope by inject()
-    private val googleDriveRepository: GoogleDriveRepository by inject()
 
     fun enableAdBlock(enable: Boolean) {
         this.hasAdBlock = enable
@@ -245,17 +239,11 @@ class EBWebViewClient(
         // document now (see injectUserScripts) — clearing on every call would wipe the
         // menu commands those scripts already registered without re-registering them.
         url?.let { u ->
-            if (u != ChatWebInterface.CHAT_PAGE_URL) {
-                ebWebView.detachAiPage()
-            }
             if (u != lastUserScriptUrl) {
                 ebWebView.userScriptMenuCommands.clear()
                 // Invalidate the previous document's GM capability tokens; the new
                 // document's injections below mint fresh ones.
                 ebWebView.userScriptBridge?.clearTokens()
-                // End any in-place translation session too: its getTranslation token was
-                // minted for the previous document and must not carry over to this one.
-                ebWebView.endTranslationSession()
                 ebWebView.endBlobDownloadSession()
                 ebWebView.resetPageUserInteraction()
                 lastUserScriptUrl = u
@@ -352,20 +340,13 @@ class EBWebViewClient(
             )
         }
 
-        if (ebWebView.shouldHideTranslateContext) {
-            ebWebView.postDelayed({
-                ebWebView.hideTranslateContext()
-            }, 2000)
-        }
-
         ebWebView.postDelayed({
             ebWebView.updatePageInfo()
         }, 1000)
 
-        // skip translation pages and AI chat pages (chat.html has no standalone meaning)
+        // skip translation pages
         if (config.tab.isSaveHistoryWhenLoad() &&
             !ebWebView.incognito &&
-            !ebWebView.isAIPage &&
             !isTranslationDomain(url) &&
             url != BrowserUnit.URL_ABOUT_BLANK &&
             !url.startsWith("einkbro://") &&
@@ -482,25 +463,6 @@ class EBWebViewClient(
                         coroutineScope.launch(Dispatchers.Main) {
                             StartPageConfigDialog(ebWebView).show()
                         }
-                }
-            }
-            return true
-        }
-
-        // Google Drive sync OAuth redirect: exchange the code for tokens, then
-        // land the user back in Backup settings where the sync action lives.
-        if (url.startsWith(BuildConfig.DRIVE_OAUTH_REDIRECT)) {
-            coroutineScope.launch {
-                val success = runCatching { googleDriveRepository.completeAuth(uri) }
-                    .getOrDefault(false)
-                withContext(Dispatchers.Main) {
-                    if (success) {
-                        context.startActivity(
-                            SettingActivity.createIntent(context, SettingRoute.Backup)
-                        )
-                    } else {
-                        EBToast.show(context, R.string.drive_sign_in_failed)
-                    }
                 }
             }
             return true

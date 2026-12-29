@@ -109,7 +109,7 @@ class UiConfig(private val context: Context, private val sp: SharedPreferences) 
             sp.edit {
                 val key =
                     if (shouldUseLargeToolbarConfig) K_TOOLBAR_ICONS_FOR_LARGE else K_TOOLBAR_ICONS
-                putString(key, value.map { it.ordinal }.joinToString(","))
+                putString(key, value.map { it.number }.joinToString(","))
             }
         }
 
@@ -122,23 +122,23 @@ class UiConfig(private val context: Context, private val sp: SharedPreferences) 
         }
         set(value) {
             sp.edit {
-                putString(K_READER_TOOLBAR_ICONS, value.map { it.ordinal }.joinToString(","))
+                putString(K_READER_TOOLBAR_ICONS, value.map { it.number }.joinToString(","))
             }
         }
 
     private fun iconStringToEnumList(iconListString: String): List<ToolbarAction> {
         if (iconListString.isBlank()) return listOf()
-        return iconListString.split(",").map { ToolbarAction.fromOrdinal(it.toInt()) }
+        return iconListString.split(",").mapNotNull { ToolbarAction.fromNumber(it.toInt()) }
     }
 
     private fun getDefaultIconStrings(): String =
         if (ViewUnit.isWideLayout(context)) {
             ToolbarAction.defaultActions.joinToString(",") { action ->
-                action.ordinal.toString()
+                action.number.toString()
             }
         } else {
             ToolbarAction.defaultActionsForPhone.joinToString(",") { action ->
-                action.ordinal.toString()
+                action.number.toString()
             }
         }
 

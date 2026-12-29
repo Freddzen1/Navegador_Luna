@@ -26,11 +26,10 @@ class WebAppIntentTest {
         val delegate = IntentDispatchDelegate(
             activity = mockk(), config = config, state = state,
             externalSearchViewModel = mockk(), remoteConnViewModel = mockk(),
-            translationViewModel = mockk(), overviewDialogControllerProvider = mockk(),
+            overviewDialogControllerProvider = mockk(),
             addAlbumAction = addAlbum, addRestoredTab = mockk(), updateAlbum = mockk(),
             showAlbum = mockk(), getUrlMatchedBrowser = mockk(), openHistoryPage = mockk(),
             openBookmarkPage = mockk(), focusOnInput = mockk(), readArticle = mockk(),
-            chatWithWeb = mockk(), showTranslationDialog = mockk(),
         )
 
         delegate.dispatchIntent(intent)

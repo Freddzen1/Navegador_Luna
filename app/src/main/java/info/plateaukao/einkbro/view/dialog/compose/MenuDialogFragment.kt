@@ -182,7 +182,7 @@ enum class MenuItemType {
     ReceiveData, SendLink, ShareLink, OpenWith, Shortcut,
     SetHome, SaveBookmark, Epub, SavePdf,
     FontSize, WhiteBknd, BoldFont, Search, Download, Settings, BlackFont,
-    SaveArchive, SaveMht, Highlights, InvertColor, PageAiActions, Instapaper, AudioOnly,
+    SaveArchive, SaveMht, Highlights, InvertColor, Instapaper, AudioOnly,
     SiteSettings
 }
 
@@ -214,7 +214,7 @@ private val defaultSectionItems: Map<MenuSection, List<MenuItemType>> = mapOf(
         MenuItemType.SaveMht, MenuItemType.Epub, MenuItemType.SavePdf,
     ),
     MenuSection.Content to listOf(
-        MenuItemType.PageAiActions, MenuItemType.SplitScreen, MenuItemType.Translate,
+        MenuItemType.SplitScreen, MenuItemType.Translate,
         MenuItemType.VerticalRead, MenuItemType.ReaderMode, MenuItemType.TouchSetting,
         MenuItemType.Tts, MenuItemType.InvertColor, MenuItemType.WhiteBknd,
         MenuItemType.BlackFont, MenuItemType.BoldFont, MenuItemType.FontSize,
@@ -449,9 +449,8 @@ fun MenuItemForType(
         MenuItemType.SaveMht -> HideableMenuItem(type, R.string.menu_save_mht, Icons.Outlined.Save)
         MenuItemType.Epub -> HideableMenuItem(type, R.string.menu_epub, Icons.AutoMirrored.Outlined.Article)
         MenuItemType.SavePdf -> HideableMenuItem(type, R.string.menu_save_pdf, Icons.Outlined.PictureAsPdf)
-        MenuItemType.PageAiActions -> HideableMenuItem(type, R.string.page_ai, iconResId = R.drawable.ic_robot)
         MenuItemType.SplitScreen -> HideableMenuItem(type, R.string.split_screen, Icons.Outlined.ViewStream)
-        MenuItemType.Translate -> HideableMenuItem(type, R.string.translate, Icons.Outlined.Translate, supportsLongClick = true)
+        MenuItemType.Translate -> HideableMenuItem(type, R.string.translate, Icons.Outlined.Translate)
         MenuItemType.VerticalRead -> HideableMenuItem(type, R.string.vertical_read, Icons.Outlined.ViewColumn)
         MenuItemType.ReaderMode -> HideableMenuItem(type, R.string.reader_mode, Icons.AutoMirrored.Outlined.ChromeReaderMode, supportsLongClick = true)
         MenuItemType.TouchSetting -> {

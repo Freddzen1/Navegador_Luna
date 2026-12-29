@@ -24,14 +24,12 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebView.LAYER_TYPE_HARDWARE
-import android.widget.TextView
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.view.WindowInsetsCompat
 import info.plateaukao.einkbro.view.CenterExpandProgressBar
 import info.plateaukao.einkbro.view.MainActivityLayout
 import info.plateaukao.einkbro.preference.ConfigManager
-import info.plateaukao.einkbro.util.TranslationLanguage
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -186,12 +184,6 @@ object ViewUnit: KoinComponent {
     }
 
     fun isMultiWindowEnabled(activity: Activity): Boolean = activity.isInMultiWindowMode
-
-    fun updateLanguageLabel(textView: TextView, translationLanguage: TranslationLanguage) {
-        val languageString = translationLanguage.value
-        val language = languageString.split("-").last()
-        textView.text = language
-    }
 
     // setLayerType rebuilds the view's hardware layer, and this runs on every
     // onPageFinished (which can fire several times per page) — skip it when

@@ -4,15 +4,8 @@ import android.content.res.Configuration
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.EinkImageMode
 import info.plateaukao.einkbro.preference.FontType
-import info.plateaukao.einkbro.data.remote.JevReaderRepository
 import info.plateaukao.einkbro.unit.HelperUnit.loadAssetFile
 import java.util.Locale
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
-import org.json.JSONObject
 
 class WebViewReaderHelper(
     private val webView: EBWebView,
@@ -27,12 +20,7 @@ class WebViewReaderHelper(
     // disabling vertical read knows to leave reader mode entirely rather than
     // fall back to the horizontal reader view the user hadn't asked for.
     private var verticalActivatedReaderMode = false
-    private val smartReaderScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var readerRequest = 0
-
-    fun destroy() {
-        smartReaderScope.cancel()
-    }
 
     fun toggleVerticalRead() {
         isVerticalRead = !isVerticalRead
@@ -74,7 +62,7 @@ class WebViewReaderHelper(
         }
     }
 
-    fun shouldUseReaderFont(): Boolean = isReaderModeOn || webView.isTranslatePage
+    fun shouldUseReaderFont(): Boolean = isReaderModeOn
 
     fun toggleReaderMode(isVertical: Boolean = false) {
         val request = ++readerRequest
@@ -85,33 +73,14 @@ class WebViewReaderHelper(
             // dialog re-parsing the page) preserve vertical read.
             isVerticalRead = isVertical
             webView.jsBridge.evaluateMozReaderModeJs(isVertical) {
-                val render: (List<String>) -> Unit = { excluded ->
-                    if (request == readerRequest && isReaderModeOn && isVerticalRead == isVertical) {
-                        webView.jsBridge.replaceWithReaderModeBody(config.display.readerKeepExtraContent, { _ ->
-                            if (isVertical) {
-                                applyVerticalTextProcessing()
-                            } else {
-                                updateReaderSettingsStyle()
-                            }
-                        }, excluded)
-                    }
-                }
-                val key = config.ai.jevApiKey.trim()
-                if (config.ai.smartReaderMode && key.isNotEmpty()) {
-                    webView.jsBridge.collectSmartReaderCandidates { raw ->
-                        val snapshot = try { JSONObject(JSONObject("{\"value\":$raw}").getString("value")) } catch (_: Exception) { null }
-                        if (snapshot == null) {
-                            render(emptyList())
+                if (request == readerRequest && isReaderModeOn && isVerticalRead == isVertical) {
+                    webView.jsBridge.replaceWithReaderModeBody(config.display.readerKeepExtraContent) { _ ->
+                        if (isVertical) {
+                            applyVerticalTextProcessing()
                         } else {
-                            val pageUrl = webView.url
-                            smartReaderScope.launch {
-                                val excluded = JevReaderRepository().excludedBlocks(key, snapshot)
-                                if (webView.url == pageUrl) render(excluded)
-                            }
+                            updateReaderSettingsStyle()
                         }
                     }
-                } else {
-                    render(emptyList())
                 }
             }
             webView.settings.textZoom = config.display.readerFontSize
@@ -230,17 +199,11 @@ class WebViewReaderHelper(
         val isBoldFont = config.getBoldFontStyle(url)
         val boldness = config.getFontBoldness(url)
 
-        // The font CSS must come first: its @import rules are only valid before
-        // any other rule, so placing e.g. the black-font CSS ahead of it would
-        // make the browser silently drop the web font imports.
         val fontCss = when (fontType) {
             FontType.SYSTEM_DEFAULT -> ""
-            FontType.SERIF -> WebViewJsBridge.SERIF_FONT_CSS
-            FontType.GOOGLE_SERIF -> WebViewJsBridge.NOTO_SANS_SERIF_FONT_CSS
             FontType.CUSTOM -> getCustomFontCss()
-            FontType.TC_IANSUI -> WebViewJsBridge.IANSUI_FONT_CSS
-            FontType.JA_MINCHO -> WebViewJsBridge.JA_MINCHO_FONT_CSS
-            FontType.KO_GAMJA -> WebViewJsBridge.KO_GAMJA_FONT_CSS
+            // The rest used to be downloaded from Google; they all fall back to the phone's serif.
+            else -> WebViewJsBridge.SERIF_FONT_CSS
         }
         val forceWhiteBackground = config.whiteBackground(url) || config.getWebViewDarkMode(url) == false
 

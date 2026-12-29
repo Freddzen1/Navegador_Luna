@@ -72,7 +72,6 @@ class DomainConfigManagerTest {
 
     private lateinit var display: DisplayConfig
     private lateinit var browser: BrowserConfig
-    private lateinit var translation: TranslationConfig
     private lateinit var touch: TouchConfig
     private val persisted = mutableListOf<DomainConfigurationData>()
     private val removed = mutableListOf<String>()
@@ -85,12 +84,11 @@ class DomainConfigManagerTest {
         val sp = FakeSharedPreferences()
         display = DisplayConfig(sp)
         browser = BrowserConfig(sp)
-        translation = TranslationConfig(sp)
         touch = TouchConfig(sp)
         persisted.clear()
         removed.clear()
         manager = DomainConfigManager(
-            display, browser, translation, touch,
+            display, browser, touch,
             persist = { persisted += it },
             remove = { removed += it },
         )
@@ -232,21 +230,6 @@ class DomainConfigManagerTest {
         assertFalse(manager.toggleInvertedColor(page))
         assertEquals(false, manager.getRule("example.com")?.shouldInvertColor)
         assertFalse(manager.hasInvertedColor("https://example.com/other"))
-    }
-
-    @Test
-    fun `translation mode setter follows the same write target rule`() {
-        put(DomainConfigurationData("example.com/docs", translationMode = TranslationMode.GOOGLE_URL))
-
-        manager.setTranslationMode(page, TranslationMode.TRANSLATE_BY_PARAGRAPH)
-        assertEquals(
-            TranslationMode.TRANSLATE_BY_PARAGRAPH,
-            manager.getRule("example.com/docs")?.translationMode,
-        )
-        assertNull(manager.getRule("example.com"))
-
-        manager.setTranslationMode("https://example.com/blog", TranslationMode.GOOGLE_IN_PLACE)
-        assertEquals(TranslationMode.GOOGLE_IN_PLACE, manager.getRule("example.com")?.translationMode)
     }
 
     @Test
@@ -403,14 +386,13 @@ class DomainConfigManagerTest {
     fun `legacy host rows normalise false flags to unset`() {
         val legacy = DomainConfigurationData(
             "example.com",
-            shouldFixScroll = false, shouldTranslateSite = true,
+            shouldFixScroll = false,
             shouldUseWhiteBackground = false, shouldInvertColor = false,
             fontSize = 120,
         ).normalizedLegacyFlags()
         assertNull(legacy.shouldFixScroll)
-        assertEquals(true, legacy.shouldTranslateSite)
         assertNull(legacy.shouldUseWhiteBackground)
-        assertEquals(2, legacy.overrideCount)
+        assertEquals(1, legacy.overrideCount)
 
         val pathRule = DomainConfigurationData("example.com/docs", shouldInvertColor = false)
             .normalizedLegacyFlags()

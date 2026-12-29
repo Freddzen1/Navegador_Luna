@@ -1,8 +1,5 @@
 package info.plateaukao.einkbro.browser
 
-import info.plateaukao.einkbro.preference.ChatGPTActionInfo
-import info.plateaukao.einkbro.preference.TranslationMode
-import info.plateaukao.einkbro.viewmodel.TRANSLATE_API
 
 sealed class BrowserAction {
     // No-op (used as the "Nothing" gesture binding)
@@ -48,9 +45,6 @@ sealed class BrowserAction {
 
     // Translation
     object ShowTranslation : BrowserAction()
-    data class ShowTranslationConfigDialog(val translateDirectly: Boolean) : BrowserAction()
-    data class Translate(val mode: TranslationMode) : BrowserAction()
-    data class ConfigureTranslationLanguage(val api: TRANSLATE_API) : BrowserAction()
 
     // TTS
     object HandleTtsButton : BrowserAction()
@@ -80,20 +74,6 @@ sealed class BrowserAction {
     object ToggleSwitchTouchAreaAction : BrowserAction()
     object ShowTouchAreaDialog : BrowserAction()
     object ToggleTouchPagination : BrowserAction()
-
-    // AI
-    object SummarizeContent : BrowserAction()
-    data class ChatWithWeb(
-        val useSplitScreen: Boolean = false,
-        val content: String? = null,
-        val runWithAction: ChatGPTActionInfo? = null,
-    ) : BrowserAction()
-    object ShowPageAiActionMenu : BrowserAction()
-
-    // Task runner (automated multi-step workflows)
-    object ShowTaskMenu : BrowserAction()
-    data class RunTask(val taskId: String) : BrowserAction()
-    data class RunCustomTask(val prompt: String) : BrowserAction()
 
     // File
     object ShowEpubDialog : BrowserAction()

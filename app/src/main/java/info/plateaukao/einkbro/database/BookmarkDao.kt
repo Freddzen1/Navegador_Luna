@@ -30,7 +30,6 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 
 @Database(
@@ -39,9 +38,7 @@ import java.util.concurrent.TimeUnit
         FaviconInfo::class,
         Highlight::class,
         Article::class,
-        ChatGptQuery::class,
         DomainConfiguration::class,
-        TranslationCache::class,
         SavedPage::class,
         HistoryRecord::class,
         WhitelistDomain::class,
@@ -49,10 +46,8 @@ import java.util.concurrent.TimeUnit
         CookieDomain::class,
         UserScript::class,
         UserScriptValue::class,
-        VideoTranscript::class,
-        ChatSession::class,
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -60,16 +55,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun faviconDao(): FaviconDao
     abstract fun highlightDao(): HighlightDao
     abstract fun articleDao(): ArticleDao
-    abstract fun chatGptQueryDao(): ChatGptQueryDao
     abstract fun domainConfigurationDao(): DomainConfigurationDao
-    abstract fun translationCacheDao(): TranslationCacheDao
     abstract fun savedPageDao(): SavedPageDao
     abstract fun historyDao(): HistoryDao
     abstract fun domainListDao(): DomainListDao
     abstract fun userScriptDao(): UserScriptDao
     abstract fun userScriptValueDao(): UserScriptValueDao
-    abstract fun videoTranscriptDao(): VideoTranscriptDao
-    abstract fun chatSessionDao(): ChatSessionDao
 }
 
 @Dao
@@ -301,6 +292,16 @@ class BookmarkManager(private val context: Context) : KoinComponent {
         }
     }
 
+    // The outside AIs, their translations and their chats are gone: Luna is the only one.
+    private val migration14To15: Migration = object : Migration(14, 15) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL("DROP TABLE IF EXISTS `chat_gpt_query`")
+            database.execSQL("DROP TABLE IF EXISTS `translation_cache`")
+            database.execSQL("DROP TABLE IF EXISTS `video_transcripts`")
+            database.execSQL("DROP TABLE IF EXISTS `chat_sessions`")
+        }
+    }
+
     val database = Room.databaseBuilder(context, AppDatabase::class.java, "einkbro_db")
         .addMigrations(migration1To2)
         .addMigrations(migration2To3)
@@ -315,6 +316,7 @@ class BookmarkManager(private val context: Context) : KoinComponent {
         .addMigrations(migration11To12)
         .addMigrations(migration12To13)
         .addMigrations(migration13To14)
+        .addMigrations(migration14To15)
         .build()
 
     val bookmarkDao = database.bookmarkDao()
@@ -331,15 +333,12 @@ class BookmarkManager(private val context: Context) : KoinComponent {
 
     private val highlightDao = database.highlightDao()
     private val articleDao = database.articleDao()
-    private val chatGptQueryDao = database.chatGptQueryDao()
     private val domainConfigurationDao = database.domainConfigurationDao()
-    private val translationCacheDao = database.translationCacheDao()
     private val savedPageDao = database.savedPageDao()
 
     init {
         coroutineScope.launch(Dispatchers.IO) {
             if (config.scrollFixList.isNotEmpty() ||
-                config.translateSiteList.isNotEmpty() ||
                 config.whiteBackgroundList.isNotEmpty()
             ) {
                 convertConfigToDomainConfiguration()
@@ -347,7 +346,6 @@ class BookmarkManager(private val context: Context) : KoinComponent {
             migrateNinja4DbIfNeeded()
             faviconDomains.addAll(faviconDao.getAllDomains())
             config.putAllDomainRules(getAllDomainConfigurations())
-            cleanupTranslationCache()
         }
     }
 
@@ -414,13 +412,6 @@ class BookmarkManager(private val context: Context) : KoinComponent {
             addDomainConfiguration(domainConfiguration)
         }
         config.scrollFixList = emptyList()
-
-        config.translateSiteList.forEach { domain ->
-            val domainConfiguration = getDomainConfiguration(domain)
-            domainConfiguration.shouldTranslateSite = true
-            addDomainConfiguration(domainConfiguration)
-        }
-        config.translateSiteList = emptyList()
 
         config.whiteBackgroundList.forEach { domain ->
             val domainConfiguration = getDomainConfiguration(domain)
@@ -567,17 +558,6 @@ class BookmarkManager(private val context: Context) : KoinComponent {
         if (bookmarks.isNotEmpty()) bookmarkDao.overwrite(bookmarks)
     }
 
-    suspend fun getAllChatGptQueriesAsync(): List<ChatGptQuery> =
-        chatGptQueryDao.getAllChatGptQueriesAsync()
-
-    fun getAllChatGptQueries(): Flow<List<ChatGptQuery>> = chatGptQueryDao.getAllChatGptQueries()
-    suspend fun addChatGptQuery(chatGptQuery: ChatGptQuery) =
-        chatGptQueryDao.addChatGptQuery(chatGptQuery)
-
-    suspend fun getChatGptQueryById(id: Int): ChatGptQuery = chatGptQueryDao.getChatGptQueryById(id)
-    suspend fun deleteChatGptQuery(chatGptQuery: ChatGptQuery) =
-        chatGptQueryDao.deleteChatGptQuery(chatGptQuery)
-
     private suspend fun getDomainConfiguration(domain: String): DomainConfigurationData =
         domainConfigurationDao.getDomainConfiguration(domain)?.let {
             json.decodeFromString<DomainConfigurationData>(it.configuration)
@@ -623,51 +603,6 @@ class BookmarkManager(private val context: Context) : KoinComponent {
                 encodeDomainConfiguration(domainConfigurationData)
             )
         }
-
-    suspend fun getTranslationCache(
-        textHash: String,
-        targetLanguage: String,
-        translateApi: String,
-    ): TranslationCache? =
-        translationCacheDao.getTranslation(textHash, targetLanguage, translateApi)
-
-    suspend fun insertTranslationCache(translationCache: TranslationCache) =
-        translationCacheDao.insert(translationCache)
-
-    suspend fun getVideoTranscript(videoId: String): VideoTranscript? =
-        database.videoTranscriptDao().getTranscript(videoId)
-
-    suspend fun insertVideoTranscript(videoTranscript: VideoTranscript) =
-        database.videoTranscriptDao().insert(videoTranscript)
-
-    // -- Chat sessions (AI chat-with-web-content) --
-
-    suspend fun getAllChatSessions(): List<ChatSession> =
-        database.chatSessionDao().getAllSessions()
-
-    suspend fun getChatSessionById(id: String): ChatSession? =
-        database.chatSessionDao().getSessionById(id)
-
-    suspend fun upsertChatSession(chatSession: ChatSession) =
-        database.chatSessionDao().upsert(chatSession)
-
-    suspend fun deleteChatSession(id: String) = database.chatSessionDao().deleteById(id)
-
-    suspend fun deleteAllChatSessions() = database.chatSessionDao().deleteAll()
-
-    suspend fun refreshTranslationCacheTimestamp(
-        textHash: String,
-        targetLanguage: String,
-        translateApi: String,
-        timestamp: Long,
-    ) = translationCacheDao.refreshTimestamp(textHash, targetLanguage, translateApi, timestamp)
-
-    suspend fun cleanupTranslationCache() {
-        translationCacheDao.deleteOldCache(
-            System.currentTimeMillis() - TimeUnit.DAYS.toMillis(TRANSLATION_CACHE_EXPIRATION_DAYS)
-        )
-        translationCacheDao.trimToMaxEntries(TRANSLATION_CACHE_MAX_ENTRIES)
-    }
 
     // -- Saved Pages --
 

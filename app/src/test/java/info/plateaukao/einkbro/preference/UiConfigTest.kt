@@ -1,5 +1,10 @@
 package info.plateaukao.einkbro.preference
 
+import info.plateaukao.einkbro.view.toolbaricons.ToolbarAction.Userscript
+import info.plateaukao.einkbro.view.toolbaricons.ToolbarAction.AudioOnly
+import info.plateaukao.einkbro.view.toolbaricons.ToolbarAction.InvertColor
+import info.plateaukao.einkbro.view.toolbaricons.ToolbarAction.MoveToBackground
+import info.plateaukao.einkbro.view.toolbaricons.ToolbarAction.PageInfo
 import android.content.Context
 import info.plateaukao.einkbro.unit.ViewUnit
 import info.plateaukao.einkbro.view.statusbar.StatusbarItem
@@ -85,6 +90,18 @@ class UiConfigTest {
         val items = listOf(StatusbarItem.Battery, StatusbarItem.Time)
         config.statusbarItems = items
         assertEquals(items, config.statusbarItems)
+    }
+
+    @Test
+    fun `saved toolbars keep their actions and drop the retired ones`() {
+        // 29, 30, 40 and 41 were Google Translate and the outside AIs.
+        sp.store[UiConfig.K_READER_TOOLBAR_ICONS] = "28,29,30,31,39,40,41,42,43"
+        assertEquals(
+            listOf(PageInfo, MoveToBackground, InvertColor, AudioOnly, Userscript),
+            config.readerToolbarActions,
+        )
+        config.readerToolbarActions = listOf(MoveToBackground, Userscript)
+        assertEquals("31,43", sp.store[UiConfig.K_READER_TOOLBAR_ICONS])
     }
 
     @Test

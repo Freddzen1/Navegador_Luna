@@ -26,7 +26,7 @@ import java.util.zip.ZipOutputStream
 
 /**
  * Tests for BackupUnit's JSON (de)serialization: the bookmarks backup format
- * and the GPT settings export/import. The bookmark converters are private
+ * and its category list. The bookmark converters are private
  * top-level functions, so they are invoked through reflection rather than by
  * spinning up the full KoinComponent dependency graph.
  */
@@ -163,55 +163,5 @@ class BackupUnitJsonTest {
     @Test
     fun `getAvailableCategoryOptions returns null for legacy zip without manifest`() {
         assertNull(backupUnit.getAvailableCategoryOptions(createBackupZip(manifest = null)))
-    }
-
-    // ── GPT settings export/import ───────────────────────────────────────────
-
-    private fun invokePrivate(name: String, vararg args: Any?): Any? {
-        val method: Method = BackupUnit::class.java.declaredMethods.first { it.name == name }
-        method.isAccessible = true
-        return method.invoke(backupUnit, *args)
-    }
-
-    @Test
-    fun `gpt settings export only includes gpt keys`() {
-        fakeSp.store["sp_gpt_api_key"] = "sk-secret"
-        fakeSp.store["sp_use_openai_tts"] = true
-        fakeSp.store["K_GPT_VOICE_OPTION"] = 3
-        fakeSp.store["sp_fontSize"] = "120" // unrelated preference
-
-        val json = invokePrivate("exportGptSettings") as JSONObject
-
-        assertEquals("sk-secret", json.getString("sp_gpt_api_key"))
-        assertTrue(json.getBoolean("sp_use_openai_tts"))
-        assertEquals(3, json.getInt("K_GPT_VOICE_OPTION"))
-        assertFalse(json.has("sp_fontSize"))
-    }
-
-    @Test
-    fun `gpt settings survive an export-import round trip`() {
-        fakeSp.store["sp_gpt_api_key"] = "sk-secret"
-        fakeSp.store["sp_gemini_api_key"] = "gm-key"
-        fakeSp.store["sp_gp_model"] = "gpt-4.1"
-        fakeSp.store["sp_use_openai_tts"] = false
-        fakeSp.store["sp_enable_open_ai_stream"] = true
-        fakeSp.store["K_GPT_VOICE_OPTION"] = 2
-        fakeSp.store["sp_gpt_action_items"] = """[{"name":"A","id":"1"}]"""
-
-        val exported = invokePrivate("exportGptSettings") as JSONObject
-
-        // import into a clean preferences store
-        val originalValues = fakeSp.store.toMap()
-        fakeSp.store.clear()
-        invokePrivate("importGptSettings", exported)
-
-        assertEquals(originalValues, fakeSp.store.toMap())
-    }
-
-    @Test
-    fun `gpt settings export skips keys that are not set`() {
-        fakeSp.store["sp_gpt_api_key"] = "only-this"
-        val json = invokePrivate("exportGptSettings") as JSONObject
-        assertEquals(1, json.length())
     }
 }

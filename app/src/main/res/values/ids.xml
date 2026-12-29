@@ -5,7 +5,6 @@
     <item name="main_progress_bar" type="id" />
     <item name="main_progress_bar_vertical" type="id" />
     <item name="fab_imageButtonNav" type="id" />
-    <item name="translation_language" type="id" />
     <item name="remote_text_search" type="id" />
     <item name="external_search_close" type="id" />
     <item name="external_search_action_container" type="id" />

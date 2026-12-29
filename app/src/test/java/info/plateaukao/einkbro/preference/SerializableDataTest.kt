@@ -16,76 +16,14 @@ class SerializableDataTest {
 
     private val lenientJson = Json { ignoreUnknownKeys = true }
 
-    // ── ChatGPTActionInfo (kotlinx.serialization) ────────────────────────────
+    // ── DomainConfigurationData (kotlinx.serialization) ─────────────────────
 
     @Test
-    fun `ChatGPTActionInfo round trips through Json`() {
-        val action = ChatGPTActionInfo(
-            name = "Summarize",
-            systemMessage = "system",
-            userMessage = "user",
-            actionType = GptActionType.SelfHosted,
-            model = "llama3",
-            display = GptActionDisplay.SplitScreen,
-            scope = GptActionScope.WholePage,
-            id = "stable-id",
+    fun `site rules saved with the old translation fields still open`() {
+        val rule = lenientJson.decodeFromString<DomainConfigurationData>(
+            """{"domain":"example.com","shouldTranslateSite":true,"translationMode":"GEMINI_IN_PLACE","fontSize":120}"""
         )
-        val decoded = Json.decodeFromString<ChatGPTActionInfo>(Json.encodeToString(action))
-        assertEquals(action, decoded)
-    }
-
-    @Test
-    fun `ChatGPTActionInfo list round trips through Json`() {
-        val actions = listOf(
-            ChatGPTActionInfo(name = "A", id = "1"),
-            ChatGPTActionInfo(name = "B", actionType = GptActionType.Gemini, id = "2"),
-        )
-        val decoded = Json.decodeFromString<List<ChatGPTActionInfo>>(Json.encodeToString(actions))
-        assertEquals(actions, decoded)
-    }
-
-    @Test
-    fun `ChatGPTActionInfo decodes legacy JSON missing newer fields`() {
-        // Simulates data written by an older app version before new fields existed.
-        val decoded = lenientJson.decodeFromString<ChatGPTActionInfo>(
-            """{"name":"Old","systemMessage":"s","userMessage":"u"}"""
-        )
-        assertEquals("Old", decoded.name)
-        assertEquals(GptActionType.Default, decoded.actionType)
-        assertEquals(GptActionDisplay.Popup, decoded.display)
-        assertEquals(GptActionScope.TextSelection, decoded.scope)
-    }
-
-    @Test
-    fun `ChatGPTActionInfo decoding ignores unknown future fields`() {
-        val decoded = lenientJson.decodeFromString<ChatGPTActionInfo>(
-            """{"name":"New","someFutureField":true}"""
-        )
-        assertEquals("New", decoded.name)
-    }
-
-    @Test
-    fun `DomainConfigurationData round trips through Json with webview dark mode`() {
-        val rule = DomainConfigurationData(
-            domain = "example.com",
-            webViewDarkMode = true,
-            pageReservedOffset = "50%",
-        )
-        assertEquals(rule, Json.decodeFromString<DomainConfigurationData>(Json.encodeToString(rule)))
-    }
-
-    @Test
-    fun `Gpt enums keep stable serial names`() {
-        // These names are persisted in SharedPreferences; renaming them breaks restore.
-        assertEquals("\"Default\"", Json.encodeToString(GptActionType.Default))
-        assertEquals("\"OpenAi\"", Json.encodeToString(GptActionType.OpenAi))
-        assertEquals("\"SelfHosted\"", Json.encodeToString(GptActionType.SelfHosted))
-        assertEquals("\"Gemini\"", Json.encodeToString(GptActionType.Gemini))
-        assertEquals("\"Popup\"", Json.encodeToString(GptActionDisplay.Popup))
-        assertEquals("\"NewTab\"", Json.encodeToString(GptActionDisplay.NewTab))
-        assertEquals("\"SplitScreen\"", Json.encodeToString(GptActionDisplay.SplitScreen))
-        assertEquals("\"TextSelection\"", Json.encodeToString(GptActionScope.TextSelection))
-        assertEquals("\"WholePage\"", Json.encodeToString(GptActionScope.WholePage))
+        assertEquals(DomainConfigurationData("example.com", fontSize = 120), rule)
     }
 
     // ── SplitSearchItemInfo (kotlinx.serialization) ──────────────────────────

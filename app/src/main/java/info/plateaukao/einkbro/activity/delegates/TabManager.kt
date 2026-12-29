@@ -48,7 +48,6 @@ class TabManager(
     private val keyHandlerSetWebView: (EBWebView) -> Unit,
     private val addHistoryAction: (String, String) -> Unit,
     private val adFilterProvider: () -> AdFilter,
-    private val updateLanguageLabel: () -> Unit,
     private val isActivityForeground: () -> Boolean = {
         activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
     },
@@ -293,7 +292,6 @@ class TabManager(
         activity.runOnUiThread {
             syncFocusIndexToCurrentAlbum()
         }
-        updateLanguageLabel()
         state.cara?.refrescar()
     }
 
@@ -302,7 +300,7 @@ class TabManager(
             val removeIndex = browserContainer.indexOf(albumController)
             if (removeIndex < 0) return@closeTabConfirmation
             val wasCurrent = state.currentAlbumController === albumController
-            if (config.tab.isSaveHistoryWhenClose() && !albumController.isAIPage) {
+            if (config.tab.isSaveHistoryWhenClose()) {
                 addHistoryAction(albumController.albumTitle, albumController.albumUrl)
             }
 
@@ -372,10 +370,7 @@ class TabManager(
                 albumCallback = activity as? AlbumCallback,
                 existingAlbum = album,
                 incognito = crashed.incognito,
-            ).apply {
-                isTranslatePage = crashed.isTranslatePage
-                isAIPage = crashed.isAIPage
-            }
+            )
             browserContainer.replace(crashed, lazy)
             if (wasCurrent) {
                 state.currentAlbumController = lazy
@@ -456,7 +451,7 @@ class TabManager(
         closeTabConfirmation {
             if (config.tab.isSaveHistoryWhenClose()) {
                 browserContainer.list().forEach {
-                    if (!it.isAIPage) addHistoryAction(it.albumTitle, it.albumUrl)
+                    addHistoryAction(it.albumTitle, it.albumUrl)
                 }
             }
             albumViewModel.clearAlbums()
@@ -481,8 +476,6 @@ class TabManager(
         val previousTitles = config.tab.savedAlbumInfoList.associate { it.url to it.title }
         val albumControllers = browserContainer.list()
         val albumInfoList = albumControllers
-            .filter { !it.isTranslatePage }
-            .filter { !it.isAIPage }
             .filter { !it.albumUrl.startsWith("data") }
             .filter {
                 (it.albumUrl.isNotBlank() && it.albumUrl != BrowserUnit.URL_ABOUT_BLANK) ||

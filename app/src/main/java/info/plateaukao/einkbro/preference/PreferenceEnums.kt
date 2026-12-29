@@ -16,19 +16,6 @@ enum class FabPosition {
 }
 
 @kotlinx.serialization.Serializable
-enum class TranslationMode(val labelResId: Int) {
-    GOOGLE_URL(R.string.google_full_page),
-    GOOGLE_IN_PLACE(R.string.google_in_place),
-    TRANSLATE_BY_PARAGRAPH(R.string.translate_by_paragraph),
-    PAPAGO_TRANSLATE_BY_SCREEN(R.string.papago_translate_by_screen),
-    DEEPL_BY_PARAGRAPH(R.string.deepl_translate_by_paragraph),
-    OPENAI_BY_PARAGRAPH(R.string.openai_translate_by_paragraph),
-    GEMINI_BY_PARAGRAPH(R.string.gemini_translate_by_paragraph),
-    OPENAI_IN_PLACE(R.string.openai_in_place),
-    GEMINI_IN_PLACE(R.string.gemini_in_place),
-}
-
-@kotlinx.serialization.Serializable
 enum class FontType(val resId: Int) {
     SYSTEM_DEFAULT(R.string.system_default),
     SERIF(R.string.serif),
@@ -36,7 +23,12 @@ enum class FontType(val resId: Int) {
     CUSTOM(R.string.custom_font),
     TC_IANSUI(R.string.iansui_tc),
     JA_MINCHO(R.string.mincho_ja),
-    KO_GAMJA(R.string.gamja_flower_ko)
+    KO_GAMJA(R.string.gamja_flower_ko);
+
+    companion object {
+        /** The ones to choose from. The others came from Google Fonts and only stay so old settings still open. */
+        val choices = listOf(SYSTEM_DEFAULT, SERIF, CUSTOM)
+    }
 }
 
 enum class DarkMode {
@@ -83,16 +75,6 @@ enum class HighlightStyle(
         R.string.pink,
         R.drawable.ic_highlight_color,
     ),
-}
-
-enum class TranslationTextStyle(
-    val stringResId: Int,
-) {
-    NONE(R.string.none),
-    DASHED_BORDER(R.string.dashed_border),
-    VERTICAL_LINE(R.string.vertical_line),
-    GRAY(R.string.gray),
-    BOLD(R.string.bold),
 }
 
 enum class SaveHistoryMode {

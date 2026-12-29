@@ -5,8 +5,6 @@ import android.util.Base64
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import info.plateaukao.einkbro.preference.HighlightStyle
-import info.plateaukao.einkbro.preference.TranslationMode
-import info.plateaukao.einkbro.preference.TranslationTextStyle
 import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.unit.HelperUnit.loadAssetFile
 import java.io.IOException
@@ -152,72 +150,6 @@ class WebViewJsBridge(private val webView: WebView) {
 
     //endregion
 
-    //region Translation JS
-
-    fun clearTranslationElements() {
-        (webView as? EBWebView)?.endTranslationSession()
-        webView.evaluateJavascript(CLEAR_TRANSLATION_ELEMENTS_JS, null)
-    }
-
-    /**
-     * Inject text_node_monitor.js with the current translation-session token baked into
-     * its getTranslation call site. The token authorizes the native bridge to spend the
-     * user's translation key; it is substituted as a string literal (never assigned to a
-     * page-visible variable). Falls back to an empty token when the host isn't an
-     * EBWebView, which the native side then rejects — no translation, but no leak.
-     */
-    private fun injectTextNodeMonitor(token: String) {
-        val js = loadAssetFile("text_node_monitor.js")
-            .replace("__EINKBRO_TL_TOKEN__", token)
-        webView.evaluateJavascript(js, null)
-    }
-
-    fun translateByParagraphInPlaceReplace() {
-        val token = (webView as? EBWebView)?.beginTranslationSession() ?: ""
-        webView.evaluateJavascript("window._translateInPlace = true;", null)
-        evaluateJsFile("translate_by_paragraph.js") {
-            injectTextNodeMonitor(token)
-        }
-    }
-
-    fun translateByParagraphInPlace(translationTextStyle: TranslationTextStyle) {
-        val textBlockStyle = when (translationTextStyle) {
-            TranslationTextStyle.NONE -> TRANSLATED_P_CSS_NONE
-            TranslationTextStyle.DASHED_BORDER -> TRANSLATED_P_CSS_DASHED_BORDER
-            TranslationTextStyle.VERTICAL_LINE -> TRANSLATED_P_CSS_VERTICAL_LINE
-            TranslationTextStyle.GRAY -> TRANSLATED_P_CSS_GRAY
-            TranslationTextStyle.BOLD -> TRANSLATED_P_CSS_BOLD
-        }
-        updateCssSlot(CSS_SLOT_TRANSLATION, textBlockStyle)
-        val token = (webView as? EBWebView)?.beginTranslationSession() ?: ""
-        evaluateJsFile("translate_by_paragraph.js") {
-            injectTextNodeMonitor(token)
-        }
-    }
-
-    fun addGoogleTranslation(preferredLanguages: String) {
-        val str = injectGoogleTranslateV2Js(preferredLanguages)
-        webView.evaluateJavascript(str, null)
-        evaluateJsFile("hide_google_translate_popup.js")
-    }
-
-    private fun injectGoogleTranslateV2Js(preferredLanguages: String): String =
-        String.format(
-            INJECT_GOOGLE_TRANSLATE_V2_JS_FORMAT,
-            if (preferredLanguages.isNotEmpty()) "includedLanguages: '$preferredLanguages',"
-            else ""
-        )
-
-    fun hideTranslateContext(translationMode: TranslationMode) {
-        when (translationMode) {
-            TranslationMode.GOOGLE_URL ->
-                webView.evaluateJavascript(HIDE_GURL_TRANSLATE_CONTEXT, null)
-            else -> Unit
-        }
-    }
-
-    //endregion
-
     //region Reader Mode JS
 
     fun evaluateMozReaderModeJs(
@@ -294,14 +226,9 @@ class WebViewJsBridge(private val webView: WebView) {
         webView.evaluateJavascript(loadAssetFile("disable_reader_mode.js"), null)
     }
 
-    fun collectSmartReaderCandidates(callback: ValueCallback<String>) {
-        evaluateJsFile("smart_reader_candidates.js", false, callback)
-    }
-
-    fun replaceWithReaderModeBody(keepExtraContent: Boolean, callback: ValueCallback<String>?, excludedBlocks: List<String> = emptyList()) {
-        val exclusions = org.json.JSONArray(excludedBlocks).toString()
+    fun replaceWithReaderModeBody(keepExtraContent: Boolean, callback: ValueCallback<String>?) {
         webView.evaluateJavascript(
-            "(function() { ${replaceWithReaderModeBodyJs(keepExtraContent, exclusions)} })();",
+            "(function() { ${replaceWithReaderModeBodyJs(keepExtraContent)} })();",
             callback
         )
     }
@@ -341,7 +268,6 @@ class WebViewJsBridge(private val webView: WebView) {
         const val VIEWPORT_DEFAULT = "width=device-width"
         const val VIEWPORT_FIXED_SCALE = "width=device-width, initial-scale=1.0, minimum-scale=1.0"
         const val CSS_SLOT_HIGHLIGHT = "highlight"
-        const val CSS_SLOT_TRANSLATION = "translation"
 
         //endregion
 
@@ -355,20 +281,10 @@ class WebViewJsBridge(private val webView: WebView) {
             }
         }
 
-        private fun replaceWithReaderModeBodyJs(keepExtraContent: Boolean, exclusions: String) = """
+        private fun replaceWithReaderModeBodyJs(keepExtraContent: Boolean) = """
             ${if (keepExtraContent) "inlineCodeStyles();" else ""}
             var scopedDoc = (typeof getReadabilityScopedDocument === 'function') ? getReadabilityScopedDocument() : null;
             var documentClone = scopedDoc || document.cloneNode(true);
-            var excluded = $exclusions;
-            excluded.forEach(function(id) {
-                var node = documentClone.querySelector('[data-eb-smart-reader="' + id + '"]');
-                if (node && !node.closest('article, [role="article"]') &&
-                    !node.matches('main, [role="main"]') &&
-                    !node.querySelector('article, [role="article"], main, [role="main"]')) node.remove();
-            });
-            document.querySelectorAll('[data-eb-smart-reader]').forEach(function(node) {
-                node.removeAttribute('data-eb-smart-reader');
-            });
             var article = new Readability(documentClone, ${readabilityOptions(keepExtraContent)}).parse();
             document.innerHTMLCache = document.body.innerHTML;
 
@@ -410,33 +326,6 @@ class WebViewJsBridge(private val webView: WebView) {
         //endregion
 
         //region CSS Constants
-
-        const val NOTO_SANS_SERIF_FONT_CSS =
-            "@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400&display=swap');" +
-                    "@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400&display=swap');" +
-                    "@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@400&display=swap');" +
-                    "@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400&display=swap');" +
-                    "* {\n" +
-                    "font-family: 'Noto Serif TC', 'Noto Serif JP', 'Noto Serif KR', 'Noto Serif SC', serif !important;\n" +
-                    "}\n"
-
-        const val IANSUI_FONT_CSS =
-            "@import url('https://fonts.googleapis.com/css2?family=BIZ+UDPMincho&family=Iansui&display=swap');" +
-                    "* {\n" +
-                    "font-family: 'Iansui',serif !important;\n" +
-                    "}\n"
-
-        const val JA_MINCHO_FONT_CSS =
-            "@import url('https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400&display=swap');" +
-                    "* {\n" +
-                    "font-family: 'Shippori Mincho',serif !important;\n" +
-                    "}\n"
-
-        const val KO_GAMJA_FONT_CSS =
-            "@import url('https://fonts.googleapis.com/css2?family=Gamja+Flower:wght@400&display=swap');" +
-                    "* {\n" +
-                    "font-family: 'Gamja Flower',serif !important;\n" +
-                    "}\n"
 
         const val SERIF_FONT_CSS =
             "* {\n" +
@@ -519,119 +408,5 @@ input[type=button]: focus,input[type=submit]: focus,input[type=reset]: focus,inp
 
         //endregion
 
-        //region Translation CSS
-
-        // Every rule below is scoped to `p.translated`, never a bare `.translated`.
-        // translate_by_paragraph.js also puts a "translated" class on <body> as a state
-        // flag meaning "this page is set up for translation" — unrelated to the
-        // per-placeholder class. A bare `.translated` selector matched that flag, so the
-        // moment translation started the whole page picked up display:inline-block,
-        // padding, a forced line-height and max-width:100vw: the body grew 10px wider than
-        // the viewport and the content visibly shifted/rescaled.
-        //
-        // Padding is vertical-only for the same reason. These blocks are content-box, so
-        // any horizontal padding adds to `max-width: 100vw` and pushes a full-width
-        // translation past the viewport edge, making the page horizontally scrollable.
-        // Translated placeholders are always <p> (injectTranslateTag creates them), so
-        // the `p` prefix costs nothing and keeps the flag unstyled.
-        private const val TRANSLATED_P_CSS_NONE = """
-            .to-translate + p:not(.translated) {
-                display: none;
-            }
-            p.translated {
-                padding: 5px 0; display: inline-block; line-height: 1.5; max-width: 100vw;
-            }
-        """
-
-        private const val TRANSLATED_P_CSS_GRAY = """
-            .to-translate + p:not(.translated) {
-                display: none;
-            }
-            p.translated {
-                color: gray; padding: 5px 0; display: inline-block; max-width: 100vw; line-height: 1.5;
-            }
-        """
-
-        private const val TRANSLATED_P_CSS_BOLD = """
-            .to-translate + p:not(.translated) {
-                display: none;
-            }
-            p.translated {
-                font-weight: bold; padding: 5px 0; display: inline-block; max-width: 100vw; line-height: 1.5;
-            }
-        """
-
-        // The dashed border is the point of this style, so it keeps a horizontal inset —
-        // but as border-box, so the border and padding fit inside max-width instead of
-        // adding to it.
-        private const val TRANSLATED_P_CSS_DASHED_BORDER = """
-            .to-translate + p:not(.translated) {
-                display: none;
-            }
-            p.translated {
-                box-sizing: border-box; border: 1px dashed lightgray; padding: 5px; display: inline-block; position: relative; max-width: 100vw; line-height: 1.5;
-            }
-        """
-
-        // margin-left leaves room for the ::before bar, so max-width has to leave room for
-        // the margin too or a full-width translation overflows by exactly that 7px.
-        private const val TRANSLATED_P_CSS_VERTICAL_LINE = """
-            .to-translate + p:not(.translated) {
-                display: none;
-            }
-            p.translated {
-                padding: 2px 0; margin-left: 7px; display: inline-block; position: relative; max-width: calc(100vw - 7px); line-height: 1.5;
-            }
-            p.translated::before {
-                content: ''; display: inline-block; width: 2px; height: 90%; background-color: black; position: absolute; left: -7px;
-            }
-        """
-
-        //endregion
-
-        //region Translation JS
-
-        private const val CLEAR_TRANSLATION_ELEMENTS_JS = """
-            javascript:(function() {
-                document.body.innerHTML = document.originalInnerHTML;
-                document.body.classList.remove("translated");
-                window._translateInPlace = false;
-            })()
-        """
-
-        private const val SECOND_PART =
-            """setTimeout(
-                    function() {
-                          var css=document.createElement('style');
-                          css.type='text/css';
-                          css.charset='UTF-8';
-                          css.appendChild(document.createTextNode('.goog-te-combo, .goog-te-banner *, .goog-te-ftab *, .goog-te-menu *, .goog-te-menu2 *, .goog-te-balloon * {font-size: 8pt !important;}'));
-                          var teef=document.getElementById(':0.container');
-                          if(teef){
-                              teef.contentDocument.head.appendChild(css);
-                          }
-                    },
-                    1000);"""
-
-        private const val INJECT_GOOGLE_TRANSLATE_V2_JS_FORMAT =
-            "!function(){!function(){function e(){" +
-                    "window.setTimeout(" +
-                    "function(){window[t].showBanner(!0)},10)}" +
-                    "function n(){" +
-                    "return new google.translate.TranslateElement({" +
-                    "autoDisplay:!1,floatPosition:0,%s pageLanguage:'auto'" +
-                    "})}" +
-                    "var t=(document.documentElement.lang,'TE_7777'),o='TECB_7777';" +
-                    "if(window[t])e();" +
-                    "else if(!window.google||!google.translate||!google.translate.TranslateElement){window[o]||(window[o]=function(){window[t]=n(),e()});" +
-                    "var a=document.createElement('script');a.src='https://translate.google.com/translate_a/element.js?cb='+encodeURIComponent(o)+'&client=tee',document.getElementsByTagName('head')[0].appendChild(a);$SECOND_PART}}()}();"
-
-        private const val HIDE_GURL_TRANSLATE_CONTEXT = """
-            javascript:(function() {
-                document.querySelector('#gt-nvframe').style = "height:0px";
-            })()
-            """
-
-        //endregion
     }
 }

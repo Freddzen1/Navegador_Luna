@@ -66,15 +66,6 @@ class ListSettingWithStrResIdItem(
     override val span: Int = 1,
 ) : SettingItemInterface
 
-class ListSettingWithClassItem<T>(
-    override val titleResId: Int,
-    override val iconId: Int = 0,
-    override val summaryResId: Int = 0,
-    var config: KMutableProperty0<String>,
-    val options: List<String>,
-    override val span: Int = 1,
-) : SettingItemInterface
-
 class GestureActionSettingItem(
     override val titleResId: Int,
     override val iconId: Int = 0,

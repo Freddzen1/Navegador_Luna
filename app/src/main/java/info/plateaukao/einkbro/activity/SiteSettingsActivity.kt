@@ -80,7 +80,6 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent {
                         globalAdBlock = config.browser.adBlock && !adBlock.isWhite(url),
                         globalCookies = config.browser.cookies || cookie.isWhite(url),
                         globalImages = config.browser.enableImages,
-                        globalTranslationMode = config.translation.translationMode,
                         globalPageReservedOffset = config.touch.pageReservedOffsetInString,
                         onEditText = { title, initial, onResult ->
                             TextEditorDialogFragment(title, initial, onResult)

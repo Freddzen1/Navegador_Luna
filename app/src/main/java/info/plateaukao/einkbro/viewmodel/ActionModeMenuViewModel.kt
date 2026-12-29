@@ -15,8 +15,6 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.preference.ConfigManager
-import info.plateaukao.einkbro.preference.GptActionScope
-import info.plateaukao.einkbro.preference.GptActionType
 import info.plateaukao.einkbro.preference.HighlightStyle
 import info.plateaukao.einkbro.unit.ShareUtil
 import info.plateaukao.einkbro.view.data.MenuInfo
@@ -59,12 +57,12 @@ class ActionModeMenuViewModel(
 
     fun updateMenuInfos(
         context: Context,
-        translationViewModel: TranslationViewModel,
+        withLuna: Boolean,
     ) {
         menuInfos.value = getAllProcessTextMenuInfos(
             context,
             context.packageManager,
-            translationViewModel,
+            withLuna,
         )
     }
 
@@ -94,7 +92,7 @@ class ActionModeMenuViewModel(
     private fun getAllProcessTextMenuInfos(
         context: Context,
         packageManager: PackageManager,
-        translationViewModel: TranslationViewModel,
+        withLuna: Boolean,
     ): List<MenuInfo> {
         val intent = Intent(Intent.ACTION_PROCESS_TEXT).apply {
             type = "text/plain"
@@ -112,51 +110,16 @@ class ActionModeMenuViewModel(
                 action = { _actionModeMenuState.value = ActionModeMenuState.ReadFromHere }
             )
         )
-        if (configManager.ai.imageApiKey.isNotEmpty()) {
-        }
-        menuInfos.add(
-            0,
-            MenuInfo(
-                context.getString(R.string.google_translate),
-                drawable = ContextCompat.getDrawable(context, R.drawable.ic_translate_google),
-                action = { _actionModeMenuState.value = ActionModeMenuState.GoogleTranslate }
-            )
-        )
-        if (configManager.ai.imageApiKey.isNotBlank()) {
+        if (withLuna) {
             menuInfos.add(
                 0,
                 MenuInfo(
-                    context.getString(R.string.deepl_translate),
+                    context.getString(R.string.translate),
                     drawable = ContextCompat.getDrawable(context, R.drawable.ic_translate),
-                    action = { _actionModeMenuState.value = ActionModeMenuState.DeeplTranslate }
+                    action = { _actionModeMenuState.value = ActionModeMenuState.Translate }
                 )
             )
         }
-        if (configManager.ai.gptActionList.isNotEmpty()) {
-            configManager.ai.gptActionList.forEachIndexed { index, actionInfo ->
-                if (actionInfo.scope != GptActionScope.TextSelection) return@forEachIndexed
-
-                val actionType = actionInfo.actionType.takeIf { it != GptActionType.Default }
-                    ?: configManager.ai.getDefaultActionType()
-
-                val iconRes = when (actionType) {
-                    GptActionType.OpenAi -> R.drawable.ic_chat_gpt
-                    GptActionType.SelfHosted -> R.drawable.ic_ollama
-                    GptActionType.Gemini -> R.drawable.ic_gemini
-                    else -> R.drawable.ic_chat_gpt
-                }
-                menuInfos.add(
-                    0 + index,
-                    MenuInfo(
-                        actionInfo.name,
-                        action = { _actionModeMenuState.value = ActionModeMenuState.Gpt(index) },
-                        longClickAction = { translationViewModel.showEditGptActionDialog(index) },
-                        cornerDrawable = ContextCompat.getDrawable(context, iconRes),
-                    )
-                )
-            }
-        }
-
         menuInfos.add(
             0,
             MenuInfo(
@@ -236,9 +199,7 @@ class ActionModeMenuViewModel(
 
 sealed class ActionModeMenuState {
     data object Idle : ActionModeMenuState()
-    class Gpt(val gptActionIndex: Int) : ActionModeMenuState()
-    data object GoogleTranslate : ActionModeMenuState()
-    data object DeeplTranslate : ActionModeMenuState()
+    data object Translate : ActionModeMenuState()
     data object ReadFromHere: ActionModeMenuState()
     class SplitSearch(val stringFormat: String) : ActionModeMenuState()
     class Tts(val text: String) : ActionModeMenuState()

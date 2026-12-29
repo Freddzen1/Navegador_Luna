@@ -33,7 +33,6 @@ class MenuActionHandler(
 
     fun handleLongClick(menuItemType: MenuItemType) =
         when (menuItemType) {
-            MenuItemType.Translate -> dispatch(BrowserAction.ShowTranslationConfigDialog(true))
             MenuItemType.ReceiveData -> dispatch(BrowserAction.ToggleReceiveTextSearch)
             MenuItemType.SendLink -> dispatch(BrowserAction.ToggleTextSearch)
             MenuItemType.ShareLink -> dispatch(BrowserAction.ShareLinkLongPress)
@@ -107,7 +106,6 @@ class MenuActionHandler(
             MenuItemType.SaveMht -> dispatch(BrowserAction.SaveWebArchive)
             MenuItemType.Settings -> IntentUnit.gotoSettings(activity)
 
-            MenuItemType.PageAiActions -> dispatch(BrowserAction.ShowPageAiActionMenu)
             MenuItemType.Instapaper -> dispatch(BrowserAction.AddToInstapaper)
             MenuItemType.AudioOnly -> ebWebView.toggleAudioOnlyMode()
             MenuItemType.SiteSettings -> dispatch(BrowserAction.ShowSiteSettingsDialog)

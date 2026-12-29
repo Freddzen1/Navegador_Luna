@@ -727,35 +727,6 @@ fun ListSettingWithStringItemUi(
 }
 
 @Composable
-fun <T> ListSettingWithClassItemUi(
-    setting: ListSettingWithClassItem<T>,
-    dialogManager: DialogManager,
-    showBorder: Boolean = false,
-    modifier: Modifier = Modifier,
-) {
-    val configString = setting.config.get()
-    var currentValueString = remember(setting) { mutableStateOf(configString) }
-    val coroutineScope = rememberCoroutineScope()
-    SettingItemUi(
-        setting = setting,
-        extraTitlePostfix = ": ${currentValueString.value}",
-        showBorder = showBorder,
-        modifier = modifier,
-    ) {
-        coroutineScope.launch {
-            val selectedIndex = dialogManager.getSelectedOptionWithString(
-                setting.titleResId,
-                setting.options,
-                setting.options.indexOf(configString)
-            ) ?: return@launch
-            val selectedValue = setting.options[selectedIndex]
-            setting.config.set(selectedValue)
-            currentValueString.value = selectedValue
-        }
-    }
-}
-
-@Composable
 fun SearchSettingScreen(
     query: String,
     allSettings: List<Pair<Int, SettingItemInterface>>,
@@ -986,13 +957,6 @@ private fun SettingItemCell(
         )
 
         is ListSettingWithStrResIdItem -> ListSettingWithStringItemUi(
-            setting,
-            dialogManager,
-            showBorder,
-            modifier,
-        )
-
-        is ListSettingWithClassItem<*> -> ListSettingWithClassItemUi(
             setting,
             dialogManager,
             showBorder,

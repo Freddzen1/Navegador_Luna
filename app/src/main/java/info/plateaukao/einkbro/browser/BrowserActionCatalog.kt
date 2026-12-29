@@ -104,15 +104,6 @@ object BrowserActionCatalog {
             ),
         ),
         BrowserActionCategory(
-            R.string.action_category_ai,
-            listOf(
-                BrowserActionEntry(BrowserAction.SummarizeContent, R.string.action_summarize_content),
-                BrowserActionEntry(BrowserAction.ChatWithWeb(), R.string.chat_with_web),
-                BrowserActionEntry(BrowserAction.ShowPageAiActionMenu, R.string.page_ai),
-                BrowserActionEntry(BrowserAction.ShowTaskMenu, R.string.task_menu_title),
-            ),
-        ),
-        BrowserActionCategory(
             R.string.action_category_file,
             listOf(
                 BrowserActionEntry(BrowserAction.ShowEpubDialog, R.string.menu_save_epub),

@@ -4,7 +4,6 @@ import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.activity.SettingRoute.About
 import info.plateaukao.einkbro.activity.SettingRoute.Backup
 import info.plateaukao.einkbro.activity.SettingRoute.Behavior
-import info.plateaukao.einkbro.activity.SettingRoute.ChatGPT
 import info.plateaukao.einkbro.activity.SettingRoute.DataControl
 import info.plateaukao.einkbro.activity.SettingRoute.Gesture
 import info.plateaukao.einkbro.activity.SettingRoute.Misc
@@ -61,11 +60,6 @@ fun buildMainSettingItems(): List<SettingItemInterface> = listOf(
         R.string.misc,
         R.drawable.icon_dots,
         destination = Misc
-    ),
-    NavigateSettingItem(
-        R.string.setting_title_chat_gpt,
-        R.drawable.ic_chat_gpt,
-        destination = ChatGPT
     ),
     LinkSettingItem.Manual,
     VersionSettingItem(

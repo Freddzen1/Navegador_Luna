@@ -2,12 +2,10 @@ package info.plateaukao.einkbro.view.toolbaricons
 
 import androidx.compose.material.icons.Icons
 import info.plateaukao.einkbro.view.compose.icons.automirrored.outlined.Article
-import info.plateaukao.einkbro.view.compose.icons.automirrored.outlined.Chat
 import info.plateaukao.einkbro.view.compose.icons.automirrored.outlined.ChromeReaderMode
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import info.plateaukao.einkbro.view.compose.icons.automirrored.outlined.RotateRight
-import info.plateaukao.einkbro.view.compose.icons.automirrored.outlined.Segment
 import info.plateaukao.einkbro.view.compose.icons.automirrored.outlined.Toc
 import info.plateaukao.einkbro.view.compose.icons.outlined.AccessTime
 import info.plateaukao.einkbro.view.compose.icons.outlined.Bookmarks
@@ -18,7 +16,6 @@ import info.plateaukao.einkbro.view.compose.icons.outlined.Extension
 import info.plateaukao.einkbro.view.compose.icons.outlined.FolderCopy
 import info.plateaukao.einkbro.view.compose.icons.outlined.FormatSize
 import info.plateaukao.einkbro.view.compose.icons.outlined.Fullscreen
-import info.plateaukao.einkbro.view.compose.icons.outlined.GTranslate
 import androidx.compose.material.icons.outlined.Info
 import info.plateaukao.einkbro.view.compose.icons.outlined.InvertColors
 import info.plateaukao.einkbro.view.compose.icons.outlined.LibraryAdd
@@ -115,14 +112,6 @@ enum class ToolbarAction(
         )
     ),
     PageInfo(iconResId = R.drawable.ic_page_count, titleResId = R.string.page_count),
-    GoogleInPlace(
-        imageVector = Icons.Outlined.GTranslate,
-        titleResId = R.string.google_in_place
-    ),
-    TranslateByParagraph(
-        imageVector = Icons.AutoMirrored.Outlined.Segment,
-        titleResId = R.string.inter_translate
-    ),
     MoveToBackground(
         imageVector = Icons.Outlined.Minimize,
         titleResId = R.string.move_to_background
@@ -169,14 +158,6 @@ enum class ToolbarAction(
         imageVector = Icons.Outlined.InvertColors,
         titleResId = R.string.menu_invert_color,
     ),
-    ChatWithWeb(
-        imageVector = Icons.AutoMirrored.Outlined.Chat,
-        titleResId = R.string.chat_with_web,
-    ),
-    PageAi(
-        iconResId = R.drawable.ic_robot,
-        titleResId = R.string.page_ai,
-    ),
     AudioOnly(
         iconResId = R.drawable.ic_audio_only_off,
         titleResId = R.string.audio_only_mode,
@@ -186,7 +167,7 @@ enum class ToolbarAction(
             R.drawable.ic_audio_only_off
         )
     ),
-    // New entries must be appended: ordinals are persisted in toolbar configs.
+    // New entries must be appended: their numbers are persisted in toolbar configs.
     Userscript(
         imageVector = Icons.Outlined.Extension,
         titleResId = R.string.setting_title_userscripts,
@@ -194,7 +175,14 @@ enum class ToolbarAction(
 
 
     companion object {
-        fun fromOrdinal(value: Int) = entries[value]
+        // Numbers of the actions that called outside AIs or Google Translate. They stay
+        // empty so that the toolbars already saved keep meaning the same.
+        private val retired = setOf(29, 30, 40, 41)
+        private val numbers = generateSequence(0) { it + 1 }.filter { it !in retired }.take(entries.size).toList()
+
+        /** The action saved under that number, or null if it no longer exists. */
+        fun fromNumber(value: Int): ToolbarAction? = entries.getOrNull(numbers.indexOf(value))
+
         val defaultActionsForPhone: List<ToolbarAction> = listOf(
             NewTab,
             Touch,
@@ -229,6 +217,9 @@ enum class ToolbarAction(
             CloseTab,
         )
     }
+
+    /** What toolbar settings store. */
+    val number: Int get() = numbers[ordinal]
 
     fun getCurrentResId(state: Boolean): Int =
         if (iconActiveInfo.isActivable) {

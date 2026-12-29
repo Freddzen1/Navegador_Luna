@@ -56,7 +56,6 @@ import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.activity.SettingRoute.About
 import info.plateaukao.einkbro.activity.SettingRoute.Backup
 import info.plateaukao.einkbro.activity.SettingRoute.Behavior
-import info.plateaukao.einkbro.activity.SettingRoute.ChatGPT
 import info.plateaukao.einkbro.activity.SettingRoute.DataControl
 import info.plateaukao.einkbro.activity.SettingRoute.Gesture
 import info.plateaukao.einkbro.activity.SettingRoute.Main
@@ -67,8 +66,6 @@ import info.plateaukao.einkbro.activity.SettingRoute.Toolbar
 import info.plateaukao.einkbro.activity.SettingRoute.Ui
 import info.plateaukao.einkbro.activity.SettingRoute.UserAgent
 import info.plateaukao.einkbro.activity.SettingRoute.valueOf
-import info.plateaukao.einkbro.data.remote.DriveReauthRequiredException
-import info.plateaukao.einkbro.data.remote.GoogleDriveRepository
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.setting.DividerSettingItem
 import info.plateaukao.einkbro.setting.GesturePickerScreen
@@ -80,10 +77,6 @@ import info.plateaukao.einkbro.setting.screens.SettingScreenDeps
 import info.plateaukao.einkbro.setting.screens.buildAboutSettingItems
 import info.plateaukao.einkbro.setting.screens.buildBackupSettingItems
 import info.plateaukao.einkbro.setting.screens.buildBehaviorSettingItems
-import info.plateaukao.einkbro.setting.screens.buildChatGptSettingItems
-import info.plateaukao.einkbro.setting.screens.buildGptGeminiSettingItems
-import info.plateaukao.einkbro.setting.screens.buildGptOpenAiSettingItems
-import info.plateaukao.einkbro.setting.screens.buildGptSelfHostedSettingItems
 import info.plateaukao.einkbro.setting.screens.buildClearDataSettingItems
 import info.plateaukao.einkbro.setting.screens.buildGestureSettingItems
 import info.plateaukao.einkbro.setting.screens.buildMainSettingItems
@@ -98,7 +91,6 @@ import info.plateaukao.einkbro.unit.BackupUnit
 import info.plateaukao.einkbro.unit.disablePendingTransitions
 import info.plateaukao.einkbro.unit.LocaleManager
 import info.plateaukao.einkbro.unit.ShareUtil
-import info.plateaukao.einkbro.view.EBToast
 import info.plateaukao.einkbro.view.compose.MyTheme
 import info.plateaukao.einkbro.view.compose.SystemBarIconsForBlackTopBar
 import info.plateaukao.einkbro.view.compose.scaffoldEdgeToEdgePadding
@@ -107,14 +99,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
-import java.text.SimpleDateFormat
-import java.util.Locale
-import java.util.TimeZone
 import info.plateaukao.einkbro.view.compose.onTopBar
 
 class SettingActivity : FragmentActivity(), BackupOps {
     private val config: ConfigManager by inject()
-    private val driveRepository: GoogleDriveRepository by inject()
     private val dialogManager: DialogManager by lazy { DialogManager(this) }
     private val backupUnit: BackupUnit by lazy { BackupUnit(this) }
 
@@ -270,18 +258,6 @@ class SettingActivity : FragmentActivity(), BackupOps {
                         composable(Misc.name) {
                             SettingScreen(navController, miscSettingItems, dialogManager, action, 1)
                         }
-                        composable(ChatGPT.name) {
-                            SettingScreen(navController, chatGptSettingItems, dialogManager, action, 1)
-                        }
-                        composable(SettingRoute.GptOpenAi.name) {
-                            SettingScreen(navController, gptOpenAiSettingItems, dialogManager, action, 1)
-                        }
-                        composable(SettingRoute.GptSelfHosted.name) {
-                            SettingScreen(navController, gptSelfHostedSettingItems, dialogManager, action, 1)
-                        }
-                        composable(SettingRoute.GptGemini.name) {
-                            SettingScreen(navController, gptGeminiSettingItems, dialogManager, action, 1)
-                        }
                         composable(Search.name) {
                             SettingScreen(navController, searchSettingItems, dialogManager, action, 1)
                         }
@@ -399,116 +375,6 @@ class SettingActivity : FragmentActivity(), BackupOps {
         }
     }
 
-    override fun syncWithGoogleDrive() {
-        if (!driveRepository.isConfigured) {
-            EBToast.show(this, R.string.drive_not_configured)
-            return
-        }
-        if (driveRepository.email == null) {
-            startDriveSignIn()
-        } else {
-            showDriveSyncDialog()
-        }
-    }
-
-    /** Open the Google consent page as a normal browser tab; EBWebViewClient
-     *  intercepts the custom-scheme redirect and returns here on success. */
-    private fun startDriveSignIn() = handleLink(driveRepository.beginAuth())
-
-    /** Run a Drive operation; on an expired/revoked session restart sign-in,
-     *  on any other failure show a generic error toast. */
-    private fun launchDriveOp(block: suspend () -> Unit) {
-        lifecycleScope.launch {
-            try {
-                block()
-            } catch (e: DriveReauthRequiredException) {
-                startDriveSignIn()
-            } catch (e: Exception) {
-                EBToast.show(this@SettingActivity, R.string.toast_error)
-            }
-        }
-    }
-
-    private fun showDriveSyncDialog() = launchDriveOp {
-        val remote = driveRepository.getRemoteBackup()
-
-        val options = mutableListOf<Pair<String, () -> Unit>>(
-            getString(R.string.drive_upload_backup) to { uploadBackupToDrive(remote?.id) }
-        )
-        if (remote != null) {
-            options += getString(
-                R.string.drive_restore_backup, formatDriveTime(remote.modifiedTime)
-            ) to { restoreBackupFromDrive(remote.id) }
-        }
-        options += getString(R.string.drive_sign_out, driveRepository.email.orEmpty()) to {
-            driveRepository.signOut()
-        }
-
-        val selected = dialogManager.getSelectedOptionWithString(
-            R.string.setting_title_gdrive_sync, options.map { it.first }, -1
-        ) ?: return@launchDriveOp
-        options[selected].second()
-    }
-
-    private fun uploadBackupToDrive(existingId: String?) = launchDriveOp {
-        val tempFile = withContext(Dispatchers.IO) {
-            // Same category set the backup dialog offers, so empty optional
-            // categories (transcripts, chat sessions) aren't advertised in the
-            // manifest of a Drive backup either.
-            val categories = backupUnit.getBackupCategoryOptions().map { it.first }.toSet()
-            backupUnit.backupToTempFile(categories, "drive_upload.zip")
-        }
-        if (tempFile == null) {
-            EBToast.show(this@SettingActivity, R.string.toast_error)
-            return@launchDriveOp
-        }
-        try {
-            driveRepository.uploadBackup(tempFile, existingId)
-            EBToast.show(this@SettingActivity, R.string.toast_backup_successful)
-        } finally {
-            tempFile.delete()
-        }
-    }
-
-    private fun restoreBackupFromDrive(fileId: String) = launchDriveOp {
-        val tempFile = java.io.File(cacheDir, "drive_restore.zip")
-        try {
-            driveRepository.downloadBackup(fileId, tempFile)
-            val options = withContext(Dispatchers.IO) {
-                backupUnit.getAvailableCategoryOptions(tempFile)
-            }
-            if (options.isNullOrEmpty()) {
-                EBToast.show(this@SettingActivity, R.string.toast_error)
-                tempFile.delete()
-                return@launchDriveOp
-            }
-            dialogManager.showRestoreCategoryDialog(options) { selected ->
-                lifecycleScope.launch {
-                    if (backupUnit.restoreBackupData(tempFile, selected)) {
-                        dialogManager.showRestartConfirmDialog()
-                    }
-                    tempFile.delete()
-                }
-            }
-        } catch (e: Exception) {
-            tempFile.delete()
-            throw e
-        }
-    }
-
-    /** Drive's RFC3339 modifiedTime (UTC) as a local "yyyy-MM-dd HH:mm". */
-    private fun formatDriveTime(modifiedTime: String?): String {
-        modifiedTime ?: return ""
-        return try {
-            val parser = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
-                .apply { timeZone = TimeZone.getTimeZone("UTC") }
-            val date = parser.parse(modifiedTime.substringBefore(".").removeSuffix("Z"))
-            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(date!!)
-        } catch (e: Exception) {
-            modifiedTime
-        }
-    }
-
     private fun handleLink(url: String) {
         startActivity(
             Intent(this, BrowserActivity::class.java).apply {
@@ -531,10 +397,6 @@ class SettingActivity : FragmentActivity(), BackupOps {
             DataControl.titleId to clearDataSettingItems,
             StartControl.titleId to startSettingItems,
             Misc.titleId to miscSettingItems,
-            ChatGPT.titleId to chatGptSettingItems,
-            SettingRoute.GptOpenAi.titleId to gptOpenAiSettingItems,
-            SettingRoute.GptSelfHosted.titleId to gptSelfHostedSettingItems,
-            SettingRoute.GptGemini.titleId to gptGeminiSettingItems,
             UserAgent.titleId to userAgentSettingItems,
         ).flatMap { (categoryResId, items) ->
             items.filter { it !is DividerSettingItem }
@@ -554,10 +416,6 @@ class SettingActivity : FragmentActivity(), BackupOps {
     private val clearDataSettingItems = buildClearDataSettingItems(deps)
     private val miscSettingItems = buildMiscSettingItems(deps)
     private val userAgentSettingItems = buildUserAgentSettingItems(deps)
-    private val chatGptSettingItems = buildChatGptSettingItems(deps)
-    private val gptOpenAiSettingItems = buildGptOpenAiSettingItems(deps)
-    private val gptSelfHostedSettingItems = buildGptSelfHostedSettingItems(deps)
-    private val gptGeminiSettingItems = buildGptGeminiSettingItems(deps)
     private val startSettingItems = buildStartSettingItems(deps)
 
     @Suppress("DEPRECATION")
@@ -594,10 +452,6 @@ enum class SettingRoute(@StringRes val titleId: Int) {
     UserAgent(R.string.setting_title_userAgent),
     Search(R.string.setting_title_search),
     About(R.string.title_about),
-    ChatGPT(R.string.setting_title_chat_gpt),
-    GptOpenAi(R.string.openai),
-    GptSelfHosted(R.string.openai_compatible_server),
-    GptGemini(R.string.google_gemini),
     Misc(R.string.misc),
     GesturePicker(R.string.setting_gestures);
 }

@@ -44,10 +44,8 @@ import info.plateaukao.einkbro.view.compose.icons.outlined.Image
 import info.plateaukao.einkbro.view.compose.icons.outlined.InvertColors
 import info.plateaukao.einkbro.view.compose.icons.outlined.InvertColorsOff
 import info.plateaukao.einkbro.view.compose.icons.outlined.Remove
-import info.plateaukao.einkbro.view.compose.icons.outlined.Translate
 import info.plateaukao.einkbro.view.compose.icons.twotone.Cookie
 import info.plateaukao.einkbro.view.compose.icons.twotone.Copyright
-import info.plateaukao.einkbro.view.compose.icons.twotone.Translate
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,7 +74,6 @@ import info.plateaukao.einkbro.database.DomainConfigurationData
 import info.plateaukao.einkbro.database.SiteRuleKey
 import info.plateaukao.einkbro.preference.DomainConfigManager
 import info.plateaukao.einkbro.preference.FontType
-import info.plateaukao.einkbro.preference.TranslationMode
 import org.koin.core.component.inject
 
 const val DEFAULT_DESKTOP_VIEWPORT_WIDTH = 1280
@@ -117,7 +114,6 @@ class SiteSettingsDialogFragment(
             globalAdBlock = config.browser.adBlock && !adBlock.isWhite(url),
             globalCookies = config.browser.cookies || cookie.isWhite(url),
             globalImages = config.browser.enableImages,
-            globalTranslationMode = config.translation.translationMode,
             globalPageReservedOffset = config.touch.pageReservedOffsetInString,
             onEditText = { title, initial, onResult ->
                 TextEditorDialogFragment(title, initial, onResult)
@@ -162,7 +158,6 @@ fun SiteSettingsContent(
     globalAdBlock: Boolean,
     globalCookies: Boolean,
     globalImages: Boolean,
-    globalTranslationMode: TranslationMode,
     globalPageReservedOffset: String,
     onEditText: (title: String, initial: String, onResult: (String) -> Unit) -> Unit,
     onSave: (DomainConfigurationData) -> Unit,
@@ -208,8 +203,6 @@ fun SiteSettingsContent(
     val hintAdBlock = hintFor { it.enableAdBlock }
     val hintCookies = hintFor { it.enableCookies }
     val hintImages = hintFor { it.enableImages }
-    val hintTranslateSite = hintFor { it.shouldTranslateSite }
-    val hintTranslationMode = hintFor { it.translationMode }
     val hintPageReservedOffset = hintFor { it.pageReservedOffset?.takeIf { value -> value.isNotBlank() } }
 
     var fontSize by remember(selectedKey) { mutableStateOf(rule.fontSize) }
@@ -226,8 +219,6 @@ fun SiteSettingsContent(
     var adBlock by remember(selectedKey) { mutableStateOf(rule.enableAdBlock) }
     var cookies by remember(selectedKey) { mutableStateOf(rule.enableCookies) }
     var images by remember(selectedKey) { mutableStateOf(rule.enableImages) }
-    var translateSite by remember(selectedKey) { mutableStateOf(rule.shouldTranslateSite) }
-    var translationMode by remember(selectedKey) { mutableStateOf(rule.translationMode) }
     var pageReservedOffset by remember(selectedKey) { mutableStateOf(rule.pageReservedOffset) }
     var customCss by remember(selectedKey) { mutableStateOf(rule.customCss.orEmpty()) }
     var customCssEnabled by remember(selectedKey) { mutableStateOf(rule.customCssEnabled) }
@@ -249,8 +240,6 @@ fun SiteSettingsContent(
         enableAdBlock = adBlock,
         enableCookies = cookies,
         enableImages = images,
-        shouldTranslateSite = translateSite,
-        translationMode = translationMode,
         pageReservedOffset = pageReservedOffset?.ifBlank { null },
         customCss = customCss.ifBlank { null },
         postLoadJavascript = postLoadJs.ifBlank { null },
@@ -275,8 +264,6 @@ fun SiteSettingsContent(
     val fbAdBlock = inherited.enableAdBlock ?: globalAdBlock
     val fbCookies = inherited.enableCookies ?: globalCookies
     val fbImages = inherited.enableImages ?: globalImages
-    val fbTranslateSite = inherited.shouldTranslateSite ?: false
-    val fbTranslationMode = inherited.translationMode ?: globalTranslationMode
     val fbPageReservedOffset = inherited.pageReservedOffset ?: globalPageReservedOffset
 
     Column(
@@ -321,7 +308,7 @@ fun SiteSettingsContent(
                 label = stringResource(R.string.font_type),
                 value = fontType,
                 globalValue = fbFontType,
-                options = FontType.entries,
+                options = FontType.choices,
                 optionLabel = { stringResource(it.resId) },
                 fallbackHint = hintFontType,
                 onValueChange = { fontType = it },
@@ -481,29 +468,6 @@ fun SiteSettingsContent(
                 onValueChange = { images = it },
             )
 
-            SectionHeader(stringResource(R.string.action_category_translation))
-
-            // Translation: auto-translate toggle on its own row, mode dropdown nested below
-            NullableBooleanRow(
-                label = stringResource(R.string.action_category_translation),
-                value = translateSite,
-                globalValue = fbTranslateSite,
-                defaultOnActivate = true,
-                onIcon = Icons.TwoTone.Translate,
-                offIcon = Icons.Outlined.Translate,
-                fallbackHint = hintTranslateSite,
-                onValueChange = { translateSite = it },
-            )
-            NestedNullableDropdown(
-                value = translationMode,
-                globalValue = fbTranslationMode,
-                options = TranslationMode.entries,
-                optionLabel = { stringResource(it.labelResId) },
-                enabled = (translateSite ?: fbTranslateSite),
-                hint = hintTranslationMode,
-                onValueChange = { translationMode = it },
-            )
-
             SectionHeader(stringResource(R.string.setting_section_advanced))
 
             val cssLabel = stringResource(R.string.site_custom_css)
@@ -566,7 +530,6 @@ fun SiteSettingsContent(
                         fontBoldness = null; desktopMode = null; viewportWidth = null; javascript = null
                         adBlock = null; cookies = null
                         whiteBackground = null; invertColor = null
-                        translateSite = null; translationMode = null
                         pageReservedOffset = null
                         customCss = ""; postLoadJs = ""
                         customCssEnabled = true; postLoadJsEnabled = true
@@ -899,79 +862,6 @@ private fun StateIcon(
             modifier = iconModifier,
             tint = tint,
         )
-    }
-}
-
-/**
- * Nullable enum dropdown nested under a parent row (translation mode under
- * auto-translate). Same checkbox-plus-control pattern as NestedNullableIntStepper.
- */
-@Composable
-private fun <T> NestedNullableDropdown(
-    value: T?,
-    globalValue: T,
-    options: List<T>,
-    optionLabel: @Composable (T) -> String,
-    enabled: Boolean,
-    hint: String,
-    onValueChange: (T?) -> Unit,
-) {
-    val hasOverride = value != null
-    val effectiveValue = value ?: globalValue
-    var expanded by remember { mutableStateOf(false) }
-    val color = if (enabled && hasOverride) MaterialTheme.colors.onBackground
-        else MaterialTheme.colors.onBackground.copy(alpha = 0.55f)
-
-    NestedRail(enabled = enabled) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ThemedCheckbox(
-                checked = hasOverride,
-                onCheckedChange = { checked ->
-                    if (enabled) onValueChange(if (checked) effectiveValue else null)
-                },
-                enabled = enabled,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.translation_mode),
-                    fontSize = 13.sp,
-                    color = color,
-                )
-                if (!hasOverride) {
-                    Text(
-                        text = hint,
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colors.onBackground.copy(alpha = 0.45f),
-                    )
-                }
-            }
-            OutlinedButton(
-                border = themedButtonBorder(),
-                shape = themedItemShape(),
-                onClick = { if (enabled && hasOverride) expanded = true },
-                enabled = enabled && hasOverride,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
-            ) {
-                Text(optionLabel(effectiveValue), fontSize = 12.sp)
-                DropdownMenu(
-                    modifier = Modifier.ebItemFrame(paintBackground = true),
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false },
-                ) {
-                    options.forEach { option ->
-                        DropdownMenuItem(onClick = {
-                            onValueChange(option)
-                            expanded = false
-                        }) {
-                            Text(optionLabel(option))
-                        }
-                    }
-                }
-            }
-        }
     }
 }
 

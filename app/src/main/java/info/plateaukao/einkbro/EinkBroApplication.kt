@@ -14,7 +14,6 @@ import info.plateaukao.einkbro.database.RecordRepository
 import info.plateaukao.einkbro.luna.ListasDeAnuncios
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.search.suggestion.SearchSuggestionViewModel
-import info.plateaukao.einkbro.data.remote.GoogleDriveRepository
 import info.plateaukao.einkbro.data.remote.InstapaperRepository
 import info.plateaukao.einkbro.data.remote.SharedHttpClient
 import info.plateaukao.einkbro.service.TtsManager
@@ -30,12 +29,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import info.plateaukao.einkbro.viewmodel.ActionModeMenuViewModel
 import info.plateaukao.einkbro.viewmodel.ExternalSearchViewModel
-import info.plateaukao.einkbro.viewmodel.GptQueryViewModel
 import info.plateaukao.einkbro.viewmodel.HighlightViewModel
 import info.plateaukao.einkbro.viewmodel.InstapaperViewModel
 import info.plateaukao.einkbro.viewmodel.RemoteConnViewModel
 import info.plateaukao.einkbro.viewmodel.SavedPageViewModel
-import info.plateaukao.einkbro.viewmodel.TranslationViewModel
 import info.plateaukao.einkbro.viewmodel.TtsViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -76,15 +73,12 @@ class EinkBroApplication : Application() {
         single { TtsNotificationManager(androidContext()) }
         single { WebSpeechHandler(androidContext()) }
         single { InstapaperRepository(get()) }
-        single { GoogleDriveRepository(get()) }
         single { SearchSuggestionViewModel() }
-        viewModel { TranslationViewModel(get(), get()) }
         viewModel { TtsViewModel(get(), get(), get()) }
         viewModel { ActionModeMenuViewModel(get()) }
         viewModel { ExternalSearchViewModel(get()) }
         viewModel { RemoteConnViewModel(get()) }
         viewModel { InstapaperViewModel(get()) }
-        viewModel { GptQueryViewModel(get()) }
         viewModel { HighlightViewModel(get()) }
         viewModel { SavedPageViewModel(get()) }
     }
@@ -96,7 +90,7 @@ class EinkBroApplication : Application() {
             androidContext(this@EinkBroApplication)
             modules(myModule)
         }
-
+        config.forgetOutsideAis()
 
         UiThemeState.current.value = config.display.uiTheme
         UiThemeState.darkMode.value = config.display.darkMode

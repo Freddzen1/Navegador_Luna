@@ -491,27 +491,10 @@ class DialogManager(
                 ?: name
         }.toTypedArray()
         val checked = BooleanArray(categories.size) { true }
-        val allPrefsIndex = categories.indexOf(BackupCategory.ALL_PREFERENCES)
-        val gptIndex = categories.indexOf(BackupCategory.GPT_SETTINGS)
 
         val dialog = AlertDialog.Builder(activity, R.style.TouchAreaDialog)
             .setTitle(titleResId)
-            .setMultiChoiceItems(labels, checked) { dialogInterface, which, isChecked ->
-                checked[which] = isChecked
-                val alertDialog = dialogInterface as AlertDialog
-                if (which == allPrefsIndex && gptIndex >= 0) {
-                    if (isChecked) {
-                        alertDialog.listView.setItemChecked(gptIndex, true)
-                        checked[gptIndex] = true
-                    }
-                    setItemEnabled(alertDialog, gptIndex, !isChecked)
-                }
-                // revert if user taps GPT while ALL_PREFERENCES is checked
-                if (which == gptIndex && allPrefsIndex >= 0 && checked[allPrefsIndex]) {
-                    alertDialog.listView.setItemChecked(gptIndex, true)
-                    checked[gptIndex] = true
-                }
-            }
+            .setMultiChoiceItems(labels, checked) { _, which, isChecked -> checked[which] = isChecked }
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 val selected = categories.filterIndexed { i, _ -> checked[i] }.toSet()
                 if (selected.isNotEmpty()) onSelected(selected)
@@ -522,18 +505,7 @@ class DialogManager(
                 withThemedFrame(ThemedBorders.dialogFrame(activity))
             }
 
-        dialog.setOnShowListener {
-            if (allPrefsIndex >= 0 && gptIndex >= 0 && checked[allPrefsIndex]) {
-                setItemEnabled(dialog, gptIndex, false)
-            }
-        }
         dialog.show()
-    }
-
-    private fun setItemEnabled(dialog: AlertDialog, index: Int, enabled: Boolean) {
-        val view = dialog.listView.getChildAt(index) ?: return
-        view.isEnabled = enabled
-        view.alpha = if (enabled) 1f else 0.5f
     }
 
 //    fun showRemoveHighlightConfirmDialog(

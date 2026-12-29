@@ -91,7 +91,6 @@ class TabManagerCrashRecoveryTest {
         keyHandlerSetWebView = {},
         addHistoryAction = { _, _ -> },
         adFilterProvider = { mockk(relaxed = true) },
-        updateLanguageLabel = {},
         isActivityForeground = { foreground },
         clock = { nowMs },
         uiHandler = uiHandler,
@@ -119,8 +118,6 @@ class TabManagerCrashRecoveryTest {
         every { wv.albumTitle = any() } answers { currentAlbum.albumTitle = firstArg() }
         every { wv.incognito } answers { currentIncognito }
         every { wv.incognito = any() } answers { currentIncognito = firstArg() }
-        every { wv.isTranslatePage } returns false
-        every { wv.isAIPage } returns false
         every { wv.parent } returns parent
         return wv
     }

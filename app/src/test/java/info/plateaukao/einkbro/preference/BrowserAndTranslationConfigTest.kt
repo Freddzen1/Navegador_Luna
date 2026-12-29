@@ -1,6 +1,5 @@
 package info.plateaukao.einkbro.preference
 
-import info.plateaukao.einkbro.util.TranslationLanguage
 import info.plateaukao.einkbro.view.Orientation
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -79,39 +78,9 @@ class TranslationConfigTest {
     }
 
     @Test
-    fun `language defaults are EN target and KO source`() {
-        assertEquals(TranslationLanguage.EN, config.translationLanguage)
-        assertEquals(TranslationLanguage.KO, config.sourceLanguage)
-    }
-
-    @Test
-    fun `translationLanguage round trips`() {
-        config.translationLanguage = TranslationLanguage.JA
-        assertEquals(TranslationLanguage.JA, config.translationLanguage)
-    }
-
-    @Test
-    fun `translationMode defaults to TRANSLATE_BY_PARAGRAPH and round trips`() {
-        assertEquals(TranslationMode.TRANSLATE_BY_PARAGRAPH, config.translationMode)
-        config.translationMode = TranslationMode.GOOGLE_IN_PLACE
-        assertEquals(TranslationMode.GOOGLE_IN_PLACE, config.translationMode)
-    }
-
-    @Test
-    fun `translationMode falls back for out-of-range stored ordinal`() {
-        sp.store[TranslationConfig.K_TRANSLATION_MODE] = 999
-        assertEquals(TranslationMode.TRANSLATE_BY_PARAGRAPH, config.translationMode)
-    }
-
-    @Test
     fun `translationOrientation defaults to Horizontal and round trips`() {
         assertEquals(Orientation.Horizontal, config.translationOrientation)
         config.translationOrientation = Orientation.Vertical
         assertEquals(Orientation.Vertical, config.translationOrientation)
-    }
-
-    @Test
-    fun `translationTextStyle defaults to DASHED_BORDER`() {
-        assertEquals(TranslationTextStyle.DASHED_BORDER, config.translationTextStyle)
     }
 }

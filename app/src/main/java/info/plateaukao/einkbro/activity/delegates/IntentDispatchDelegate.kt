@@ -8,10 +8,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import info.plateaukao.einkbro.activity.BrowserState
 import info.plateaukao.einkbro.epub.EpubManager
-import info.plateaukao.einkbro.preference.ChatGPTActionInfo
 import info.plateaukao.einkbro.preference.ConfigManager
-import info.plateaukao.einkbro.preference.GptActionDisplay
-import info.plateaukao.einkbro.preference.GptActionScope
 import info.plateaukao.einkbro.unit.BrowserUnit
 import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.unit.HelperUnit.toNormalScheme
@@ -20,11 +17,9 @@ import info.plateaukao.einkbro.view.EBWebView
 import info.plateaukao.einkbro.view.viewControllers.OverviewDialogController
 import info.plateaukao.einkbro.viewmodel.ExternalSearchViewModel
 import info.plateaukao.einkbro.viewmodel.RemoteConnViewModel
-import info.plateaukao.einkbro.viewmodel.TranslationViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 
 class IntentDispatchDelegate(
     private val activity: FragmentActivity,
@@ -32,7 +27,6 @@ class IntentDispatchDelegate(
     private val state: BrowserState,
     private val externalSearchViewModel: ExternalSearchViewModel,
     private val remoteConnViewModel: RemoteConnViewModel,
-    private val translationViewModel: TranslationViewModel,
     private val overviewDialogControllerProvider: () -> OverviewDialogController,
     private val addAlbumAction: (title: String, url: String, foreground: Boolean, lazyLoad: Boolean) -> Unit,
     private val addRestoredTab: (title: String, url: String) -> Unit,
@@ -43,8 +37,6 @@ class IntentDispatchDelegate(
     private val openBookmarkPage: () -> Unit,
     private val focusOnInput: () -> Unit,
     private val readArticle: () -> Unit,
-    private val chatWithWeb: (useSplitScreen: Boolean, content: String?, runWithAction: ChatGPTActionInfo?) -> Unit,
-    private val showTranslationDialog: (isWholePageMode: Boolean) -> Unit,
 ) {
     private val epubManager: EpubManager by lazy { EpubManager(activity) }
 
@@ -54,12 +46,6 @@ class IntentDispatchDelegate(
         foreground: Boolean,
         lazyLoad: Boolean = false,
     ) = addAlbumAction(title, url, foreground, lazyLoad)
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = false
-        isLenient = true
-    }
 
     @SuppressLint("InlinedApi")
     fun dispatchIntent(intent: Intent) {
@@ -132,7 +118,7 @@ class IntentDispatchDelegate(
             Intent.ACTION_WEB_SEARCH -> {
                 initSavedTabs()
                 val searchedKeyword = intent.getStringExtra(SearchManager.QUERY).orEmpty()
-                if (state.currentAlbumController != null && config.ai.isExternalSearchInSameTab) {
+                if (state.currentAlbumController != null && config.browser.isExternalSearchInSameTab) {
                     updateAlbum(searchedKeyword)
                 } else {
                     addAlbum("", searchedKeyword, true)
@@ -163,7 +149,7 @@ class IntentDispatchDelegate(
                     if (BrowserUnit.isURL(sentKeyword)) sentKeyword else externalSearchViewModel.generateSearchUrl(
                         sentKeyword
                     )
-                if (state.currentAlbumController != null && config.ai.isExternalSearchInSameTab) {
+                if (state.currentAlbumController != null && config.browser.isExternalSearchInSameTab) {
                     updateAlbum(url)
                 } else {
                     addAlbum("", url, true)
@@ -184,7 +170,7 @@ class IntentDispatchDelegate(
 
                 val url =
                     if (BrowserUnit.isURL(text)) text else externalSearchViewModel.generateSearchUrl(text)
-                if (state.currentAlbumController != null && config.ai.isExternalSearchInSameTab) {
+                if (state.currentAlbumController != null && config.browser.isExternalSearchInSameTab) {
                     updateAlbum(url)
                 } else {
                     addAlbum("", url, true)
@@ -205,7 +191,7 @@ class IntentDispatchDelegate(
 
                 initSavedTabs()
                 val url = externalSearchViewModel.generateSearchUrl(text)
-                if (state.currentAlbumController != null && config.ai.isExternalSearchInSameTab) {
+                if (state.currentAlbumController != null && config.browser.isExternalSearchInSameTab) {
                     updateAlbum(url)
                 } else {
                     addAlbum("", url, true)

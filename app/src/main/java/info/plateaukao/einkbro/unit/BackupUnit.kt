@@ -10,15 +10,12 @@ import android.util.JsonWriter
 import android.widget.Toast
 import androidx.activity.result.ActivityResult
 import androidx.core.content.FileProvider
-import androidx.core.content.edit
 import androidx.fragment.app.FragmentActivity
 import androidx.room.withTransaction
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.database.Article
 import info.plateaukao.einkbro.database.Bookmark
 import info.plateaukao.einkbro.database.BookmarkManager
-import info.plateaukao.einkbro.database.ChatGptQuery
-import info.plateaukao.einkbro.database.ChatSession
 import info.plateaukao.einkbro.database.CookieDomain
 import info.plateaukao.einkbro.database.DomainConfiguration
 import info.plateaukao.einkbro.database.FaviconInfo
@@ -27,7 +24,6 @@ import info.plateaukao.einkbro.database.JavascriptDomain
 import info.plateaukao.einkbro.database.Record
 import info.plateaukao.einkbro.database.RecordRepository
 import info.plateaukao.einkbro.database.SavedPage
-import info.plateaukao.einkbro.database.VideoTranscript
 import info.plateaukao.einkbro.database.WhitelistDomain
 import info.plateaukao.einkbro.userscript.UserScriptManager
 import info.plateaukao.einkbro.view.EBToast
@@ -53,13 +49,10 @@ import java.util.zip.ZipOutputStream
 
 enum class BackupCategory(val displayNameResId: Int) {
     ALL_PREFERENCES(R.string.backup_category_all_preferences),
-    GPT_SETTINGS(R.string.backup_category_gpt_settings),
     BOOKMARKS(R.string.backup_category_bookmarks),
     HISTORY(R.string.backup_category_history),
     DATABASE_DATA(R.string.backup_category_database_data),
     USERSCRIPTS(R.string.backup_category_userscripts),
-    TRANSCRIPTS(R.string.backup_category_transcripts),
-    CHAT_SESSIONS(R.string.backup_category_chat_sessions),
 }
 
 
@@ -140,13 +133,6 @@ class BackupUnit(
             }
         }
 
-        if (BackupCategory.GPT_SETTINGS in categories) {
-            val gptJson = exportGptSettings()
-            zos.putNextEntry(ZipEntry(GPT_SETTINGS_FILE))
-            zos.write(gptJson.toString().toByteArray())
-            zos.closeEntry()
-        }
-
         if (BackupCategory.BOOKMARKS in categories) {
             zos.writeJsonEntry(BOOKMARKS_FILE) { w ->
                 w.beginArray()
@@ -209,19 +195,6 @@ class BackupUnit(
                 }
                 w.endArray()
 
-                w.name("chat_gpt_queries").beginArray()
-                for (q in db.chatGptQueryDao().getAllChatGptQueriesAsync()) {
-                    w.beginObject()
-                    w.name("id").value(q.id)
-                    w.name("date").value(q.date)
-                    w.name("url").value(q.url)
-                    w.name("model").value(q.model)
-                    w.name("selectedText").value(q.selectedText)
-                    w.name("result").value(q.result)
-                    w.endObject()
-                }
-                w.endArray()
-
                 w.name("domain_configurations").beginArray()
                 for (dc in db.domainConfigurationDao().getAllDomainConfigurations()) {
                     w.beginObject()
@@ -261,38 +234,6 @@ class BackupUnit(
 
         if (BackupCategory.USERSCRIPTS in categories) {
             writeUserscriptsToZip(zos, USERSCRIPTS_DIR)
-        }
-
-        if (BackupCategory.TRANSCRIPTS in categories) {
-            zos.writeJsonEntry(TRANSCRIPTS_FILE) { w ->
-                w.beginArray()
-                for (t in bookmarkManager.database.videoTranscriptDao().getAllTranscripts()) {
-                    w.beginObject()
-                    w.name("videoId").value(t.videoId)
-                    w.name("transcript").value(t.transcript)
-                    w.name("timestamp").value(t.timestamp)
-                    w.endObject()
-                }
-                w.endArray()
-            }
-        }
-
-        if (BackupCategory.CHAT_SESSIONS in categories) {
-            zos.writeJsonEntry(CHAT_SESSIONS_FILE) { w ->
-                w.beginArray()
-                for (s in bookmarkManager.database.chatSessionDao().getAllSessions()) {
-                    w.beginObject()
-                    w.name("id").value(s.id)
-                    w.name("title").value(s.title)
-                    w.name("created").value(s.created)
-                    w.name("lastUpdated").value(s.lastUpdated)
-                    w.name("webTitle").value(s.webTitle)
-                    w.name("webUrl").value(s.webUrl)
-                    w.name("messages").value(s.messages)
-                    w.endObject()
-                }
-                w.endArray()
-            }
         }
     }
 
@@ -449,13 +390,10 @@ class BackupUnit(
 
     private fun categoryForEntry(name: String): BackupCategory? = when {
         name.startsWith("shared_prefs/") -> BackupCategory.ALL_PREFERENCES
-        name == GPT_SETTINGS_FILE -> BackupCategory.GPT_SETTINGS
         name == BOOKMARKS_FILE -> BackupCategory.BOOKMARKS
         name == HISTORY_FILE -> BackupCategory.HISTORY
         name == DATABASE_DATA_FILE -> BackupCategory.DATABASE_DATA
         name.startsWith(USERSCRIPTS_DIR) -> BackupCategory.USERSCRIPTS
-        name == TRANSCRIPTS_FILE -> BackupCategory.TRANSCRIPTS
-        name == CHAT_SESSIONS_FILE -> BackupCategory.CHAT_SESSIONS
         else -> null
     }
 
@@ -505,13 +443,6 @@ class BackupUnit(
                     }
                 }
 
-                zipEntry.name == GPT_SETTINGS_FILE
-                        && BackupCategory.GPT_SETTINGS in categories
-                        && BackupCategory.ALL_PREFERENCES !in categories -> {
-                    val content = zis.readBytes()
-                    importGptSettings(JSONObject(String(content)))
-                }
-
                 zipEntry.name == BOOKMARKS_FILE
                         && BackupCategory.BOOKMARKS in categories -> {
                     val content = zis.readBytes()
@@ -540,16 +471,6 @@ class BackupUnit(
                         && BackupCategory.DATABASE_DATA in categories -> {
                     val content = zis.readBytes()
                     restoreDatabaseData(JSONObject(String(content)))
-                }
-
-                zipEntry.name == TRANSCRIPTS_FILE
-                        && BackupCategory.TRANSCRIPTS in categories -> {
-                    restoreTranscripts(JSONArray(String(zis.readBytes())))
-                }
-
-                zipEntry.name == CHAT_SESSIONS_FILE
-                        && BackupCategory.CHAT_SESSIONS in categories -> {
-                    restoreChatSessions(JSONArray(String(zis.readBytes())))
                 }
 
                 zipEntry.name.startsWith(USERSCRIPTS_DIR)
@@ -730,26 +651,6 @@ class BackupUnit(
             dao.insertAll(highlights)
         }
 
-        // ChatGptQuery — merge: keep local rows and append only queries not already
-        // present. Ids are per-device autoincrements, so matching is on content
-        // (date + url + model + selectedText) and inserted rows get fresh ids.
-        if (json.has("chat_gpt_queries")) {
-            val dao = db.chatGptQueryDao()
-            val seenKeys = dao.getAllChatGptQueriesAsync().map { it.mergeKey() }.toHashSet()
-            val arr = json.getJSONArray("chat_gpt_queries")
-            val queries = (0 until arr.length()).mapNotNull { i ->
-                val obj = arr.getJSONObject(i)
-                ChatGptQuery(
-                    date = obj.getLong("date"),
-                    url = obj.getString("url"),
-                    model = obj.getString("model"),
-                    selectedText = obj.getString("selectedText"),
-                    result = obj.getString("result"),
-                ).takeIf { seenKeys.add(it.mergeKey()) }
-            }
-            dao.insertAll(queries)
-        }
-
         // DomainConfiguration — merge field by field: a setting tweaked on this
         // device is kept, the backup fills in whatever the local rule leaves
         // unset (or the whole rule when there is none). Decoding both sides
@@ -815,60 +716,13 @@ class BackupUnit(
         }
     }
 
-    // Merge: local transcripts are kept (each one cost a Gemini transcription) and
-    // only videos not transcribed on this device are appended.
-    private suspend fun restoreTranscripts(arr: JSONArray) {
-        val dao = bookmarkManager.database.videoTranscriptDao()
-        val existingIds = dao.getAllTranscripts().map { it.videoId }.toHashSet()
-        val transcripts = (0 until arr.length()).mapNotNull { i ->
-            val obj = arr.getJSONObject(i)
-            VideoTranscript(
-                videoId = obj.getString("videoId"),
-                transcript = obj.getString("transcript"),
-                timestamp = obj.optLong("timestamp"),
-            ).takeIf { it.videoId !in existingIds }
-        }
-        dao.insertAll(transcripts)
-    }
-
-    // Merge: sessions this device doesn't have are appended; when both sides hold
-    // the same session (same UUID), the one updated last wins. The backup doesn't
-    // carry webContent, so a backup-wins update keeps the local page text.
-    private suspend fun restoreChatSessions(arr: JSONArray) {
-        val dao = bookmarkManager.database.chatSessionDao()
-        val existingById = dao.getAllSessions().associateBy { it.id }
-        val sessions = (0 until arr.length()).mapNotNull { i ->
-            val obj = arr.getJSONObject(i)
-            val local = existingById[obj.getString("id")]
-            if (local != null && local.lastUpdated >= obj.optLong("lastUpdated")) {
-                return@mapNotNull null
-            }
-            ChatSession(
-                id = obj.getString("id"),
-                title = obj.optString("title"),
-                created = obj.optLong("created"),
-                lastUpdated = obj.optLong("lastUpdated"),
-                webTitle = obj.optString("webTitle"),
-                webUrl = obj.optString("webUrl"),
-                messages = obj.optString("messages", "[]"),
-                webContent = local?.webContent ?: "",
-            )
-        }
-        dao.insertAll(sessions)
-    }
-
     /**
      * Backup categories to offer in the backup dialog, each with a pre-compression
-     * estimate of its exported size in bytes. Categories that exist purely for
-     * optional bulky data (transcripts, chat sessions) are omitted while empty.
+     * estimate of its exported size in bytes.
      */
     suspend fun getBackupCategoryOptions(): List<Pair<BackupCategory, Long>> =
         withContext(Dispatchers.IO) {
-            BackupCategory.entries.mapNotNull { category ->
-                val size = estimateCategorySize(category)
-                if (size == 0L && category in OPTIONAL_WHEN_EMPTY) null
-                else category to size
-            }
+            BackupCategory.entries.map { it to estimateCategorySize(it) }
         }
 
     /**
@@ -880,9 +734,6 @@ class BackupUnit(
         BackupCategory.ALL_PREFERENCES ->
             sharedPrefsDir.listFiles()?.sumOf { it.length() } ?: 0L
 
-        BackupCategory.GPT_SETTINGS ->
-            exportGptSettings().toString().length.toLong()
-
         BackupCategory.BOOKMARKS ->
             rawSum("SELECT IFNULL(SUM(LENGTH(title) + LENGTH(url) + 80), 0) FROM bookmarks")
 
@@ -892,7 +743,6 @@ class BackupUnit(
         BackupCategory.DATABASE_DATA ->
             rawSum("SELECT IFNULL(SUM(LENGTH(title) + LENGTH(url) + LENGTH(tags) + 70), 0) FROM articles") +
                 rawSum("SELECT IFNULL(SUM(LENGTH(content) + 50), 0) FROM highlights") +
-                rawSum("SELECT IFNULL(SUM(LENGTH(selectedText) + LENGTH(result) + LENGTH(url) + LENGTH(model) + 90), 0) FROM chat_gpt_query") +
                 rawSum("SELECT IFNULL(SUM(LENGTH(domain) + LENGTH(configuration) + 40), 0) FROM domain_configuration") +
                 rawSum("SELECT IFNULL(SUM(LENGTH(title) + LENGTH(url) + LENGTH(filePath) + 70), 0) FROM saved_pages") +
                 rawSum("SELECT IFNULL(SUM(LENGTH(DOMAIN) + 4), 0) FROM WHITELIST") +
@@ -902,12 +752,6 @@ class BackupUnit(
         BackupCategory.USERSCRIPTS ->
             rawSum("SELECT IFNULL(SUM(LENGTH(code) + LENGTH(name) + 80), 0) FROM user_scripts") +
                 rawSum("SELECT IFNULL(SUM(LENGTH(`key`) + LENGTH(`value`) + 10), 0) FROM user_script_values")
-
-        BackupCategory.TRANSCRIPTS ->
-            rawSum("SELECT IFNULL(SUM(LENGTH(transcript) + LENGTH(videoId) + 60), 0) FROM video_transcripts")
-
-        BackupCategory.CHAT_SESSIONS ->
-            rawSum("SELECT IFNULL(SUM(LENGTH(messages) + LENGTH(title) + LENGTH(webTitle) + LENGTH(webUrl) + 120), 0) FROM chat_sessions")
     }
 
     private fun rawSum(sql: String): Long =
@@ -915,68 +759,6 @@ class BackupUnit(
             if (cursor.moveToFirst()) cursor.getLong(0) else 0L
         }
 
-    private fun exportGptSettings(): JSONObject {
-        val json = JSONObject()
-        val allPrefs = sp.all
-        for (key in GPT_PREF_KEYS) {
-            val value = allPrefs[key] ?: continue
-            when (value) {
-                is Boolean -> json.put(key, value)
-                is Int -> json.put(key, value)
-                is Long -> json.put(key, value)
-                is Float -> json.put(key, value.toDouble())
-                is String -> json.put(key, value)
-                else -> json.put(key, value.toString())
-            }
-        }
-        return json
-    }
-
-    private fun importGptSettings(json: JSONObject) {
-        sp.edit {
-            for (key in json.keys()) {
-                when (val value = json.get(key)) {
-                    is Boolean -> putBoolean(key, value)
-                    is Int -> putInt(key, value)
-                    is Long -> putLong(key, value)
-                    is Double -> putFloat(key, value.toFloat())
-                    is String -> putString(key, value)
-                    else -> putString(key, value.toString())
-                }
-            }
-        }
-    }
-
-    private fun writeFileToZip(zos: ZipOutputStream, file: File, entryName: String) {
-        FileInputStream(file).use { fis ->
-            zos.putNextEntry(ZipEntry(entryName))
-            fis.copyTo(zos)
-            zos.closeEntry()
-        }
-    }
-
-    private fun writeDirectoryToZip(zos: ZipOutputStream, dir: File, zipPrefix: String) {
-        val files = dir.listFiles() ?: return
-        for (file in files) {
-            val entryPath = zipPrefix + file.name
-            if (file.isDirectory) {
-                zos.putNextEntry(ZipEntry("$entryPath/"))
-                zos.closeEntry()
-                writeDirectoryToZip(zos, file, "$entryPath/")
-            } else {
-                writeFileToZip(zos, file, entryPath)
-            }
-        }
-    }
-
-    /**
-     * The default SharedPreferences file is named "<packageName>_preferences.xml".
-     * When restoring a backup made under a different applicationId (the real app into
-     * the `.a` build, or vice versa), rewrite that name to the current package so this
-     * app actually reads the restored values. Other prefs files keep their fixed names
-     * (ad-filter's "io.github.edsuns.filter", WebView's), so they restore as-is.
-     * No-op when source and target package already match.
-     */
     private fun remapPrefsFileName(name: String): String =
         if (name.endsWith("_preferences.xml")) "${context.packageName}_preferences.xml" else name
 
@@ -1231,49 +1013,13 @@ class BackupUnit(
         }
 
         private const val MANIFEST_FILE = "_manifest.json"
-        private const val GPT_SETTINGS_FILE = "gpt_settings.json"
         private const val BOOKMARKS_FILE = "bookmarks.json"
         private const val HISTORY_FILE = "history.json"
         private const val DATABASE_DATA_FILE = "database_data.json"
         private const val USERSCRIPTS_DIR = "userscripts/"
         private const val USERSCRIPTS_META_FILE = "userscripts.json"
-        private const val TRANSCRIPTS_FILE = "transcripts.json"
-        private const val CHAT_SESSIONS_FILE = "chat_sessions.json"
-
-        private val OPTIONAL_WHEN_EMPTY =
-            setOf(BackupCategory.TRANSCRIPTS, BackupCategory.CHAT_SESSIONS)
-
-        private val GPT_PREF_KEYS = listOf(
-            "sp_gpt_api_key",
-            "sp_gemini_api_key",
-            "sp_jev_api_key",
-            "sp_smart_reader_mode",
-            "sp_gpt_system_prompt",
-            "sp_gpt_user_prompt",
-            "sp_gpt_user_prompt_web_page",
-            "sp_gp_model",
-            "sp_gpt_voice_model",
-            "sp_gpt_voice_prompt",
-            "sp_alternative_model",
-            "sp_gemini_model",
-            "sp_use_openai_tts",
-            "sp_external_search_with_gpt",
-            "sp_enable_open_ai_stream",
-            "sp_gpt_action_items",
-            "sp_gpt_action_external",
-            "sp_gpt_for_chat_web",
-            "sp_gpt_for_summary",
-            "sp_gpt_server_url",
-            "sp_use_custom_gpt_url",
-            "sp_use_gemini_api",
-            "K_GPT_VOICE_OPTION",
-        )
     }
 }
-
-// List equality makes this collision-proof (a "|"-joined string key would be
-// ambiguous when the url or selected text itself contains the delimiter).
-private fun ChatGptQuery.mergeKey(): List<Any> = listOf(date, url, model, selectedText)
 
 private fun List<Bookmark>.toJsonString(): String {
     val jsonArrays = JSONArray()

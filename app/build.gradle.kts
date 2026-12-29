@@ -54,10 +54,6 @@ android {
         versionCode = (project.findProperty("numero") as String?)?.toIntOrNull() ?: 1
         versionName = "0.1.$versionCode"
 
-        // Sin cuenta de Google Drive propia: el respaldo en Drive queda fuera del menú.
-        buildConfigField("String", "DRIVE_OAUTH_CLIENT_ID", "\"\"")
-        buildConfigField("String", "DRIVE_OAUTH_REDIRECT", "\"lunaweb:/oauth2redirect\"")
-
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
         }
@@ -248,6 +244,5 @@ dependencies {
 
     // okhttp
     implementation(libs.okhttp)
-    implementation(libs.okhttp.sse)
     implementation(libs.kotlinx.serialization.json)
 }

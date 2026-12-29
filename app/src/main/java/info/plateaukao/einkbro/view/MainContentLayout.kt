@@ -296,21 +296,6 @@ class MainContentLayout(
             }
             root.addView(fabImageButtonNav)
 
-            // translation_language
-            val translationLanguage = TextView(context).apply {
-                id = R.id.translation_language
-                val size = dpToPx(context, 40)
-                layoutParams = ConstraintLayout.LayoutParams(size, size)
-                val margin = dpToPx(context, 0) // 0.5dp rounds to 0 or 1
-                background = ThemedBorders.panel(context)
-                gravity = android.view.Gravity.CENTER
-                textAlignment = View.TEXT_ALIGNMENT_CENTER
-                textSize = 16f
-                val tintColor = resolveColorControlNormal(context)
-                visibility = View.GONE
-            }
-            root.addView(translationLanguage)
-
             // remote_text_search
             val remoteTextSearch = ImageButton(context).apply {
                 id = R.id.remote_text_search
@@ -433,10 +418,6 @@ class MainContentLayout(
             // fab_imageButtonNav: end to parent, bottom to swipe_refresh_layout.bottom
             constraintSet.connect(fabImageButtonNav.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
             constraintSet.connect(fabImageButtonNav.id, ConstraintSet.BOTTOM, swipeRefreshLayout.id, ConstraintSet.BOTTOM)
-
-            // translation_language: end to parent, bottom to parent
-            constraintSet.connect(translationLanguage.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)
-            constraintSet.connect(translationLanguage.id, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
 
             // remote_text_search: end to parent, bottom to parent
             constraintSet.connect(remoteTextSearch.id, ConstraintSet.END, ConstraintSet.PARENT_ID, ConstraintSet.END)

@@ -9,9 +9,6 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.activity.BrowserState
-import info.plateaukao.einkbro.preference.ChatGPTActionInfo
-import info.plateaukao.einkbro.preference.GptActionDisplay
-import info.plateaukao.einkbro.preference.GptActionScope
 import info.plateaukao.einkbro.unit.ViewUnit
 import info.plateaukao.einkbro.view.EBToast
 import info.plateaukao.einkbro.view.EBWebView
@@ -19,18 +16,13 @@ import info.plateaukao.einkbro.view.compose.ComposedSearchBar
 import info.plateaukao.einkbro.view.compose.MyTheme
 import info.plateaukao.einkbro.view.viewControllers.FabImageViewController
 import info.plateaukao.einkbro.viewmodel.RemoteConnViewModel
-import info.plateaukao.einkbro.viewmodel.TranslationViewModel
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 
 class SearchPanelDelegate(
     private val activity: FragmentActivity,
     private val state: BrowserState,
     private val remoteConnViewModel: RemoteConnViewModel,
-    private val translationViewModel: TranslationViewModel,
     private val fabImageViewControllerProvider: () -> FabImageViewController,
-    private val showTranslationDialog: (Boolean) -> Unit,
-    private val chatWithWeb: (Boolean, String?, ChatGPTActionInfo?) -> Unit,
     private val hideSearchPanel: () -> Unit,
 ) {
     private val focusRequester = FocusRequester()
@@ -102,20 +94,7 @@ class SearchPanelDelegate(
             remoteConnViewModel.toggleReceiveLink {}
         } else {
             remoteConnViewModel.toggleReceiveLink {
-                if (it.startsWith("action")) {
-                    val (_, content, actionString) = it.split("|||")
-                    val action = Json.decodeFromString<ChatGPTActionInfo>(actionString)
-                    if (action.display == GptActionDisplay.Popup) {
-                        translationViewModel.setupGptAction(action)
-                        translationViewModel.updateMessageWithContext(content)
-                        translationViewModel.updateInputMessage(content)
-                        showTranslationDialog(action.scope == GptActionScope.WholePage)
-                    } else {
-                        chatWithWeb(false, content, action)
-                    }
-                } else {
-                    state.ebWebView.loadUrl(it)
-                }
+                state.ebWebView.loadUrl(it)
             }
         }
     }

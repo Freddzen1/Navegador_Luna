@@ -84,9 +84,9 @@ class ToolbarConfigActivity : LocaleAwareComponentActivity() {
                 // Saveable so an unsaved arrangement survives rotation.
                 val list = rememberSaveable(
                     stateSaver = listSaver(
-                        save = { infos -> infos.map { it.toolbarAction.ordinal } },
+                        save = { infos -> infos.map { it.toolbarAction.number } },
                         restore = { saved ->
-                            saved.map { ToolbarActionInfo(ToolbarAction.fromOrdinal(it), false) }
+                            saved.mapNotNull { ToolbarAction.fromNumber(it) }.map { ToolbarActionInfo(it, false) }
                         },
                     )
                 ) { mutableStateOf(toolbarActionInfoList) }

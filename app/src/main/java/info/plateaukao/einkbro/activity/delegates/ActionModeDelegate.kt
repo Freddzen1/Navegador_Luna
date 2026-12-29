@@ -12,17 +12,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
-import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.activity.BrowserState
-import info.plateaukao.einkbro.preference.ChatGPTActionInfo
 import info.plateaukao.einkbro.preference.ConfigManager
-import info.plateaukao.einkbro.preference.GptActionDisplay
-import info.plateaukao.einkbro.preference.GptActionScope
 import info.plateaukao.einkbro.preference.HighlightStyle
 import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.unit.IntentUnit
 import info.plateaukao.einkbro.unit.ViewUnit
-import info.plateaukao.einkbro.view.EBToast
 import info.plateaukao.einkbro.view.EBWebView
 import info.plateaukao.einkbro.view.MainActivityLayout
 import info.plateaukao.einkbro.view.compose.MyTheme
@@ -31,42 +26,29 @@ import info.plateaukao.einkbro.viewmodel.ActionModeMenuState
 import info.plateaukao.einkbro.viewmodel.ActionModeMenuState.*
 import info.plateaukao.einkbro.viewmodel.ActionModeMenuViewModel
 import info.plateaukao.einkbro.viewmodel.SplitSearchViewModel
-import info.plateaukao.einkbro.viewmodel.TRANSLATE_API
-import info.plateaukao.einkbro.viewmodel.TranslationViewModel
 import info.plateaukao.einkbro.viewmodel.TtsViewModel
 import info.plateaukao.einkbro.database.Article
 import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.database.Highlight
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 
 class ActionModeDelegate(
     private val activity: FragmentActivity,
     private val config: ConfigManager,
     private val browserState: BrowserState,
     private val actionModeMenuViewModel: ActionModeMenuViewModel,
-    private val translationViewModel: TranslationViewModel,
     private val ttsViewModel: TtsViewModel,
     private val splitSearchViewModel: SplitSearchViewModel,
     private val remoteConnViewModel: info.plateaukao.einkbro.viewmodel.RemoteConnViewModel,
     private val externalSearchViewModel: info.plateaukao.einkbro.viewmodel.ExternalSearchViewModel,
     private val bookmarkManager: BookmarkManager,
     private val getFocusedWebView: () -> EBWebView,
-    private val showTranslationDialog: (isWholePageMode: Boolean) -> Unit,
-    private val updateTranslationInput: suspend () -> Unit,
     private val toggleSplitScreen: (url: String?) -> Unit,
-    private val chatWithWeb: (useSplitScreen: Boolean, content: String?, runWithAction: ChatGPTActionInfo?) -> Unit,
 ) {
     private var actionModeView: View? = null
 
     /** Top edge of the current text selection, px in the root layout. */
     private var selectionTopPx = 0
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = false
-        isLenient = true
-    }
 
     fun initActionModeViewModel() {
         activity.lifecycleScope.launch {
@@ -79,45 +61,14 @@ class ActionModeDelegate(
                         }
                     }
 
-                    GoogleTranslate, DeeplTranslate -> {
-                        val api =
-                            if (GoogleTranslate == state) TRANSLATE_API.GOOGLE
-                            else if (DeeplTranslate == state) TRANSLATE_API.DEEPL
-                            else TRANSLATE_API.GOOGLE
-                        translationViewModel.updateTranslateMethod(api)
-
-                        activity.lifecycleScope.launch {
-                            updateTranslationInput()
-                            showTranslationDialog(false)
-                            actionModeMenuViewModel.finish()
-                        }
+                    Translate -> {
+                        // Luna does it, in her panel.
+                        browserState.cara?.traducir(actionModeMenuViewModel.selectedText.value.replace("\\n", "\n"))
+                        getFocusedWebView().removeTextSelection()
+                        actionModeMenuViewModel.finish()
                     }
 
                     is ActionModeMenuState.ReadFromHere -> readFromThisSentence()
-
-                    is Gpt -> {
-                        val gptAction = config.ai.gptActionList[state.gptActionIndex]
-                        activity.lifecycleScope.launch {
-                            updateTranslationInput()
-                            if (translationViewModel.hasOpenAiApiKey()) {
-                                translationViewModel.setupGptAction(gptAction)
-                                translationViewModel.url = getFocusedWebView().url.orEmpty()
-
-                                when (gptAction.display) {
-                                    GptActionDisplay.Popup -> showTranslationDialog(false)
-                                    GptActionDisplay.NewTab -> {
-                                        chatWithWeb(false, actionModeMenuViewModel.selectedText.value, gptAction)
-                                    }
-                                    GptActionDisplay.SplitScreen -> {
-                                        chatWithWeb(true, actionModeMenuViewModel.selectedText.value, gptAction)
-                                    }
-                                }
-                            } else {
-                                EBToast.show(activity, R.string.gpt_api_key_not_set)
-                            }
-                            actionModeMenuViewModel.finish()
-                        }
-                    }
 
                     is SplitSearch -> {
                         splitSearchViewModel.state = state
@@ -234,20 +185,12 @@ class ActionModeDelegate(
 
     private suspend fun showSelectionActions(webView: EBWebView, selectedText: String) {
         if (remoteConnViewModel.isSendingTextSearch) {
-            val keywordWithContext = webView.getSelectedTextWithContext()
-            val action = config.ai.gptActionList.firstOrNull { it.name == config.ai.remoteQueryActionName }
-            val constructedUrlString = if (action != null) {
-                val actionString = json.encodeToString(serializer = ChatGPTActionInfo.serializer(), action)
-                "action|||$keywordWithContext|||$actionString"
-            } else {
-                externalSearchViewModel.generateSearchUrl(selectedText)
-            }
-            remoteConnViewModel.sendTextSearch(constructedUrlString)
+            remoteConnViewModel.sendTextSearch(externalSearchViewModel.generateSearchUrl(selectedText))
         } else if (!config.ui.showDefaultActionMenu && isInSplitSearchMode()) {
             toggleSplitScreen(splitSearchViewModel.getUrl(selectedText))
         } else {
             actionModeMenuViewModel.updateSelectedText(HelperUnit.unescapeJava(selectedText))
-            showActionModeView(translationViewModel) { getFocusedWebView().removeTextSelection() }
+            showActionModeView { getFocusedWebView().removeTextSelection() }
         }
     }
 
@@ -260,11 +203,8 @@ class ActionModeDelegate(
         isTwoPaneSecondPaneDisplayed = checker
     }
 
-    private fun showActionModeView(
-        translationViewModel: TranslationViewModel,
-        clearSelectionAction: () -> Unit,
-    ) {
-        actionModeMenuViewModel.updateMenuInfos(activity, translationViewModel)
+    private fun showActionModeView(clearSelectionAction: () -> Unit) {
+        actionModeMenuViewModel.updateMenuInfos(activity, withLuna = browserState.cara != null)
         if (actionModeView == null) {
             actionModeView = ComposeView(activity).apply {
                 id = View.generateViewId()

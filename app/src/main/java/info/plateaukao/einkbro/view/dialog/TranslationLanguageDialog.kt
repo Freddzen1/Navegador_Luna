@@ -11,20 +11,6 @@ import java.util.Locale
 class TranslationLanguageDialog(val context: Context) : KoinComponent {
     private val config: ConfigManager by inject()
 
-    suspend fun show(): TranslationLanguage? {
-        val languages = TranslationLanguage.entries.map { it.language }
-
-        val selectedIndex = ListSettingWithNameDialog(
-            context,
-            R.string.translation_language,
-            languages,
-            config.translation.translationLanguage.ordinal
-        ).show() ?: return null
-
-        config.translation.translationLanguage = TranslationLanguage.entries.toTypedArray()[selectedIndex]
-        return config.translation.translationLanguage
-    }
-
     suspend fun showDualCaptionLocale() {
         // add support for "None" option
         val languages = TranslationLanguage.entries.map { it.language }

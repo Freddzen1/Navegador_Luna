@@ -206,7 +206,7 @@ fun MainFontDialog(
             fontWeight = FontWeight.Bold,
         )
         Column {
-            FontType.values().map { fontType ->
+            FontType.choices.map { fontType ->
                 val isSelect = fontType == selectedFontType
                 if (fontType != FontType.CUSTOM) {
                     SelectableText(

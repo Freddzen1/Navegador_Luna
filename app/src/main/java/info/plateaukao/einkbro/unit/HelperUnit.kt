@@ -38,7 +38,6 @@ import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import info.plateaukao.einkbro.view.dialog.OpenWithDialog
 import java.io.File
-import androidx.compose.ui.text.AnnotatedString
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.activity.BrowserActivity
 import info.plateaukao.einkbro.activity.EpubReaderActivity
@@ -52,10 +51,6 @@ object HelperUnit {
     private const val REQUEST_CODE_ASK_PERMISSIONS = 123
     private const val REQUEST_CODE_ASK_PERMISSIONS_1 = 1234
     private const val REQUEST_CODE_LOCATION_PERMISSION = 1235
-
-    // --- Forwarding functions for MarkdownParser ---
-    fun parseMarkdown(markdownText: String): AnnotatedString =
-        MarkdownParser.parseMarkdown(markdownText)
 
     // --- Forwarding functions for FileHelper ---
     fun getStringFromAsset(fileName: String): String =

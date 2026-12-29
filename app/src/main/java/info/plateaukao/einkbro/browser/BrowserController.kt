@@ -7,10 +7,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient.CustomViewCallback
-import info.plateaukao.einkbro.preference.ChatGPTActionInfo
-import info.plateaukao.einkbro.preference.TranslationMode
 import info.plateaukao.einkbro.view.EBWebView
-import info.plateaukao.einkbro.viewmodel.TRANSLATE_API
 
 //region Sub-interface: TabController
 interface TabController {
@@ -72,11 +69,8 @@ interface ViewStateController {
 
 //region Sub-interface: TranslationController
 interface TranslationController {
-    fun showTranslation(webView: EBWebView? = null)
-    fun showTranslationConfigDialog(translateDirectly: Boolean)
-    fun translate(translationMode: TranslationMode)
-    fun resetTranslateUI()
-    fun configureTranslationLanguage(translateApi: TRANSLATE_API)
+    /** Luna translates the page, in her panel. */
+    fun showTranslation()
 }
 //endregion
 
@@ -129,12 +123,6 @@ interface TouchConfigController {
     fun toggleTouchPagination()
 }
 
-interface AiFeatureController {
-    fun summarizeContent()
-    fun chatWithWeb(useSplitScreen: Boolean = false, content: String? = null, runWithAction: ChatGPTActionInfo? = null)
-    fun showPageAiActionMenu()
-}
-
 interface DialogController {
     fun showFastToggleDialog()
     fun showMenuDialog()
@@ -147,7 +135,7 @@ interface DialogController {
 //region Sub-interface: InputController (remaining core methods)
 interface InputController :
     KeyInputController, FileController, SearchController,
-    ShareController, TouchConfigController, AiFeatureController, DialogController {
+    ShareController, TouchConfigController, DialogController {
     fun onLongPress(message: Message, event: MotionEvent?)
     fun focusOnInput()
 
@@ -177,8 +165,6 @@ interface WebViewCallback {
     fun updateTitle(title: String?)
     fun addHistory(title: String, url: String)
     fun loadInSecondPane(url: String): Boolean
-    fun resetTranslateUI()
-    fun showTranslation(webView: EBWebView?)
     fun handleKeyEvent(event: KeyEvent): Boolean
     fun isActionModeActive(): Boolean
     fun dismissActionMode()

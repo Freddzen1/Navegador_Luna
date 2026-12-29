@@ -16,7 +16,6 @@ import java.util.concurrent.ConcurrentHashMap
 class DomainConfigManager(
     private val display: DisplayConfig,
     private val browser: BrowserConfig,
-    private val translation: TranslationConfig,
     private val touch: TouchConfig,
     private val persist: (DomainConfigurationData) -> Unit,
     private val remove: (String) -> Unit = {},
@@ -94,7 +93,6 @@ class DomainConfigManager(
         return DomainConfigurationData(
             domain = chain.first().domain,
             shouldFixScroll = chain.firstNotNullOfOrNull { it.shouldFixScroll },
-            shouldTranslateSite = chain.firstNotNullOfOrNull { it.shouldTranslateSite },
             shouldUseWhiteBackground = chain.firstNotNullOfOrNull { it.shouldUseWhiteBackground },
             shouldInvertColor = chain.firstNotNullOfOrNull { it.shouldInvertColor },
             webViewDarkMode = chain.firstNotNullOfOrNull { it.webViewDarkMode },
@@ -109,7 +107,6 @@ class DomainConfigManager(
             enableAdBlock = chain.firstNotNullOfOrNull { it.enableAdBlock },
             enableCookies = chain.firstNotNullOfOrNull { it.enableCookies },
             enableImages = chain.firstNotNullOfOrNull { it.enableImages },
-            translationMode = chain.firstNotNullOfOrNull { it.translationMode },
             pageReservedOffset = chain.firstNotNullOfOrNull { it.pageReservedOffset?.takeIf { value -> value.isNotBlank() } },
             customCss = chain.firstNotNullOfOrNull { it.activeCustomCss },
             postLoadJavascript = chain.firstNotNullOfOrNull { it.activePostLoadJavascript },
@@ -186,15 +183,6 @@ class DomainConfigManager(
         return shouldFixScroll(url)
     }
 
-    fun shouldTranslateSite(url: String): Boolean = resolve(url) { it.shouldTranslateSite } ?: false
-
-    fun toggleTranslateSite(url: String): Boolean {
-        val target = writeTargetFor(url) { it.shouldTranslateSite } ?: return false
-        target.shouldTranslateSite = !shouldTranslateSite(url)
-        save(target)
-        return shouldTranslateSite(url)
-    }
-
     fun whiteBackground(url: String): Boolean = resolve(url) { it.shouldUseWhiteBackground } ?: false
 
     fun toggleWhiteBackground(url: String): Boolean {
@@ -213,12 +201,6 @@ class DomainConfigManager(
         target.shouldInvertColor = !hasInvertedColor(url)
         save(target)
         return hasInvertedColor(url)
-    }
-
-    fun setTranslationMode(url: String, mode: TranslationMode) {
-        val target = writeTargetFor(url) { it.translationMode } ?: return
-        target.translationMode = mode
-        save(target)
     }
 
     /** Writing new code switches the script back on: a fresh save is meant to take effect. */
@@ -261,9 +243,6 @@ class DomainConfigManager(
 
     fun getEnableImages(url: String): Boolean =
         resolve(url) { it.enableImages } ?: browser.enableImages
-
-    fun getTranslationMode(url: String): TranslationMode =
-        resolve(url) { it.translationMode } ?: translation.translationMode
 
     fun getPageReservedOffset(url: String): String =
         resolve(url) { it.pageReservedOffset?.takeIf { value -> value.isNotBlank() } }
