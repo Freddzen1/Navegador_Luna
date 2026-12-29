@@ -283,6 +283,15 @@ def enlaces():
     instalar(); abrir("https://www.google.com/search?q=condor+andino", 12); foto("enlaces_google")
     print("ENLACES", pagina("""JSON.stringify([...document.querySelectorAll('a')].filter(a => a.querySelector('h3,[role=heading]') || /goto|url\\?/.test(a.href)).slice(0, 8).map(a => { let c = a; for (let i = 0; i < 5 && c.parentElement; i++) c = c.parentElement;
       return {href: a.href.slice(0, 160), atributos: [...a.attributes].map(x => x.name + '=' + x.value.slice(0, 90)), titulo: (a.querySelector('h3,[role=heading]') || a).innerText.slice(0, 80), citas: [...c.querySelectorAll('cite,[role=text]')].map(x => x.innerText.slice(0, 90)).slice(0, 3), icono: [...c.querySelectorAll('img')].map(i => i.src.slice(0, 60)).slice(0, 2) } }))""", "google"))
+    # ¿El rodeo de Google dice a dónde va, sin abrir la página de llegada?
+    class Quieto(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a): return None
+    sitio = pagina("[...document.querySelectorAll('a')].filter(a => a.href.includes('/goto') && a.innerText.length > 12).map(a => a.href)[1] || ''", "google"); ua = pagina("navigator.userAgent", "google"); galletas = pagina("document.cookie", "google")
+    for quien, cab in (("sin nada", {}), ("como la página", {"User-Agent": ua, "Cookie": galletas, "Referer": "https://www.google.com/"})):
+        try: r = urllib.request.build_opener(Quieto).open(urllib.request.Request(sitio, headers=cab), timeout=15)
+        except urllib.error.HTTPError as e: r = e
+        except Exception as e: print("RODEO", quien, repr(e)); continue
+        print("RODEO", quien, r.status, r.headers.get("Location"), re.sub(r"\s+", " ", r.read(1500).decode("utf8", "replace"))[:900])
     donde = pagina("(() => { const h = [...document.querySelectorAll('a h3, a [role=heading]')].find(x => x.getBoundingClientRect().top > 60 && x.getBoundingClientRect().height); if (!h) return ''; const r = h.getBoundingClientRect(); return JSON.stringify([r.left + r.width / 3, r.top + r.height / 2, h.innerText]) })()", "google"); print("primero", donde)
     d = json.loads(donde or "null")
     if isinstance(d, str): d = json.loads(d or "null")
