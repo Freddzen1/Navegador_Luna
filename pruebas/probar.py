@@ -171,7 +171,9 @@ def luna():
     print("dónde va la página:", pagina("scrollY", "wikipedia")); tocar("2", 3, obligado=False); print("dónde quedó:", pagina("scrollY", "wikipedia")); ver("luna_en_la_pagina")
     campo(); sh("input text 'y%sdonde%svive'"); time.sleep(1); ver("luna_escribiendo"); tocar("Enviar", 2); tocar("Parar", 2, obligado=False); ver("luna_parada")
     tocar("Cerrar", 2); tocar("Inicio", 2); tocar("Pregúntale a Luna", 3); ver("luna_suelta")
-    sh("am force-stop com.freddzen.luna"); time.sleep(3); ver("luna_cerrada")
+    sh("am force-stop com.freddzen.luna"); time.sleep(4); ver("luna_cerrada", "Luna E4B"); t = textos()
+    if any("no sabe hablar" in x for x in t): fallas.append("cree que la app es vieja")
+    campo(); sh("input text hola"); time.sleep(1); tocar("Enviar", 7); ver("luna_vuelve", "converso")
 
 
 CUENTA = """JSON.stringify({
