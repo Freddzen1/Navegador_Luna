@@ -1,6 +1,7 @@
 package info.plateaukao.einkbro.luna.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
@@ -57,17 +59,18 @@ interface AccionesDeBarra {
 fun BarraFlotante(d: DatosDeBarra, a: AccionesDeBarra, modifier: Modifier = Modifier) {
     val c = LocalColores.current
     Row(
-        modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(10.dp, CircleShape).height(68.dp)
+        modifier.salePorAbajo().fillMaxWidth().widthIn(max = 560.dp).shadow(10.dp, CircleShape).height(68.dp)
             .background(c.tarjeta, CircleShape).padding(horizontal = 8.dp),
         Arrangement.SpaceBetween, Alignment.CenterVertically,
     ) {
         BotonRedondo(Iconos.casa, "Inicio", tamIcono = 25.dp, alTocar = a::inicio)
-        val carga by animateFloatAsState(d.carga ?: 0f)
+        // Al terminar, la carga llena la pastilla y recién ahí se desvanece.
+        val carga by animateFloatAsState(d.carga ?: 1f, tween(260))
+        val seVe by animateFloatAsState(if (d.carga != null) 1f else 0f, tween(if (d.carga != null) 80 else 420, if (d.carga != null) 0 else 200))
         Row(
-            Modifier.weight(1f).padding(horizontal = 4.dp).height(48.dp).background(c.alto, CircleShape)
-                .toque(CircleShape, alTocar = a::direccion)
+            Modifier.weight(1f).padding(horizontal = 4.dp).height(48.dp).toque(CircleShape, c.alto, alTocar = a::direccion)
                 .drawBehind {
-                    if (d.carga != null) drawRect(c.pri.copy(alpha = .22f), size = Size(size.width * carga, size.height))
+                    if (seVe > 0f) drawRoundRect(c.pri.copy(alpha = .28f * seVe), size = Size(size.width * carga, size.height), cornerRadius = CornerRadius(size.height / 2))
                 }
                 .padding(horizontal = 14.dp),
             Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
@@ -79,8 +82,8 @@ fun BarraFlotante(d: DatosDeBarra, a: AccionesDeBarra, modifier: Modifier = Modi
             )
             Texto(d.sitio, 15.5, c.texto, Modifier.weight(1f, false), 500, 1)
         }
-        CaritaDeLuna(54.dp, Modifier.toque(CircleShape, alTocar = a::luna))
-        Box(Modifier.size(42.dp).toque(CircleShape, a::nuevaPestana, a::pestanas).semantics { contentDescription = "Pestañas abiertas" }, Alignment.Center) {
+        CaritaDeLuna(54.dp, Modifier.toque(CircleShape, alTocar = a::luna), saluda = true)
+        Box(Modifier.size(42.dp).salta(d.pestanas).toque(CircleShape, largo = a::nuevaPestana, alTocar = a::pestanas).semantics { contentDescription = "Pestañas abiertas" }, Alignment.Center) {
             Box(Modifier.size(25.dp).border(2.2.dp, c.texto, RoundedCornerShape(8.dp)), Alignment.Center) {
                 Texto(if (d.pestanas > 99) "∞" else "${d.pestanas}", if (d.pestanas > 9) 11.5 else 13.5, c.texto, peso = 700, alto = 1.0)
             }
@@ -103,7 +106,7 @@ fun BarraDeEncontrar(
     val c = LocalColores.current
     val foco = remember { FocusRequester() }
     Row(
-        modifier.fillMaxWidth().widthIn(max = 560.dp).shadow(10.dp, CircleShape).height(64.dp)
+        modifier.salePorAbajo().fillMaxWidth().widthIn(max = 560.dp).shadow(10.dp, CircleShape).height(64.dp)
             .background(c.tarjeta, CircleShape).padding(start = 20.dp, end = 8.dp),
         Arrangement.spacedBy(2.dp), Alignment.CenterVertically,
     ) {

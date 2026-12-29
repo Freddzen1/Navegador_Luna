@@ -1,5 +1,7 @@
 package info.plateaukao.einkbro.luna
 
+import android.animation.ValueAnimator
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -7,15 +9,16 @@ import info.plateaukao.einkbro.luna.ui.Mensaje
 import info.plateaukao.einkbro.luna.ui.sitioDe
 import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.view.EBWebView
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
-import kotlin.coroutines.resume
 
 /** Una charla con Luna: la de una pestaña con su página, o la suelta del inicio. */
 class Platica(private val puente: PuenteConLuna, private val scope: CoroutineScope) {
@@ -62,6 +65,7 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
     private fun responder(vista: EBWebView?) {
         ultimoCrudo = ""
         trabajo = scope.launch {
+            val altura = vista?.scrollY ?: 0
             if (vista != null) leer(vista) else material = ""
             puente.conectado()
             id = puente.preguntar(
@@ -74,7 +78,8 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
                     id = 0
                     if (t.isNotBlank()) ultimoCrudo = t
                     ultimo { copy(texto = sinCitas(ultimoCrudo).trim().ifBlank { "Me quedé sin palabras. ¿Me lo preguntas otra vez?" }, escribiendo = false) }
-                    if (vista != null) marcar(vista)
+                    // Si mientras tanto seguiste leyendo, la página se queda donde la dejaste.
+                    if (vista != null) marcar(vista, llevar = vista.scrollY == altura)
                 },
                 fallo = { motivo ->
                     id = 0
@@ -126,7 +131,7 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
         vista.evaluateJavascript(js) { if (sigue.isActive) sigue.resume(it.orEmpty()) }
     }
 
-    private fun marcar(vista: EBWebView) {
+    private fun marcar(vista: EBWebView, llevar: Boolean) {
         val puntos = JSONArray()
         ultimoCrudo.lines().forEach { linea ->
             val m = PUNTO.find(linea) ?: return@forEach
@@ -135,9 +140,17 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
         }
         if (puntos.length() == 0 || vista.url != paginaLeida) return
         val js = HelperUnit.loadAssetFile("luna_marcas.js").trim().removeSuffix(";")
-        vista.evaluateJavascript("($js)($puntos)") { resultado ->
-            val hallados = runCatching { JSONArray(resultado) }.getOrNull() ?: return@evaluateJavascript
-            ultimo { copy(marcados = (0 until hallados.length()).map { hallados.getInt(it) }.toSet()) }
+        val i = mensajes.lastIndex
+        val texto = mensajes.last().texto
+        vista.evaluateJavascript("($js)($puntos, $llevar)") { resultado ->
+            val hallados = runCatching { JSONArray(resultado).let { a -> List(a.length(), a::getInt) } }.getOrNull() ?: return@evaluateJavascript
+            scope.launch {
+                // Los números se prenden de a uno, al paso del resaltador de la página.
+                for (n in 1..hallados.size) {
+                    mensajes = mensajes.mapIndexed { k, m -> if (k == i && m.texto == texto) m.copy(marcados = hallados.take(n).toSet()) else m }
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled()) delay(330)
+                }
+            }
         }
     }
 

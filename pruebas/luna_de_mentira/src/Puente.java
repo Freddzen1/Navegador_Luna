@@ -34,7 +34,13 @@ public class Puente extends Service {
     private void cargar(Runnable luego) {
         if (estado.equals("lista")) { luego.run(); return; }
         estado = "cargando"; estado();
-        h.postDelayed(() -> { estado = "lista"; estado(); luego.run(); }, 2500);
+        h.postDelayed(() -> { estado = "lista"; estado(); luego.run(); }, 2500 * lenta());
+    }
+
+    /** Para grabar las animaciones despacio: adb shell setprop debug.luna.lenta 4. */
+    private static int lenta() {
+        try (Scanner l = new Scanner(Runtime.getRuntime().exec("getprop debug.luna.lenta").getInputStream())) { return l.hasNextInt() ? l.nextInt() : 1; }
+        catch (Exception e) { return 1; }
     }
 
     private void estado() {
@@ -64,7 +70,7 @@ public class Puente extends Service {
                 }
                 List<String> trozos = new ArrayList<>();
                 for (int i = 0; i < r.length(); i += 7) trozos.add(r.substring(i, Math.min(r.length(), i + 7)));
-                soltar(id, trozos, 0, r.toString(), crudo.contains("vive\"}") ? 900 : 60);
+                soltar(id, trozos, 0, r.toString(), (crudo.contains("vive\"}") ? 900 : 60) * lenta());
             } catch (JSONException e) { Log.e("prueba", "mal", e); }
         });
     }

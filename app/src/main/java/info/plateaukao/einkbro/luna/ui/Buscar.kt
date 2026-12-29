@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -25,14 +25,23 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 
 enum class Tipo { Web, Direccion, Abierta, Guardada, Historial, Sugerencia, Copiado }
 
@@ -59,13 +68,30 @@ fun PantallaDeBuscar(
     abajo: Dp,
     incognito: Boolean = false,
     enfocar: Boolean = true,
+    /** De dónde sale: el buscador del inicio. Sin él, sube desde la barra de abajo. */
+    desde: Rect? = null,
 ) {
     val c = LocalColores.current
     val foco = remember { FocusRequester() }
-    Column(Modifier.fillMaxSize().background(c.fondo).clickable(remember { MutableInteractionSource() }, null) {}.padding(top = arriba)) {
+    val e = LocalEntrada.current
+    Column(
+        Modifier.fillMaxSize().drawBehind { drawRect(c.fondo, alpha = (e.paso.value * 1.6f).coerceIn(0f, 1f)) }
+            .clickable(remember { MutableInteractionSource() }, null) {}.padding(top = arriba),
+    ) {
         Row(
-            Modifier.fillMaxWidth().padding(12.dp, 10.dp, 12.dp, 0.dp).height(60.dp).background(c.tarjeta, CircleShape)
-                .borde(CircleShape, c.pri, 2.dp).padding(start = 5.dp, end = 8.dp),
+            Modifier.zIndex(1f).graphicsLayer {
+                val p = e.paso.value
+                val aqui = (arriba + 10.dp).toPx()
+                val salida = desde?.let { it.center.y - (aqui + size.height / 2) } ?: 120.dp.toPx()
+                translationY = salida * (1 - p)
+                if (desde != null) scaleY = 1 + (desde.height / 60.dp.toPx() - 1) * (1 - p)
+                alpha = if (e.seVa || desde == null) p.coerceIn(0f, 1f) else 1f
+            }.fillMaxWidth().padding(12.dp, 10.dp, 12.dp, 0.dp).height(60.dp).background(c.tarjeta, CircleShape)
+                .drawWithContent {
+                    drawContent()
+                    val g = 2.dp.toPx()
+                    drawRoundRect(c.pri, Offset(g / 2, g / 2), Size(size.width - g, size.height - g), CornerRadius(size.height / 2), Stroke(g), e.paso.value.coerceIn(0f, 1f))
+                }.padding(start = 5.dp, end = 8.dp),
             Arrangement.spacedBy(2.dp), Alignment.CenterVertically,
         ) {
             BotonRedondo(Iconos.atras, "Volver", tamIcono = 24.dp, alTocar = a::volver)
@@ -94,22 +120,22 @@ fun PantallaDeBuscar(
         }
         val caja = RoundedCornerShape(28.dp)
         Row(
-            Modifier.fillMaxWidth().padding(12.dp, 14.dp, 12.dp, 10.dp).height(82.dp).background(c.priCaja, caja)
-                .toque(caja, alTocar = a::preguntarALuna).padding(start = 13.dp, end = 16.dp),
+            Modifier.despide().entra(2, 34.dp).fillMaxWidth().padding(12.dp, 14.dp, 12.dp, 10.dp).height(82.dp)
+                .toque(caja, c.priCaja, alTocar = a::preguntarALuna).padding(start = 13.dp, end = 16.dp),
             Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
         ) {
-            CaritaDeLuna(56.dp)
+            CaritaDeLuna(56.dp, saluda = true)
             Column(Modifier.weight(1f)) {
                 Texto("Preguntarle a Luna", 17.5, c.sobrePriCaja, peso = 600, lineas = 1, alto = 1.25)
                 Texto("Te contesta en el celular", 13.5, c.sobrePriCaja.copy(alpha = .8f), lineas = 1)
             }
             Box(Modifier.size(40.dp).background(c.pri, CircleShape), Alignment.Center) { Icono(Iconos.subir, 23.dp, c.sobrePri) }
         }
-        LazyColumn(Modifier.weight(1f).padding(horizontal = 10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = abajo + 8.dp)) {
-            items(sugerencias) { s -> FilaDeSugerencia(s, a) }
+        LazyColumn(Modifier.despide().weight(1f).padding(horizontal = 10.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = abajo + 8.dp)) {
+            itemsIndexed(sugerencias) { i, s -> Box(Modifier.entra(3 + i.coerceAtMost(8), 34.dp)) { FilaDeSugerencia(s, a) } }
         }
     }
-    if (enfocar) LaunchedEffect(Unit) { runCatching { foco.requestFocus() } }
+    if (enfocar) LaunchedEffect(e.seVa) { if (!e.seVa) runCatching { foco.requestFocus() } }
 }
 
 @Composable

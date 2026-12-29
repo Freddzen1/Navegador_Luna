@@ -100,11 +100,11 @@ class Recuerdos(private val context: Context, private val sp: SharedPreferences,
     }
 
     /** Dibuja lo que se ve ahora de la página, en chiquito. Va en el hilo principal. */
-    fun capturar(v: WebView): Bitmap? = runCatching {
+    fun capturar(v: WebView, ancho: Int = CHICA): Bitmap? = runCatching {
         if (v.width == 0 || v.height == 0) return null
-        val escala = 420f / v.width
-        val alto = (v.height * escala).toInt().coerceIn(1, 640)
-        Bitmap.createBitmap(420, alto, Bitmap.Config.RGB_565).also {
+        val escala = ancho.toFloat() / v.width
+        val alto = (v.height * escala).toInt().coerceIn(1, ancho * 5 / 2)
+        Bitmap.createBitmap(ancho, alto, if (ancho > CHICA) Bitmap.Config.ARGB_8888 else Bitmap.Config.RGB_565).also {
             Canvas(it).apply {
                 drawColor(android.graphics.Color.WHITE)
                 scale(escala, escala)
@@ -113,6 +113,8 @@ class Recuerdos(private val context: Context, private val sp: SharedPreferences,
             }
         }
     }.getOrNull()
+
+    fun achicar(foto: Bitmap): Bitmap = Bitmap.createScaledBitmap(foto, CHICA, (foto.height * CHICA / foto.width).coerceAtLeast(1), true)
 
     suspend fun guardarMiniatura(url: String, foto: Bitmap, enDisco: Boolean) {
         enMemoria.put(url, foto.asImageBitmap())
@@ -144,6 +146,8 @@ class Recuerdos(private val context: Context, private val sp: SharedPreferences,
         private const val K_SIGUE_URL = "luna_sigue_url"
         private const val K_SIGUE_TITULO = "luna_sigue_titulo"
         private const val K_SIGUE_AVANCE = "luna_sigue_avance"
+        /** El ancho de una miniatura. */
+        private const val CHICA = 420
         private const val LIMITE = 4L * 1024 * 1024
 
         private val DE_FABRICA = listOf(

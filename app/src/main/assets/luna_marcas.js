@@ -1,7 +1,8 @@
-function (puntos) {
+function (puntos, llevar) {
   // Busca en la página de dónde salió cada punto de Luna, lo pinta y le pone su
-  // número. Devuelve los números que sí encontró.
-  var CLASE = 'luna-marca';
+  // número. Devuelve los números que sí encontró. [llevar]: baja hasta el primero.
+  var CLASE = 'luna-marca', LILA = '#dfd0ff', TINTA = '#241a38';
+  var quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
   document.querySelectorAll('.luna-numero').forEach(function (e) { e.remove(); });
   document.querySelectorAll('.' + CLASE).forEach(function (e) {
     var padre = e.parentNode;
@@ -93,6 +94,28 @@ function (puntos) {
     }
   });
 
+  // El color pasa por encima de la frase como un resaltador, y al final salta su número.
+  function resaltar(marca, num, espera) {
+    function pon(que, valor) { marca.style.setProperty(que, valor, 'important'); }
+    marca.style.transition = 'none';
+    pon('background', 'linear-gradient(' + LILA + ',' + LILA + ') 0 0/0% 100% no-repeat');
+    pon('color', 'inherit');
+    if (num) num.style.transform = 'scale(0)';
+    setTimeout(function () {
+      getComputedStyle(marca).backgroundSize;
+      marca.style.transition = 'background-size .48s cubic-bezier(.4,0,.2,1),color .2s .1s';
+      pon('background-size', '100% 100%');
+      pon('color', TINTA);
+      if (num) { num.style.transition = 'transform .4s cubic-bezier(.34,1.7,.64,1) .3s'; num.style.transform = 'scale(1)'; }
+    }, espera + 60);
+    setTimeout(function () { pon('background', LILA); marca.style.transition = 'background-color .5s'; }, espera + 700);
+  }
+  // Hasta que quede en la parte de la página que el panel no tapa. Si está lejísimos, de un salto.
+  function ir(e) {
+    var lejos = Math.abs(e.getBoundingClientRect().top) > innerHeight * 4;
+    e.scrollIntoView({ block: 'start', behavior: quieto || lejos ? 'instant' : 'smooth' });
+  }
+
   // De atrás para adelante, para que partir un nodo no mueva los cortes que faltan.
   Object.keys(cortes).forEach(function (k) {
     cortes[k].sort(function (a, b) { return b.desde - a.desde; }).forEach(function (c) {
@@ -103,7 +126,7 @@ function (puntos) {
       var marca = document.createElement('mark');
       marca.className = CLASE;
       marca.setAttribute('data-luna', c.n);
-      marca.style.cssText = 'background:#dfd0ff!important;color:#241a38!important;border-radius:4px;padding:0 1px;transition:background .5s';
+      marca.style.cssText = 'background:' + LILA + '!important;color:' + TINTA + '!important;border-radius:4px;padding:0 1px;scroll-margin-top:16vh;transition:background-color .5s';
       medio.parentNode.insertBefore(marca, medio);
       marca.appendChild(medio);
       if (c.fin) {
@@ -113,19 +136,23 @@ function (puntos) {
         num.style.cssText = 'display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#6a4bb0;color:#fff;font:700 12px/18px sans-serif;text-align:center;margin:0 3px;vertical-align:text-top;text-indent:0';
         marca.parentNode.insertBefore(num, marca.nextSibling);
       }
+      if (!quieto) resaltar(marca, c.fin ? num : null, hallados.indexOf(c.n) * 330);
     });
   });
 
   window.__lunaIr = function (n) {
     var e = document.querySelector('.' + CLASE + '[data-luna="' + n + '"]');
     if (!e) return;
-    e.scrollIntoView({ block: 'start', behavior: 'instant' });
-    // Que quede en la parte de la página que el panel no tapa.
-    window.scrollBy({ top: -window.innerHeight * .16, behavior: 'instant' });
+    ir(e);
     document.querySelectorAll('.' + CLASE + '[data-luna="' + n + '"]').forEach(function (m) {
       m.style.setProperty('background', '#b79bff', 'important');
-      setTimeout(function () { m.style.setProperty('background', '#dfd0ff', 'important'); }, 700);
+      setTimeout(function () { m.style.setProperty('background', LILA, 'important'); }, 900);
     });
   };
+  var primera = llevar && document.querySelector('.' + CLASE + '[data-luna="' + hallados[0] + '"]');
+  if (primera) {
+    var b = primera.getBoundingClientRect();
+    if (b.top < innerHeight * .05 || b.bottom > innerHeight * .38) ir(primera);
+  }
   return hallados;
 }

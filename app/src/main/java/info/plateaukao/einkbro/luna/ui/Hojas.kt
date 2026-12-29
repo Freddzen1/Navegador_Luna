@@ -1,7 +1,7 @@
 package info.plateaukao.einkbro.luna.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,32 +33,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Una hoja que sube desde abajo, sobre la página oscurecida. */
 @Composable
-fun Hoja(altoPantalla: Dp, abajo: Dp, alCerrar: () -> Unit, quieta: Boolean = false, contenido: @Composable ColumnScope.() -> Unit) {
+fun Hoja(altoPantalla: Dp, abajo: Dp, alCerrar: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) {
     val c = LocalColores.current
-    val sube = remember { Animatable(if (quieta) 1f else 0f) }
-    LaunchedEffect(Unit) { sube.animateTo(1f, tween(220)) }
+    val sube = LocalEntrada.current.paso
     Box(Modifier.fillMaxSize(), Alignment.BottomCenter) {
         Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = sube.value }.background(Color(0x80120C1E))
+            Modifier.fillMaxSize().graphicsLayer { alpha = sube.value.coerceIn(0f, 1f) }.background(Color(0x80120C1E))
                 .clickable(remember { MutableInteractionSource() }, null, onClick = alCerrar),
         )
         Column(
             Modifier.widthIn(max = 600.dp).fillMaxWidth()
                 .graphicsLayer { translationY = (1 - sube.value) * size.height }
+                // Lo que se asoma por debajo cuando rebota.
+                .drawBehind { drawRect(c.bajo, Offset(0f, size.height - 1), Size(size.width, 60.dp.toPx())) }
                 .heightIn(max = altoPantalla * .86f)
                 .background(c.bajo, RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp))
                 .clickable(remember { MutableInteractionSource() }, null) {}
@@ -92,8 +96,8 @@ enum class Orden {
 }
 
 @Composable
-fun HojaDelMenu(d: DatosDelMenu, altoPantalla: Dp, abajo: Dp, quieta: Boolean = false, alCerrar: () -> Unit, alPedir: (Orden) -> Unit) =
-    Hoja(altoPantalla, abajo, alCerrar, quieta) {
+fun HojaDelMenu(d: DatosDelMenu, altoPantalla: Dp, abajo: Dp, alCerrar: () -> Unit, alPedir: (Orden) -> Unit) =
+    Hoja(altoPantalla, abajo, alCerrar) {
         val c = LocalColores.current
         Column(Modifier.fillMaxWidth().padding(8.dp, 12.dp, 8.dp, 12.dp)) {
             Texto(d.titulo.ifBlank { d.sitio }, 18.0, c.texto, peso = 600, lineas = 1)
@@ -101,10 +105,12 @@ fun HojaDelMenu(d: DatosDelMenu, altoPantalla: Dp, abajo: Dp, quieta: Boolean = 
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
             val boton: @Composable (String, String, Orden, Boolean, Boolean) -> Unit = { icono, dice, orden, puede, marcado ->
-                val forma = RoundedCornerShape(if (marcado) 18.dp else 28.dp)
+                val punta by animateDpAsState(if (marcado) 18.dp else 28.dp, Resorte.vivo())
+                val forma = RoundedCornerShape(punta)
+                val fondo by animateColorAsState(if (marcado) c.pri else c.tarjeta)
                 Box(
-                    Modifier.weight(1f).height(56.dp).background(if (marcado) c.pri else c.tarjeta, forma)
-                        .then(if (puede) Modifier.toque(forma) { alPedir(orden) } else Modifier),
+                    Modifier.weight(1f).height(56.dp)
+                        .then(if (puede) Modifier.toque(forma, fondo) { alPedir(orden) } else Modifier.background(fondo, forma)),
                     Alignment.Center,
                 ) { Icono(icono, 24.dp, if (marcado) c.sobrePri else c.texto.copy(alpha = if (puede) 1f else .3f), dice = dice) }
             }
@@ -137,7 +143,7 @@ private fun Bloqueador(d: DatosDelMenu, modifier: Modifier, alTocar: () -> Unit)
     val forma = RoundedCornerShape(26.dp)
     val color = if (d.bloqueador) c.sobrePriCaja else c.texto
     Row(
-        modifier.fillMaxWidth().background(if (d.bloqueador) c.priCaja else c.tarjeta, forma).toque(forma, alTocar = alTocar)
+        modifier.fillMaxWidth().toque(forma, animateColorAsState(if (d.bloqueador) c.priCaja else c.tarjeta).value, alTocar = alTocar)
             .padding(12.dp, 13.dp, 16.dp, 13.dp),
         Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
     ) {
@@ -192,8 +198,8 @@ enum class DeImagen { Lens, Guardar, Compartir, Abrir, Copiar, AbrirEnlace, MasD
 
 /** Lo que sale al dejar apretada una imagen. */
 @Composable
-fun HojaDeImagen(d: DatosDeImagen, altoPantalla: Dp, abajo: Dp, quieta: Boolean = false, alCerrar: () -> Unit, alPedir: (DeImagen) -> Unit) =
-    Hoja(altoPantalla, abajo, alCerrar, quieta) {
+fun HojaDeImagen(d: DatosDeImagen, altoPantalla: Dp, abajo: Dp, alCerrar: () -> Unit, alPedir: (DeImagen) -> Unit) =
+    Hoja(altoPantalla, abajo, alCerrar) {
         val c = LocalColores.current
         Row(Modifier.fillMaxWidth().padding(6.dp, 14.dp, 6.dp, 14.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Box(Modifier.size(76.dp).clip(RoundedCornerShape(22.dp)).background(c.tarjeta)) {
@@ -206,7 +212,7 @@ fun HojaDeImagen(d: DatosDeImagen, altoPantalla: Dp, abajo: Dp, quieta: Boolean 
         }
         val forma = RoundedCornerShape(26.dp)
         Row(
-            Modifier.fillMaxWidth().background(c.priCaja, forma).toque(forma) { alPedir(DeImagen.Lens) }.padding(12.dp, 13.dp, 16.dp, 13.dp),
+            Modifier.fillMaxWidth().toque(forma, c.priCaja) { alPedir(DeImagen.Lens) }.padding(12.dp, 13.dp, 16.dp, 13.dp),
             Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
         ) {
             Box(Modifier.size(50.dp).background(c.pri, Galleta(8, .07f)), Alignment.Center) { Icono(Iconos.lens, 27.dp, c.sobrePri) }
@@ -245,8 +251,7 @@ fun HojaDePregunta(pregunta: String, detalle: String, si: String, altoPantalla: 
 
 @Composable
 fun BotonAncho(texto: String, fondo: Color, color: Color, modifier: Modifier, activo: Boolean = true, alTocar: () -> Unit) = Box(
-    modifier.height(54.dp).background(fondo.copy(alpha = if (activo) 1f else .4f), CircleShape)
-        .then(if (activo) Modifier.toque(CircleShape, alTocar = alTocar) else Modifier),
+    modifier.height(54.dp).then(if (activo) Modifier.toque(CircleShape, fondo, alTocar = alTocar) else Modifier.background(fondo.copy(alpha = .4f), CircleShape)),
     Alignment.Center,
 ) { Texto(texto, 16.5, color, peso = 600, lineas = 1) }
 
@@ -298,7 +303,7 @@ interface AccionesDeAjustes {
 @Composable
 fun PantallaDeAjustes(d: DatosDeAjustes, a: AccionesDeAjustes, arriba: Dp, abajo: Dp) {
     val c = LocalColores.current
-    Column(Modifier.fillMaxSize().background(c.fondo).clickable(remember { MutableInteractionSource() }, null) {}.padding(top = arriba)) {
+    Column(Modifier.fillMaxSize().aparece().background(c.fondo).clickable(remember { MutableInteractionSource() }, null) {}.corre().padding(top = arriba)) {
         Encabezado("Ajustes", a::volver)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp, 4.dp, 16.dp, 20.dp + abajo),

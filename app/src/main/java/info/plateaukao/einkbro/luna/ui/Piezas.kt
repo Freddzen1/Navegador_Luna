@@ -1,12 +1,16 @@
 package info.plateaukao.einkbro.luna.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -25,36 +29,39 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -62,16 +69,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 /** Los colores de toda la cara del navegador. En Android 12 o más salen del fondo de pantalla. */
 @Immutable
@@ -159,20 +163,31 @@ private fun vivo(c: Color): Color {
 }
 
 /** Un pedazo del dibujo, de 0 a 1, y con qué se pinta: una vuelta alrededor de un punto o un degradado de arriba abajo. */
-private class Zona private constructor(val caja: Rect, val brocha: (Size) -> Brush) {
+private class Zona private constructor(val caja: Rect, val eje: Offset?, val brocha: (Size) -> Brush) {
     constructor(caja: Rect, x: Float, y: Float, vuelta: Array<Pair<Float, Color>>) :
-        this(caja, { s -> Brush.sweepGradient(*vuelta.map { it.first / 360 to it.second }.toTypedArray(), center = Offset(s.width * x, s.height * y)) })
+        this(caja, Offset(x, y), { s -> Brush.sweepGradient(*vuelta.map { it.first / 360 to it.second }.toTypedArray(), center = Offset(s.width * x, s.height * y)) })
     constructor(caja: Rect, tonos: List<Color>) :
-        this(caja, { s -> Brush.verticalGradient(tonos, s.height * caja.top, s.height * caja.bottom) })
+        this(caja, null, { s -> Brush.verticalGradient(tonos, s.height * caja.top, s.height * caja.bottom) })
 }
 
-/** Cambia los colores de lo que haya dibujado, sin tocar su forma. */
-private fun Modifier.fundido(vararg zonas: Zona) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-    drawContent()
-    for (z in zonas) drawRect(
-        z.brocha(size), Offset(size.width * z.caja.left, size.height * z.caja.top),
-        Size(size.width * z.caja.width, size.height * z.caja.height), blendMode = BlendMode.SrcAtop,
-    )
+/** Cambia los colores de lo que haya dibujado, sin tocar su forma. Al entrar, los colores dan una vuelta. */
+private fun Modifier.fundido(vararg zonas: Zona): Modifier = composed {
+    val e = LocalEntrada.current
+    val giro = remember { Animatable(if (e.paso.value >= 1f) 0f else -300f) }
+    LaunchedEffect(Unit) { esperar(160); giro.animateTo(0f, tween(1100, easing = FastOutSlowInEasing)) }
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        for (z in zonas) {
+            val pinta: DrawScope.(Float) -> Unit = { mas ->
+                drawRect(
+                    z.brocha(size), Offset(size.width * (z.caja.left - mas), size.height * (z.caja.top - mas)),
+                    Size(size.width * (z.caja.width + 2 * mas), size.height * (z.caja.height + 2 * mas)), blendMode = BlendMode.SrcAtop,
+                )
+            }
+            if (z.eje == null || giro.value == 0f) pinta(0f)
+            else rotate(giro.value, Offset(size.width * z.eje.x, size.height * z.eje.y)) { pinta(1f) }
+        }
+    }
 }
 
 @Composable
@@ -241,13 +256,6 @@ fun BotonFundido(icono: String, dice: String, tam: Dp = 46.dp, tamIcono: Dp = 31
     }
 }
 
-/** Recorta y hace que se pueda tocar, en ese orden, para que la onda no se salga de la forma. */
-@OptIn(ExperimentalFoundationApi::class)
-fun Modifier.toque(forma: Shape, largo: (() -> Unit)? = null, alTocar: () -> Unit): Modifier = composed {
-    if (largo == null) clip(forma).clickable(role = Role.Button, onClick = alTocar)
-    else clip(forma).combinedClickable(role = Role.Button, onLongClick = largo, onClick = alTocar)
-}
-
 @Composable
 fun BotonRedondo(
     icono: String,
@@ -260,50 +268,56 @@ fun BotonRedondo(
     activo: Boolean = true,
     alTocar: () -> Unit,
 ) = Box(
-    modifier.size(tam).background(fondo, CircleShape)
-        .then(if (activo) Modifier.toque(CircleShape, alTocar = alTocar) else Modifier),
+    modifier.size(tam).then(if (activo) Modifier.toque(CircleShape, fondo, alTocar = alTocar) else Modifier.background(fondo, CircleShape)),
     Alignment.Center,
 ) { Icono(icono, tamIcono, if (activo) color else color.copy(alpha = .35f), dice = dice) }
 
-/** La «galleta» de Material You: un círculo de borde ondulado. */
-class Galleta(private val lobulos: Int = 9, private val hondura: Float = .055f) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val r = minOf(size.width, size.height) / 2
-        val medio = Offset(size.width / 2, size.height / 2)
-        val pasos = lobulos * 16
-        val p = Path()
-        for (i in 0 until pasos) {
-            val a = 2 * PI * i / pasos - PI / 2
-            val d = r * (1 - hondura + hondura * cos(lobulos * (a + PI / 2)).toFloat())
-            val x = medio.x + d * cos(a).toFloat()
-            val y = medio.y + d * sin(a).toFloat()
-            if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
-        }
-        p.close()
-        return Outline.Generic(p)
-    }
-}
-
-private val galleta = Galleta()
-
 @Composable
-fun CaritaDeLuna(tam: Dp, modifier: Modifier = Modifier) {
+fun CaritaDeLuna(tam: Dp, modifier: Modifier = Modifier, piensa: Boolean = false, saluda: Boolean = false) {
     val c = LocalColores.current
     val foto = LocalCarita.current
-    Box(modifier.size(tam).clip(galleta).background(if (c.oscuro) c.brillo else c.pri).semantics { contentDescription = "Luna" }, Alignment.Center) {
-        if (foto != null) Image(foto, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Lunita(tam * .56f, Color(0xFFF3EAFF))
+    val marco = remember { MarcoVivo() }
+    LaunchedEffect(piensa) { if (piensa) marco.pensar() else marco.calmar() }
+    LaunchedEffect(saluda) { if (saluda) marco.saludar() }
+    // Mientras piensa, la cara se achica un poquito y el marco se prende a su alrededor.
+    val q by animateFloatAsState(if (piensa) 1f else 0f, Resorte.suave())
+    val quieto = if (c.oscuro) c.brillo else c.pri
+    // La forma se lee al pintar: mientras se mueve no hay que rehacer nada más.
+    Box(modifier.size(tam).graphicsLayer { shape = marco.forma(); clip = true }.drawBehind { drawRect(lerp(quieto, c.pri, q.coerceIn(0f, 1f))) }.semantics { contentDescription = "Luna" }, Alignment.Center) {
+        if (foto != null) Image(
+            foto, null,
+            Modifier.fillMaxSize().graphicsLayer {
+                val k = 1 - .24f * q
+                scaleX = k; scaleY = k
+                if (q > .01f) { shape = CircleShape; clip = true }
+            },
+            contentScale = ContentScale.Crop,
+        )
+        else Lunita(tam * .56f, lerp(Color(0xFFF3EAFF), c.sobrePri, if (c.oscuro) q.coerceIn(0f, 1f) else 0f))
     }
 }
 
-private const val LUNA =
-    "M25 3.6A17 17 0 1 0 36.6 25.2 14.2 14.2 0 0 1 25 3.6Z" +
-        "M31.5 5.5C32 9.4 33 10.4 37 11 33 11.6 32 12.6 31.5 16.5 31 12.6 30 11.6 26 11 30 10.4 31 9.4 31.5 5.5Z"
+private const val LUNA = "M25 3.6A17 17 0 1 0 36.6 25.2 14.2 14.2 0 0 1 25 3.6Z"
+private const val ESTRELLA = "M31.5 5.5C32 9.4 33 10.4 37 11 33 11.6 32 12.6 31.5 16.5 31 12.6 30 11.6 26 11 30 10.4 31 9.4 31.5 5.5Z"
 
+/** [llega]: la luna se mece al entrar y después se prende su estrella. */
 @Composable
-fun Lunita(tam: Dp, color: Color, modifier: Modifier = Modifier) {
-    val dibujo = remember { PathParser().parsePathString(LUNA).toPath() }
-    Canvas(modifier.size(tam)) { scale(size.width / 40f, Offset.Zero) { drawPath(dibujo, color) } }
+fun Lunita(tam: Dp, color: Color, modifier: Modifier = Modifier, llega: Boolean = false) {
+    val luna = remember { PathParser().parsePathString(LUNA).toPath() }
+    val estrella = remember { PathParser().parsePathString(ESTRELLA).toPath() }
+    val mece = remember { Animatable(if (llega) 0f else 1f) }
+    val brilla = remember { Animatable(if (llega) 0f else 1f) }
+    if (llega) LaunchedEffect(Unit) {
+        launch { mece.animateTo(1f, spring(.38f, 90f)) }
+        esperar(420); brilla.animateTo(1f, spring(.4f, 260f))
+    }
+    Canvas(modifier.size(tam)) {
+        val k = size.width / 40f
+        scale(k, Offset.Zero) {
+            rotate((1 - mece.value) * -70f, Offset(20f, 20f)) { drawPath(luna, color, (mece.value * 3).coerceIn(0f, 1f)) }
+            scale(brilla.value.coerceAtLeast(0f), Offset(31.5f, 11f)) { rotate((1 - brilla.value) * 90f, Offset(31.5f, 11f)) { drawPath(estrella, color) } }
+        }
+    }
 }
 
 @Composable
@@ -327,7 +341,7 @@ fun Fila(
 ) {
     val c = LocalColores.current
     Row(
-        Modifier.fillMaxWidth().toque(RoundedCornerShape(20.dp), largo, alTocar)
+        Modifier.fillMaxWidth().toque(RoundedCornerShape(20.dp), largo = largo, alTocar = alTocar)
             .padding(start = 6.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
     ) {
@@ -346,16 +360,18 @@ fun Fila(
 
 @Composable
 fun Interruptor(prendido: Boolean, modifier: Modifier = Modifier) {
-    // ✓ y ✗ dentro de la perilla.
+    // ✓ y ✗ dentro de la perilla, que se estira al cruzar y llega con un rebote.
     val c = LocalColores.current
-    val pista = if (prendido) c.pri else c.tope
-    Box(
-        modifier.size(54.dp, 32.dp).background(pista, CircleShape).padding(4.dp)
-            .semantics { contentDescription = if (prendido) "Prendido" else "Apagado" },
-        if (prendido) Alignment.CenterEnd else Alignment.CenterStart,
-    ) {
-        Box(Modifier.size(24.dp).background(if (prendido) c.sobrePri else c.apagado, CircleShape), Alignment.Center) {
-            Icono(if (prendido) Iconos.listo else Iconos.cerrar, 16.dp, if (prendido) c.pri else c.tope)
+    val p by animateFloatAsState(if (prendido) 1f else 0f, spring(.6f, 420f))
+    val x = p.coerceIn(0f, 1f)
+    Box(modifier.size(54.dp, 32.dp).background(lerp(c.tope, c.pri, x), CircleShape).semantics { contentDescription = if (prendido) "Prendido" else "Apagado" }) {
+        val estira = 7.dp * (4 * x * (1 - x))
+        Box(
+            Modifier.padding(4.dp).offset(22.dp * p - estira / 2, 0.dp).size(24.dp + estira, 24.dp).background(lerp(c.apagado, c.sobrePri, x), CircleShape),
+            Alignment.Center,
+        ) {
+            val si = x > .5f
+            Icono(if (si) Iconos.listo else Iconos.cerrar, 16.dp, if (si) c.pri else c.tope, Modifier.graphicsLayer { val k = abs(x - .5f) * 2; scaleX = k; scaleY = k; rotationZ = (1 - k) * 90 })
         }
     }
 }
@@ -377,12 +393,12 @@ fun Segmentos(opciones: List<Pair<String, String?>>, elegido: Int, modifier: Mod
     Row(modifier.fillMaxWidth().height(44.dp), Arrangement.spacedBy(4.dp)) {
         opciones.forEachIndexed { i, (nombre, icono) ->
             val si = i == elegido
-            val a = if (i == 0) 22.dp else 8.dp
-            val b = if (i == opciones.lastIndex) 22.dp else 8.dp
-            val forma = if (si) RoundedCornerShape(22.dp) else RoundedCornerShape(a, b, b, a)
+            val a by animateDpAsState(if (si || i == 0) 22.dp else 8.dp, Resorte.suave())
+            val b by animateDpAsState(if (si || i == opciones.lastIndex) 22.dp else 8.dp, Resorte.suave())
+            val forma = RoundedCornerShape(a, b, b, a)
+            val fondo by animateColorAsState(if (si) c.pri else c.tarjeta, tween(180))
             Row(
-                Modifier.weight(1f).height(44.dp).background(if (si) c.pri else c.tarjeta, forma)
-                    .toque(forma) { alElegir(i) },
+                Modifier.weight(1f).height(44.dp).toque(forma, fondo) { alElegir(i) },
                 Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
             ) {
                 val color = if (si) c.sobrePri else c.tenue
@@ -414,7 +430,16 @@ fun BarraDeAbajo(actual: Lugar, pestanas: Int, abajo: Dp, modifier: Modifier = M
                 Modifier.width(88.dp).toque(RoundedCornerShape(20.dp)) { alIr(l) },
                 Arrangement.spacedBy(3.dp), Alignment.CenterHorizontally,
             ) {
-                Box(Modifier.size(64.dp, 32.dp).background(if (si) c.sec else Color.Transparent, CircleShape), Alignment.Center) {
+                val e = LocalEntrada.current
+                val abre = remember { Animatable(if (si && e.paso.value >= 1f) 1f else 0f) }
+                LaunchedEffect(si) { abre.animateTo(if (si) 1f else 0f, if (si) spring(.62f, 420f) else tween(140)) }
+                Box(
+                    Modifier.size(64.dp, 32.dp).drawBehind {
+                        val w = size.width * (.45f + .55f * abre.value)
+                        drawRoundRect(c.sec, Offset((size.width - w) / 2, 0f), Size(w, size.height), CornerRadius(size.height / 2), alpha = abre.value.coerceIn(0f, 1f))
+                    },
+                    Alignment.Center,
+                ) {
                     Icono(if (si) l.lleno else l.icono, 24.dp, if (si) c.sobreSec else c.tenue)
                     if (l == Lugar.Pestanas && pestanas > 0) Contador(pestanas, Modifier.offset(14.dp, (-7).dp))
                 }
@@ -427,7 +452,7 @@ fun BarraDeAbajo(actual: Lugar, pestanas: Int, abajo: Dp, modifier: Modifier = M
 @Composable
 private fun BoxScope.Contador(n: Int, modifier: Modifier) {
     val c = LocalColores.current
-    Box(modifier.height(17.dp).background(c.pri, CircleShape).padding(horizontal = 5.5.dp), Alignment.Center) {
+    Box(modifier.salta(n).height(17.dp).background(c.pri, CircleShape).padding(horizontal = 5.5.dp), Alignment.Center) {
         Texto(if (n > 99) "99" else "$n", 11.0, c.sobrePri, peso = 700, alto = 1.0)
     }
 }

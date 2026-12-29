@@ -1,5 +1,9 @@
 package info.plateaukao.einkbro.luna.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,7 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -26,18 +31,33 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @Immutable
 data class Pestana(
@@ -60,8 +80,20 @@ interface AccionesDePestanas {
 }
 
 @Composable
-fun PantallaDePestanas(pestanas: List<Pestana>, a: AccionesDePestanas, arriba: Dp, abajo: Dp) {
+fun PantallaDePestanas(
+    pestanas: List<Pestana>, a: AccionesDePestanas, arriba: Dp, abajo: Dp,
+    /** La foto de la página de la que se viene, para que se encoja hasta su tarjeta. */
+    desde: ImageBitmap? = null,
+    /** Al salir se va a una página: su tarjeta crece hasta llenar la pantalla. */
+    aPagina: Boolean = false,
+) {
     val c = LocalColores.current
+    val e = LocalEntrada.current
+    val origen = remember { pestanas.firstOrNull { it.actual }?.id }
+    var elegida by remember { mutableStateOf(origen) }
+    val huecos = remember { mutableMapOf<Int, Rect>() }
+    val vuela = elegida != null && if (e.seVa) aPagina else desde != null
+    val fotoQueVuela = desde?.takeIf { elegida == origen } ?: pestanas.firstOrNull { it.id == elegida }?.foto
     var lado by remember { mutableStateOf(if (pestanas.any { it.actual && it.incognito }) 1 else 0) }
     var busca by remember { mutableStateOf("") }
     val normales = pestanas.filter { !it.incognito }
@@ -69,9 +101,13 @@ fun PantallaDePestanas(pestanas: List<Pestana>, a: AccionesDePestanas, arriba: D
         it.incognito == (lado == 1) &&
             (busca.isBlank() || it.titulo.contains(busca, true) || it.url.contains(busca, true))
     }
-    Column(Modifier.fillMaxSize().background(c.fondo).clickable(remember { MutableInteractionSource() }, null) {}) {
+    Box(Modifier.fillMaxSize()) {
+    Column(
+        Modifier.fillMaxSize().then(if (vuela) Modifier.graphicsLayer { alpha = (e.paso.value * 2.2f).coerceIn(0f, 1f) } else Modifier.aparece())
+            .background(c.fondo).clickable(remember { MutableInteractionSource() }, null) {},
+    ) {
         Box(Modifier.weight(1f)) {
-            Column(Modifier.fillMaxSize().padding(top = arriba)) {
+            Column(Modifier.fillMaxSize().then(if (vuela) Modifier else Modifier.corre()).padding(top = arriba)) {
                 Row(
                     Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp).height(56.dp)
                         .background(c.tarjeta, CircleShape).padding(start = 18.dp, end = 6.dp),
@@ -106,18 +142,30 @@ fun PantallaDePestanas(pestanas: List<Pestana>, a: AccionesDePestanas, arriba: D
                         Modifier.weight(1f),
                     )
                 } else {
+                    // Abre donde está la pestaña de la que vienes.
+                    val rejilla = rememberLazyGridState((visibles.indexOfFirst { it.actual } - 2).coerceAtLeast(0))
                     LazyVerticalGrid(
-                        GridCells.Adaptive(160.dp), Modifier.weight(1f),
+                        GridCells.Adaptive(160.dp), Modifier.weight(1f), rejilla,
                         contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 96.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) { items(visibles, key = { it.id }) { TarjetaDePestana(it, a) } }
+                    ) {
+                        itemsIndexed(visibles, key = { _, p -> p.id }) { i, p ->
+                            TarjetaDePestana(
+                                p,
+                                Modifier.animateItem(null, spring(.72f, 380f), null)
+                                    .then(if (p.id == origen && desde != null) Modifier else Modifier.entra(1 + i, 30.dp, .86f))
+                                    .onGloballyPositioned { huecos[p.id] = it.boundsInRoot() },
+                                { a.cerrar(p.id) },
+                            ) { elegida = p.id; a.mostrar(p.id) }
+                        }
+                    }
                 }
             }
             val forma = RoundedCornerShape(22.dp)
             Row(
-                Modifier.align(Alignment.BottomEnd).padding(16.dp, 14.dp).shadow(6.dp, forma).height(58.dp)
-                    .background(c.pri, forma).toque(forma) { a.nueva(lado == 1) }.padding(start = 18.dp, end = 22.dp),
+                Modifier.align(Alignment.BottomEnd).padding(16.dp, 14.dp).brota(TransformOrigin(1f, 1f), 160).shadow(6.dp, forma).height(58.dp)
+                    .toque(forma, c.pri) { a.nueva(lado == 1) }.padding(start = 18.dp, end = 22.dp),
                 Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
             ) {
                 Icono(Iconos.mas, 25.dp, c.sobrePri)
@@ -125,6 +173,23 @@ fun PantallaDePestanas(pestanas: List<Pestana>, a: AccionesDePestanas, arriba: D
             }
         }
         BarraDeAbajo(Lugar.Pestanas, normales.size, abajo, alIr = a::ir)
+    }
+    if (vuela && fotoQueVuela != null) Canvas(Modifier.fillMaxSize()) {
+        val p = e.paso.value
+        val h = huecos[elegida] ?: return@Canvas
+        if (p >= .995f && !e.seVa) return@Canvas
+        // El hueco de la miniatura dentro de la tarjeta.
+        val m = Rect(h.left + 6.dp.toPx(), h.top + 44.dp.toPx(), h.right - 6.dp.toPx(), h.bottom - 6.dp.toPx())
+        // La página empieza debajo de la hora y llega hasta donde alcanza su foto.
+        val y = arriba.toPx()
+        val fin = minOf(size.height, y + size.width * fotoQueVuela.height / fotoQueVuela.width)
+        val r = Rect(m.left * p, y + (m.top - y) * p, size.width + (m.right - size.width) * p, fin + (m.bottom - fin) * p)
+        val punta = 19.dp.toPx() * p.coerceIn(0f, 1f)
+        clipPath(Path().apply { addRoundRect(RoundRect(r, CornerRadius(punta))) }) {
+            val alto = r.width * fotoQueVuela.height / fotoQueVuela.width
+            drawImage(fotoQueVuela, dstOffset = IntOffset(r.left.roundToInt(), r.top.roundToInt()), dstSize = IntSize(r.width.roundToInt(), maxOf(alto, 1f).roundToInt()), filterQuality = FilterQuality.Medium)
+        }
+    }
     }
 }
 
@@ -135,26 +200,32 @@ fun Vacio(icono: String, texto: String, modifier: Modifier = Modifier) {
         modifier.fillMaxWidth().padding(32.dp),
         Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
-        Box(Modifier.size(84.dp).background(c.tarjeta, Galleta(8, .07f)), Alignment.Center) { Icono(icono, 36.dp, c.pri) }
+        Box(Modifier.brota(espera = 60).size(84.dp).background(c.tarjeta, Galleta(8, .07f)), Alignment.Center) { Icono(icono, 36.dp, c.pri) }
         Texto(texto, 16.5, c.tenue, alinea = TextAlign.Center)
     }
 }
 
 @Composable
-private fun TarjetaDePestana(p: Pestana, a: AccionesDePestanas) {
+private fun TarjetaDePestana(p: Pestana, modifier: Modifier, alCerrar: () -> Unit, alMostrar: () -> Unit) {
     val c = LocalColores.current
+    val scope = rememberCoroutineScope()
+    val queda = remember { Animatable(1f) }
     val forma = RoundedCornerShape(26.dp)
     val color = if (p.actual) c.sobrePriCaja else c.texto
     Box(
-        Modifier.fillMaxWidth().height(272.dp).background(if (p.actual) c.priCaja else c.tarjeta, forma)
-            .border(2.5.dp, if (p.actual) c.pri else Color.Transparent, forma).toque(forma) { a.mostrar(p.id) }.padding(6.dp),
+        modifier.fillMaxWidth().height(272.dp).graphicsLayer {
+            alpha = (queda.value * 1.6f).coerceIn(0f, 1f)
+            val k = .7f + .3f * queda.value
+            scaleX = k; scaleY = k
+        }.toque(forma, if (p.actual) c.priCaja else c.tarjeta, alTocar = alMostrar)
+            .border(2.5.dp, if (p.actual) c.pri else Color.Transparent, forma).padding(6.dp),
     ) {
         Column {
             Row(Modifier.fillMaxWidth().height(38.dp).padding(start = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 if (p.favicon != null) Image(p.favicon, null, Modifier.size(18.dp).clip(RoundedCornerShape(5.dp)))
                 else Icono(if (p.incognito) Iconos.antifaz else if (p.url.isEmpty()) Iconos.casa else Iconos.mundo, 18.dp, color)
                 Texto(p.titulo.ifBlank { "Inicio" }, 14.0, color, Modifier.weight(1f), 600, 1)
-                BotonRedondo(Iconos.cerrar, "Cerrar pestaña", tam = 34.dp, tamIcono = 19.dp, color = color) { a.cerrar(p.id) }
+                BotonRedondo(Iconos.cerrar, "Cerrar pestaña", tam = 34.dp, tamIcono = 19.dp, color = color) { scope.launch { queda.animateTo(0f, tween(170)); alCerrar() } }
             }
             Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(19.dp)).background(c.alto), Alignment.Center) {
                 if (p.foto != null) Image(p.foto, null, Modifier.fillMaxSize(), Alignment.TopCenter, ContentScale.Crop)

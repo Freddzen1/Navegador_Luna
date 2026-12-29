@@ -1,5 +1,8 @@
 package info.plateaukao.einkbro.luna.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -22,12 +25,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,24 +74,30 @@ interface AccionesDeInicio {
 }
 
 @Composable
-fun PantallaDeInicio(d: DatosDeInicio, a: AccionesDeInicio, arriba: Dp, abajo: Dp) {
+fun PantallaDeInicio(
+    d: DatosDeInicio, a: AccionesDeInicio, arriba: Dp, abajo: Dp,
+    /** Dónde quedó el buscador, para que la búsqueda salga de ahí. */
+    alMedir: (Rect) -> Unit = {},
+    /** Ya salió hacia la búsqueda: aquí deja su lugar vacío. */
+    buscando: Boolean = false,
+) {
     val c = LocalColores.current
-    Column(Modifier.fillMaxSize().background(c.fondo)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = arriba)) {
-            Row(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp), Arrangement.SpaceBetween) {
+    Column(Modifier.fillMaxSize().aparece().background(c.fondo)) {
+        Column(Modifier.weight(1f).corre(-1).verticalScroll(rememberScrollState()).padding(top = arriba)) {
+            Row(Modifier.entra(0, (-14).dp).fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp), Arrangement.SpaceBetween) {
                 BotonRedondo(Iconos.ajustes, "Ajustes", fondo = c.tarjeta, alTocar = a::ajustes)
                 BotonRedondo(Iconos.antifaz, "Pestaña de incógnito", fondo = c.tarjeta, alTocar = a::incognito)
             }
             Row(
-                Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 22.dp),
+                Modifier.entra(1).fillMaxWidth().padding(top = 14.dp, bottom = 22.dp),
                 Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
             ) {
-                if (d.incognito) Icono(Iconos.antifaz, 40.dp, c.pri) else Lunita(37.dp, c.pri)
+                if (d.incognito) Icono(Iconos.antifaz, 40.dp, c.pri) else Lunita(37.dp, c.pri, llega = true)
                 Texto(if (d.incognito) "Incógnito" else "Luna Web", 42.0, c.texto, peso = 500, alto = 1.2, espacio = (-1.2).sp)
             }
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(74.dp)
-                    .background(c.tarjeta, CircleShape).toque(CircleShape, alTocar = a::buscar)
+                Modifier.entra(2).graphicsLayer { alpha = if (buscando) 0f else 1f }.fillMaxWidth().padding(horizontal = 16.dp).height(74.dp).onGloballyPositioned { alMedir(it.boundsInRoot()) }
+                    .toque(CircleShape, c.tarjeta, alTocar = a::buscar)
                     .padding(start = 22.dp, end = 12.dp),
                 Arrangement.spacedBy(0.dp), Alignment.CenterVertically,
             ) {
@@ -91,20 +106,20 @@ fun PantallaDeInicio(d: DatosDeInicio, a: AccionesDeInicio, arriba: Dp, abajo: D
                 BotonFundido(Iconos.microfonoLleno, "Dictar", alTocar = a::dictar)
                 BotonFundido(Iconos.lens, "Google Lens", alTocar = a::lens)
             }
-            Row(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp).height(62.dp), Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.entra(3).fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp).height(62.dp), Arrangement.spacedBy(8.dp)) {
                 Row(
-                    Modifier.weight(1f).fillMaxHeight().background(c.priCaja, CircleShape)
-                        .toque(CircleShape, alTocar = a::hablarConLuna).padding(horizontal = 9.dp),
+                    Modifier.weight(1f).fillMaxHeight()
+                        .toque(CircleShape, c.priCaja, alTocar = a::hablarConLuna).padding(horizontal = 9.dp),
                     Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
                 ) {
-                    CaritaDeLuna(48.dp)
+                    CaritaDeLuna(48.dp, saluda = true)
                     Texto("Pregúntale a Luna", 17.0, c.sobrePriCaja, peso = 600, lineas = 1)
                 }
                 Pastilla(Iconos.libro, "Para después", a::paraDespues)
                 Pastilla(Iconos.descargar, "Descargas", a::descargas)
             }
             Row(
-                Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                Modifier.entra(4).padding(top = 20.dp).horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 Arrangement.spacedBy(8.dp),
             ) {
                 Vistazo({ a.abrir("fase de la luna hoy") }) {
@@ -131,7 +146,7 @@ fun PantallaDeInicio(d: DatosDeInicio, a: AccionesDeInicio, arriba: Dp, abajo: D
                 }
             }
             Row(
-                Modifier.fillMaxWidth().padding(top = 20.dp).horizontalScroll(rememberScrollState())
+                Modifier.entra(5).fillMaxWidth().padding(top = 20.dp).horizontalScroll(rememberScrollState())
                     .padding(horizontal = 12.dp),
                 Arrangement.spacedBy(8.dp),
             ) {
@@ -165,7 +180,7 @@ private fun cuenta(n: Int, una: String, varias: String) = when (n) {
 private fun Pastilla(icono: String, dice: String, alTocar: () -> Unit) {
     val c = LocalColores.current
     Box(
-        Modifier.size(68.dp, 62.dp).background(c.tarjeta, CircleShape).toque(CircleShape, alTocar = alTocar),
+        Modifier.size(68.dp, 62.dp).toque(CircleShape, c.tarjeta, alTocar = alTocar),
         Alignment.Center,
     ) { Icono(icono, 25.dp, c.texto, dice = dice) }
 }
@@ -188,7 +203,7 @@ private fun Medalla(icono: String, fondo: Color, color: Color) =
 private fun CirculoDeAcceso(x: Acceso, fondo: Color, color: Color, largo: (() -> Unit)?, alTocar: () -> Unit) {
     val c = LocalColores.current
     Column(
-        Modifier.width(70.dp).toque(RoundedCornerShape(24.dp), largo, alTocar).padding(vertical = 2.dp),
+        Modifier.width(70.dp).toque(RoundedCornerShape(24.dp), largo = largo, alTocar = alTocar).padding(vertical = 2.dp),
         Arrangement.spacedBy(7.dp), Alignment.CenterHorizontally,
     ) {
         Box(Modifier.size(56.dp).background(fondo, CircleShape), Alignment.Center) {
@@ -206,7 +221,7 @@ private fun CirculoDeAcceso(x: Acceso, fondo: Color, color: Color, largo: (() ->
 private fun SigueDondeIbas(s: Sigue, a: AccionesDeInicio) {
     val c = LocalColores.current
     Row(
-        Modifier.fillMaxWidth().padding(16.dp, 18.dp, 16.dp, 8.dp),
+        Modifier.entra(6).fillMaxWidth().padding(16.dp, 18.dp, 16.dp, 8.dp),
         Arrangement.SpaceBetween, Alignment.CenterVertically,
     ) {
         Texto("Sigue donde ibas", 17.0, c.texto, peso = 600)
@@ -217,8 +232,7 @@ private fun SigueDondeIbas(s: Sigue, a: AccionesDeInicio) {
     }
     val forma = RoundedCornerShape(28.dp)
     Column(
-        Modifier.fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 20.dp).background(c.tarjeta, forma)
-            .toque(forma) { a.abrir(s.url) },
+        Modifier.entra(7).fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 20.dp).toque(forma, c.tarjeta) { a.abrir(s.url) },
     ) {
         Box(Modifier.fillMaxWidth().height(170.dp).background(c.priCaja), Alignment.BottomStart) {
             if (s.imagen != null) {
@@ -227,7 +241,10 @@ private fun SigueDondeIbas(s: Sigue, a: AccionesDeInicio) {
                 Lunita(56.dp, c.sobrePriCaja.copy(alpha = .5f), Modifier.align(Alignment.Center))
             }
             Box(Modifier.fillMaxWidth().height(5.dp).background(Color(0x66000000)))
-            Box(Modifier.fillMaxWidth(s.avance.coerceIn(.02f, 1f)).height(5.dp).background(c.pri))
+            val e = LocalEntrada.current
+            val avanza = remember { Animatable(if (e.paso.value >= 1f) 1f else 0f) }
+            LaunchedEffect(Unit) { esperar(420); avanza.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) }
+            Box(Modifier.fillMaxWidth(s.avance.coerceIn(.02f, 1f) * avanza.value).height(5.dp).background(c.pri))
         }
         Column(Modifier.padding(18.dp, 11.dp, 18.dp, 15.dp)) {
             Texto(s.titulo, 17.0, c.texto, peso = 600, lineas = 2, alto = 1.25)

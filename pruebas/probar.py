@@ -2,7 +2,7 @@
 
 Uso: probar.py <luna_web.apk> <luna_de_mentira.apk> <parte>. Las capturas salen en el registro.
 """
-import json, os, re, subprocess, sys, time, urllib.parse, urllib.request
+import base64, json, os, re, subprocess, sys, time, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 import websocket
 
@@ -275,6 +275,95 @@ def lens():
     if t:
         adb("logcat", "-c"); a, b, c, d = map(int, re.findall(r"\d+", t[0].get("bounds"))); sh(f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(6); print("al tocar la cámara de la web:"); arranques(); ver("lens_web_camara")
         if tocar("Solo esta vez", 6, obligado=False): ver("lens_web_camara_2")
+
+
+def centro(texto, cual=0):
+    for _ in range(4):
+        ns = [n for n in pantalla() if texto in (n.get("text"), n.get("content-desc"))]
+        if len(ns) > cual: a, b, c, d = map(int, re.findall(r"\d+", ns[cual].get("bounds"))); return (a + c) // 2, (b + d) // 2
+        time.sleep(1)
+    fallas.append(f"no encontré «{texto}»"); print("!!! no encontré", texto, "en", textos()[:40]); return 540, 5
+
+
+def dedo(xy): sh(f"input tap {xy[0]} {xy[1]}")
+
+
+def escala(x):
+    for k in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"): sh(f"settings put global {k} {x}")
+
+
+def cuadros():
+    """Los cuadros que la app dibujó desde el último reinicio, y cuánto trabajó en cada uno el hilo principal."""
+    x = sh(f"dumpsys gfxinfo {P} framestats"); mejor = []
+    for trozo in x.split("---PROFILEDATA---")[1::2]:
+        filas = [l.strip(",").split(",") for l in trozo.strip().splitlines()]
+        if len(filas) < 2: continue
+        k = {n: i for i, n in enumerate(filas[0])}
+        m = [(int(f[k["SyncQueued"]]) - int(f[k["HandleInputStart"]])) / 1e6 for f in filas[1:] if f[0] == "0"]
+        if len(m) > len(mejor): mejor = m
+    return sorted(mejor), int((re.search(r"Total frames rendered: (\d+)", x) or [0, 0])[1])
+
+
+def mide(nombre, hacer, seg, lento=None):
+    sh(f"dumpsys gfxinfo {P} reset"); hacer(1); time.sleep(seg)
+    m, n = cuadros()
+    if m: print(f"cuadros {nombre}: {n}, hilo principal: mitad {m[len(m) // 2]:.1f} ms, noventa {m[len(m) * 9 // 10]:.1f} ms, peor {m[-1]:.1f} ms; de más de 8 ms: {sum(x > 8.3 for x in m)}, de más de 16: {sum(x > 16.6 for x in m)}")
+    else: print(f"cuadros {nombre}: {n}, sin detalle")
+
+
+def graba(nombre, hacer, seg, lento=4):
+    """Graba con las animaciones más lentas, para que el emulador alcance a dibujarlas; después el video se acelera igual."""
+    escala(lento)
+    r = subprocess.Popen(["adb", "shell", f"screenrecord --size 720x1600 --bit-rate 6000000 --time-limit 90 /sdcard/{nombre}.mp4"]); time.sleep(2)
+    hacer(lento); time.sleep(seg * lento); sh("pkill -INT screenrecord")
+    try: r.wait(15)
+    except subprocess.TimeoutExpired: r.kill()
+    time.sleep(1); d = base64.b64encode(adb("exec-out", "cat", f"/sdcard/{nombre}.mp4", bytes_=True)).decode()
+    print(f"video {nombre} x{lento}: {len(d) * 3 // 4} bytes")
+    for i in range(0, len(d), 12000): print(f"VID {nombre}_x{lento} {d[i:i + 12000]}")
+
+
+def recorrido(toma):
+    """Las diez animaciones, una tras otra."""
+    instalar(); sh("setprop debug.luna.lenta 4")
+    for x in ("Cuenca_(Ecuador)", "Trochilidae", "Cometa"): abrir("https://es.m.wikipedia.org/wiki/" + x, 7)
+    tocar("Inicio", 3); sh(f"am force-stop {P}"); time.sleep(2)
+    toma("1_inicio", lambda x: sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"), 4); time.sleep(3)
+    xy = centro("Busca o escribe una web"); toma("2_buscar", lambda x: dedo(xy), 1.3); time.sleep(2)
+    sh("input text 'es.m.wikipedia.org/wiki/Vultur_gryphus'"); time.sleep(3)
+    toma("3_pagina", lambda x: sh("input keyevent ENTER"), 2.5); time.sleep(8)
+    a, b = centro("Menú"); luna_ = (a - int(89 * 2.625), b); toma("4_luna", lambda x: dedo(luna_), 2); time.sleep(2)
+    ver("movimiento_luna", "Leyendo esta página")
+    xy2 = centro("Resúmemela en cortito"); toma("5_piensa", lambda x: dedo(xy2), 2.4); time.sleep(1); foto("movimiento_piensa")
+    for _ in range(40):
+        if "«Otra respuesta»" in textos(): break
+        time.sleep(3)
+    sh("setprop debug.luna.lenta 1"); xy3 = centro("Otra respuesta"); toma("6_marca", lambda x: dedo(xy3), 12, 1); foto("movimiento_marca")
+    print("marcas:", pagina("JSON.stringify([...document.querySelectorAll('mark.luna-marca')].map(m => [m.textContent.slice(0, 40), getComputedStyle(m).backgroundColor, getComputedStyle(m).color]))", "wikipedia"), "altura", pagina("scrollY", "wikipedia"))
+    tocar("Cerrar", 3); xy4 = centro("Pestañas abiertas"); toma("7_pestanas", lambda x: dedo(xy4), 1.3); time.sleep(2); foto("movimiento_pestanas")
+    xy5 = centro("Cerrar pestaña"); toma("8_cierra", lambda x: dedo(xy5), 1.2); time.sleep(2); foto("movimiento_cerrada")
+    actual = centro("Vultur gryphus - Wikipedia, la enciclopedia libre") if any("Vultur gryphus - W" in t for t in textos()) else centro("Cerrar pestaña", 1)
+    toma("9_crece", lambda x: dedo((actual[0], actual[1] + 300)), 1.2); time.sleep(3); ver("movimiento_crece", "Luna")
+
+    menu_ = centro("Menú"); toma("10_menu", lambda x: dedo(menu_), 1); time.sleep(1); fav = centro("Favorita"); blo = centro("Prendido")
+    def botones(x):
+        for q in (fav, blo, blo): dedo(q); time.sleep(.8 * x)
+    toma("10_botones", botones, .4); atras(); ver("movimiento_fin")
+
+
+def movimiento():
+    """Cuánto pesan las animaciones, y que «Quitar animaciones» de Android las apague."""
+    escala(1); recorrido(mide)
+    escala(0); print("sin animaciones"); sh("setprop debug.luna.lenta 8")
+    sh(f"am force-stop {P}"); time.sleep(1); sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(5); ver("quieto_inicio", "Luna Web")
+    xy = centro("Busca o escribe una web"); dedo(xy); ver("quieto_buscar", "Preguntarle a Luna"); atras(); atras()
+    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); boton_de_luna(2); ver("quieto_luna", "Leyendo esta página"); tocar("Resúmemela en cortito", 2); foto("quieto_piensa")
+    sh(f"dumpsys gfxinfo {P} reset"); time.sleep(3); n = cuadros()[1]; print("cuadros en 3 segundos mientras piensa:", n)
+    if n > 40: fallas.append(f"sin animaciones y aun así dibuja {n} cuadros")
+    atras(); atras(); tocar("Pestañas abiertas", 1); ver("quieto_pestanas", "Nueva pestaña"); escala(1)
+
+
+def pelicula(): recorrido(graba); escala(1)
 
 
 globals()[PARTE]()

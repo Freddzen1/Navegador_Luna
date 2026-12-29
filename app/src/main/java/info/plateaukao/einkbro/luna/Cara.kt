@@ -8,6 +8,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Bitmap
 import android.graphics.Color as ColorAndroid
 import android.net.Uri
 import android.os.Build
@@ -19,9 +20,6 @@ import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -44,9 +42,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
@@ -75,8 +76,8 @@ import info.plateaukao.einkbro.preference.DarkMode
 import info.plateaukao.einkbro.search.SearchEngine
 import info.plateaukao.einkbro.search.suggestion.SearchSuggestionViewModel
 import info.plateaukao.einkbro.unit.BrowserUnit
-import info.plateaukao.einkbro.unit.IntentUnit
 import info.plateaukao.einkbro.unit.DownloadHelper
+import info.plateaukao.einkbro.unit.IntentUnit
 import info.plateaukao.einkbro.unit.ShareUtil
 import info.plateaukao.einkbro.unit.UrlHelper
 import info.plateaukao.einkbro.unit.ViewUnit
@@ -85,6 +86,12 @@ import info.plateaukao.einkbro.view.Album
 import info.plateaukao.einkbro.view.EBWebView
 import info.plateaukao.einkbro.viewmodel.AlbumViewModel
 import io.github.edsuns.adfilter.AdFilter
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -96,12 +103,6 @@ import org.json.JSONObject
 import org.json.JSONTokener
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
-import java.io.File
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
-import java.util.Locale
-import kotlin.math.abs
 
 /**
  * La cara de Luna Web: una sola capa de Compose encima de la página. Dibuja el
@@ -141,6 +142,11 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private var imagen by mutableStateOf(DatosDeImagen(null, "", ""))
     private var traida: Deferred<Imagenes.Imagen?>? = null
     private var lensDesde = 0L
+
+    /** La página tal como se veía al abrir las pestañas, para que se encoja hasta su tarjeta. */
+    private var vuelo: ImageBitmap? = null
+    /** Dónde quedó el buscador del inicio: de ahí sale el de la búsqueda. */
+    private var cajon: Rect? = null
     private var panel by mutableStateOf<Platica?>(null)
     private var panelGrande by mutableStateOf(false)
     private var barraVisible by mutableStateOf(true)
@@ -352,7 +358,10 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     }
 
     fun verPestanas() {
-        vista?.let { if (!enInicio) fotografiar(it) }
+        val v = vista
+        val grande = if (v == null || enInicio || v.isWebViewDestroyed) null else recuerdos.capturar(v, 720)
+        if (v != null && grande != null) guardarFoto(v, recuerdos.achicar(grande))
+        vuelo = grande?.takeIf { pantalla == null }?.asImageBitmap()
         esconderTeclado()
         pantalla = Pantalla.Pestanas
     }
@@ -528,7 +537,10 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     private fun fotografiar(v: EBWebView) {
         if (enInicio || v.isWebViewDestroyed) return
-        val foto = recuerdos.capturar(v) ?: return
+        guardarFoto(v, recuerdos.capturar(v) ?: return)
+    }
+
+    private fun guardarFoto(v: EBWebView, foto: Bitmap) {
         val u = url
         scope.launch { recuerdos.guardarMiniatura(u, foto, enDisco = !v.incognito); version++ }
     }
@@ -751,37 +763,48 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val alto = maxHeight
             val v = vista
-            if (enInicio) PantallaDeInicio(inicio.copy(pestanas = albumes.albums.value.size, incognito = v?.incognito == true), deInicio, arriba, barras)
-            else if (pantalla == null && panel == null) {
-                if (conPie && conTeclado <= barras) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barras + 88.dp).background(LocalColores.current.fondo))
-                val lugar = Modifier.align(Alignment.BottomCenter).padding(14.dp, 0.dp, 14.dp, conTeclado + 14.dp)
-                val busca = encontrar
-                if (busca != null) BarraDeEncontrar(busca, cual, cuantos, ::encontrarTexto, { v?.findNext(it) }, ::cerrarEncontrar, lugar)
-                else if (conTeclado <= barras) AnimatedVisibility(
-                    barraVisible, Modifier.align(Alignment.BottomCenter),
-                    enter = slideInVertically { it }, exit = slideOutVertically { it },
-                ) {
-                    BarraFlotante(
-                        DatosDeBarra(sitioDe(url).ifBlank { titulo }, esSegura(v, url), v?.incognito == true, albumes.albums.value.size, carga),
-                        deBarra, Modifier.padding(14.dp, 14.dp, 14.dp, barras + if (conPie) 10.dp else 14.dp),
-                    )
+            if (enInicio) Box(Modifier.fillMaxSize().background(c.fondo))
+            Escena(Unit.takeIf { enInicio }) {
+                PantallaDeInicio(
+                    inicio.copy(pestanas = albumes.albums.value.size, incognito = v?.incognito == true), deInicio, arriba, barras,
+                    alMedir = { cajon = it }, buscando = pantalla == Pantalla.Buscar,
+                )
+            }
+
+            val enPagina = !enInicio && pantalla == null && panel == null
+            val sinTeclado = conTeclado <= barras
+            if (enPagina && conPie && sinTeclado) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(barras + 88.dp).background(c.fondo))
+            Escena(encontrar.takeIf { enPagina }, clave = { 1 }) {
+                BarraDeEncontrar(
+                    it, cual, cuantos, ::encontrarTexto, { mas -> v?.findNext(mas) }, ::cerrarEncontrar,
+                    Modifier.align(Alignment.BottomCenter).padding(14.dp, 0.dp, 14.dp, conTeclado + 14.dp),
+                )
+            }
+            Escena(Unit.takeIf { enPagina && encontrar == null && sinTeclado && barraVisible }) {
+                BarraFlotante(
+                    DatosDeBarra(sitioDe(url).ifBlank { titulo }, esSegura(v, url), v?.incognito == true, albumes.albums.value.size, carga),
+                    deBarra, Modifier.align(Alignment.BottomCenter).padding(14.dp, 14.dp, 14.dp, barras + if (conPie) 10.dp else 14.dp),
+                )
+            }
+
+            val sale = remember(pantalla) { cajon.takeIf { enInicio } }
+            val foto = remember(pantalla == Pantalla.Pestanas) { vuelo }
+            Escena(pantalla) {
+                when (it) {
+                    Pantalla.Buscar -> PantallaDeBuscar(texto, sugerencias, deBuscar, arriba, conTeclado, v?.incognito == true, desde = sale)
+                    Pantalla.Pestanas -> PantallaDePestanas(pestanas(), dePestanas, arriba, barras, foto, aPagina = enPagina)
+                    Pantalla.Guardado -> PantallaDeGuardado(favoritos, paginas, ladoDeGuardado, { l -> ladoDeGuardado = l }, deListas, albumes.albums.value.size, arriba, barras)
+                    Pantalla.Historial -> PantallaDeHistorial(paginas, deListas, albumes.albums.value.size, arriba, barras)
+                    Pantalla.Ajustes -> Ajustes(arriba, barras)
                 }
             }
-            when (pantalla) {
-                Pantalla.Buscar -> PantallaDeBuscar(texto, sugerencias, deBuscar, arriba, conTeclado, v?.incognito == true)
-                Pantalla.Pestanas -> PantallaDePestanas(pestanas(), dePestanas, arriba, barras)
-                Pantalla.Guardado -> PantallaDeGuardado(favoritos, paginas, ladoDeGuardado, { ladoDeGuardado = it }, deListas, albumes.albums.value.size, arriba, barras)
-                Pantalla.Historial -> PantallaDeHistorial(paginas, deListas, albumes.albums.value.size, arriba, barras)
-                Pantalla.Ajustes -> Ajustes(arriba, barras)
-                null -> Unit
-            }
-            panel?.let { PanelDeLuna(datosDelPanel(it), dePanel, alto, arriba, conTeclado, dictado) }
-            hoja?.let { Hojas(it, alto, conTeclado) }
-            aviso?.let {
+            Escena(panel, clave = { 1 }) { PanelDeLuna(datosDelPanel(it), dePanel, alto, arriba, conTeclado, dictado) }
+            Escena(hoja, clave = { it::class }) { Hojas(it, alto, conTeclado) }
+            Escena(aviso, clave = { 1 }) {
                 Texto(
                     it, 15.0, c.fondo,
                     Modifier.align(Alignment.BottomCenter).padding(24.dp, 0.dp, 24.dp, conTeclado + 110.dp)
-                        .background(c.texto, CircleShape).padding(20.dp, 12.dp),
+                        .despide().entra(0, 20.dp, .8f).background(c.texto, CircleShape).padding(20.dp, 12.dp),
                     500, 2, alinea = TextAlign.Center,
                 )
             }

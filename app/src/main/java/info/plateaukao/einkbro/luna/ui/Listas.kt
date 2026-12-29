@@ -86,8 +86,8 @@ private fun Lista(
     val c = LocalColores.current
     var busca by remember { mutableStateOf("") }
     val visibles = if (busca.isBlank()) paginas else paginas.filter { it.titulo.contains(busca, true) || it.url.contains(busca, true) }
-    Column(Modifier.fillMaxSize().background(c.fondo).clickable(remember { MutableInteractionSource() }, null) {}) {
-        Column(Modifier.weight(1f).padding(top = arriba)) {
+    Column(Modifier.fillMaxSize().aparece().background(c.fondo).clickable(remember { MutableInteractionSource() }, null) {}) {
+        Column(Modifier.weight(1f).corre().padding(top = arriba)) {
             Row(
                 Modifier.fillMaxWidth().padding(24.dp, 12.dp, 16.dp, 8.dp).height(44.dp),
                 Arrangement.SpaceBetween, Alignment.CenterVertically,
