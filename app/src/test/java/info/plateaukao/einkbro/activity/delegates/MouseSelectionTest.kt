@@ -46,7 +46,7 @@ class MouseSelectionTest {
                 activity, config, mockk(relaxed = true), menus,
                 mockk(relaxed = true), mockk(relaxed = true),
                 remote, mockk(relaxed = true), mockk(relaxed = true),
-                { webView }, {},
+                { webView }, {}, {},
             )
 
             // Native-menu preference must not cause a second custom menu or action.
