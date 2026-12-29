@@ -230,7 +230,7 @@ def logos():
     """El logo del buscador elegido en la barra, y el de cada uno en Ajustes."""
     instalar(False); foto("logo_google", (0, .12, 1, .4), 900)
     tocar("Busca o escribe una web", 2); foto("logo_al_escribir", (0, 0, 1, .2), 900); atras(); atras()
-    tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(9); foto("logos_en_ajustes", (0, .3, 1, 1), 900)
+    tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(9); foto("logos_en_ajustes", (0, .3, 1, 1), 600)
     for b in ("DuckDuckGo", "Bing", "Startpage", "Ecosia"):
         tocar(b, 2); atras(2); foto("logo_" + b, (0, .12, 1, .4), 900); cierres(b)
         tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(1)
@@ -239,23 +239,27 @@ def logos():
     sh("svc wifi enable; svc data enable")
 
 
+MANDAR = """(async () => {
+  const c = document.createElement('canvas'), x = c.getContext('2d'); let b;
+  if (%s) { c.width = 900; c.height = 600; x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 600); x.fillStyle = '#222'; x.font = '52px sans-serif';
+    ['Museo de las Aves', 'Horario: martes a domingo', 'de 9h00 a 17h30', 'Entrada: 3 dólares', 'Reservas: 072 555 010'].forEach((t, i) => x.fillText(t, 60, 110 + i * 95));
+    b = await new Promise(r => c.toBlob(r, 'image/png')); }
+  else b = await (await fetch([...document.images].map(i => i.src).filter(s => /jpe?g/i.test(s))[0])).blob();
+  const f = document.createElement('form'), i = document.createElement('input'), d = new DataTransfer();
+  f.action = 'https://lens.google.com/v3/upload?hl=es&st=' + Date.now(); f.method = 'POST'; f.enctype = 'multipart/form-data';
+  i.type = 'file'; i.name = 'encoded_image'; d.items.add(new File([b], 'imagen', {type: b.type})); i.files = d.files;
+  f.append(i); document.body.append(f); f.submit(); return b.size })()"""
+
+
 def lens():
-    """Por dónde se abre Google Lens en este celular, y qué da en la web."""
-    instalar(False); G = "com.google.android.googlequicksearchbox"
-    print("app de Google:", sh(f"dumpsys package {G} | grep -m1 versionName").strip() or "no está")
-    for q in ("-a android.intent.action.SEND -t image/png", "-a android.intent.action.VIEW -d google://lens", "-a android.intent.action.VIEW -d googleapp://lens"):
-        print("quién abre", q, "\n", "\n ".join(l.strip() for l in sh(f"cmd package query-activities --brief {q}").splitlines() if "/" in l))
-    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus")
-    img = str(pagina("[...document.images].map(i => i.src).filter(s => /jpe?g/i.test(s))[0]", "wikipedia")); print("imagen:", img)
-    abrir("https://lens.google.com/uploadbyurl?url=" + urllib.parse.quote(img, safe=""), 15); foto("lens_web", ancho=600)
-    print("lens en la web:", pagina("location.href.slice(0, 200) + ' | ' + document.body.innerText.slice(0, 1200)", "google"))
-    sh("am start -a android.intent.action.VIEW -d google://lens"); time.sleep(12); foto("lens_app", ancho=600); print(textos()[:40]); atras(); atras()
-    foto("pantalla_para_lens"); adb("push", "/tmp/pantalla_para_lens.png", "/sdcard/Pictures/p.png")
-    sh("content call --uri content://media --method scan_volume --arg external_primary"); time.sleep(3)
-    n = re.findall(r"_id=(\d+)", sh("content query --uri content://media/external/images/media --projection _id")); print("fotos", n)
-    if n:
-        print(sh(f"am start -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/{n[-1]} --grant-read-uri-permission -p {G}"))
-        time.sleep(14); foto("lens_app_con_imagen", ancho=600); print(textos()[:60])
+    """Mandar una imagen a Google Lens desde una página: una foto y un cartel con texto."""
+    instalar(False)
+    for n, con_texto in (("foto", "false"), ("cartel", "true")):
+        abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); print("pesa", pagina(MANDAR % con_texto, "wikipedia")); time.sleep(16); foto("lens_" + n, ancho=600)
+        print(n, pagina("location.href.slice(0, 90) + ' | ' + document.body.innerText.slice(0, 900).replace(/\\n+/g, ' / ')", "google"))
+        print("botones:", pagina("[...new Set([...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')))].slice(0, 60).join(' | ')", "google"))
+        print("se ve:", textos()[:70])
+    sh("input swipe 330 330 330 330 900"); time.sleep(3); foto("lens_cartel_apretado", ancho=600); print("al dejar apretado:", textos()[:40])
 
 
 globals()[PARTE]()
