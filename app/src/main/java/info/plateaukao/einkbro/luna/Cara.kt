@@ -421,7 +421,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private fun abrirLens() {
         esconderTeclado()
         // La primera es la que usa la cámara de google.com; la otra, la de las versiones viejas de su app.
-        val abrio = listOf("googleapp://lens", "google://lens").any { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).setPackage(GOOGLE)) }.isSuccess }
+        val abrio = listOf("googleapp://lens?lens_data=KAw", "google://lens").any { runCatching { activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it)).setPackage(GOOGLE)) }.isSuccess }
         if (abrio) lensDesde = SystemClock.elapsedRealtime() else lensEnLaWeb()
     }
 
