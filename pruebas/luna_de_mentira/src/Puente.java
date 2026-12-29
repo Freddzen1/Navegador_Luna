@@ -56,8 +56,10 @@ public class Puente extends Service {
                 for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).getString("role").equals("system")) sistema += a.getJSONObject(i).getString("content");
                 Log.i("prueba", "mensajes " + a.length() + ", página " + sistema.length() + " letras: " + sistema.substring(0, Math.min(220, sistema.length())).replace("\n", " / "));
                 StringBuilder r = new StringBuilder();
-                int p = sistema.indexOf("\"\"\"");
-                if (p < 0) r.append("Hola, soy una Luna de mentira. Aquí no hay página, así que solo converso.");
+                if (sistema.startsWith("Traduce al ")) traducir(sistema.contains("al inglés"), a.getJSONObject(a.length() - 1).getString("content"), r);
+                int p = r.length() > 0 ? 0 : sistema.indexOf("\"\"\"");
+                if (r.length() > 0) Log.i("prueba", "traduce " + r.length() + " letras");
+                else if (p < 0) r.append("Hola, soy una Luna de mentira. Aquí no hay página, así que solo converso.");
                 else {
                     r.append("Esto es lo más importante de la página:\n\n");
                     int n = 0;
@@ -74,6 +76,22 @@ public class Puente extends Service {
                 h.postDelayed(() -> soltar(id, trozos, 0, r.toString(), pausa), 1800L * (lenta() - 1));  // despacio, también piensa un rato
             } catch (JSONException e) { Log.e("prueba", "mal", e); }
         });
+    }
+
+    /** De la página de ejemplo se sabe la traducción; de lo demás devuelve las mismas líneas, para ver que no falte ninguna. */
+    private static final String[][] SABE = {
+        {"The Andean condor", "El cóndor andino"},
+        {"The Andean condor is one of the largest flying birds in the world. Its wings can open more than three meters.", "El cóndor andino es una de las aves voladoras más grandes del mundo. Sus alas pueden abrirse más de tres metros."},
+        {"It hardly flaps: it rides the warm air that climbs the mountains, and it can glide for hours without spending energy.", "Casi no aletea: se sube al aire tibio que trepa por las montañas y puede planear durante horas sin gastar energía."},
+        {"A pair raises a single chick every two years, so every nest counts.", "Una pareja cría un solo pichón cada dos años, así que cada nido cuenta."},
+    };
+
+    private static void traducir(boolean alIngles, String texto, StringBuilder r) {
+        for (String linea : texto.split("\n")) {
+            String va = (alIngles ? "[en inglés] " : "[en español] ") + linea;
+            for (String[] s : SABE) if (linea.trim().equals(s[0])) va = s[1];
+            r.append(va).append("\n\n");
+        }
     }
 
     private void soltar(int id, List<String> t, int i, String todo, long pausa) {

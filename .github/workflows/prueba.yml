@@ -31,7 +31,8 @@ jobs:
           {"android":"nuevo","parte":"cara"}, {"android":"nuevo","parte":"mas"}, {"android":"nuevo","parte":"luna"},
           {"android":"nuevo","parte":"movimiento"}, {"android":"nuevo","parte":"logos"}, {"android":"nuevo","parte":"lens"}, {"android":"nuevo","parte":"anuncios"}, {"android":"nuevo","parte":"anuncios2"},
           {"android":"nuevo","parte":"youtube"}, {"android":"nuevo","parte":"youtube","vez":2},
-          {"android":"29","parte":"cara"}, {"android":"29","parte":"luna"}]') }}
+          {"android":"nuevo","parte":"enlaces"}, {"android":"nuevo","parte":"descargas"}, {"android":"nuevo","parte":"traducir"}, {"android":"nuevo","parte":"actualizar"},
+          {"android":"29","parte":"descargas"}, {"android":"29","parte":"actualizar"}, {"android":"29","parte":"cara"}, {"android":"29","parte":"luna"}]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -56,7 +57,12 @@ jobs:
           id=${id:-$(gh run list -R "$GITHUB_REPOSITORY" --workflow apk.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')}
           echo "compilación $id"
           gh run download "$id" -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk
-          mv apk/*.apk apk/luna_web.apk; ls -la apk
+          mv apk/*.apk apk/luna_web.apk
+          # La versión que él ya usa, para poner la nueva encima.
+          if [ "${{ matrix.parte }}" = actualizar ]; then
+            gh run download 52580079030 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
+          fi
+          ls -la apk
 
       - name: Bajar Android
         run: |
