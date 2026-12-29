@@ -152,7 +152,7 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
                 yes(DeSitio.Invertir, r.shouldInvertColor, up.shouldInvertColor, false),
                 yes(DeSitio.Oscura, r.webViewDarkMode, up.webViewDarkMode, false),
                 yes(DeSitio.Escritorio, r.desktopMode, up.desktopMode, config.browser.desktop),
-                DeSitio.Ancho to Regla(valor = "${width(r)}", propia = r.desktopViewportWidth != null),
+                DeSitio.Ancho to Regla(valor = width(r)?.toString() ?: "Auto", propia = r.desktopViewportWidth != null),
                 yes(DeSitio.Traducir, r.shouldTranslateSite, up.shouldTranslateSite, false),
                 DeSitio.Reserva to Regla(valor = r.pageReservedOffset ?: inheritedOffset, propia = r.pageReservedOffset != null),
                 DeSitio.Css to Regla(r.customCssEnabled, propia = !r.customCss.isNullOrBlank()),
@@ -163,7 +163,7 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
 
     private fun fontSize(r: DomainConfigurationData) = r.fontSize ?: inherited.fontSize ?: config.display.fontSize
     private fun boldness(r: DomainConfigurationData) = r.fontBoldness ?: inherited.fontBoldness ?: config.display.fontBoldness
-    private fun width(r: DomainConfigurationData) = r.desktopViewportWidth ?: inherited.desktopViewportWidth ?: DEFAULT_DESKTOP_VIEWPORT_WIDTH
+    private fun width(r: DomainConfigurationData) = r.desktopViewportWidth ?: inherited.desktopViewportWidth
     private fun codeOf(que: DeSitio) = (if (que == DeSitio.Css) rule.customCss else rule.postLoadJavascript).orEmpty()
 
     // endregion
@@ -204,7 +204,7 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
         when (que) {
             DeSitio.Tam -> save(r.copy(fontSize = next(fontSize(r), 10, 50..250).takeIf { it != (inherited.fontSize ?: config.display.fontSize) }))
             DeSitio.Grosor -> save(r.copy(fontBoldness = next(boldness(r), 100, 500..900).takeIf { it != (inherited.fontBoldness ?: config.display.fontBoldness) }))
-            DeSitio.Ancho -> save(r.copy(desktopViewportWidth = next(width(r), 80, 800..2400).takeIf { it != inherited.desktopViewportWidth }))
+            DeSitio.Ancho -> save(r.copy(desktopViewportWidth = (width(r)?.let { next(it, 80, 800..2400) } ?: DEFAULT_DESKTOP_VIEWPORT_WIDTH).takeIf { it != inherited.desktopViewportWidth }))
             DeSitio.Css -> save(r.copy(customCssEnabled = mas))
             DeSitio.Guion -> save(r.copy(postLoadJavascriptEnabled = mas))
             else -> Unit

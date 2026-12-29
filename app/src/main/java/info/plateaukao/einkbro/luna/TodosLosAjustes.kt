@@ -18,6 +18,7 @@ import info.plateaukao.einkbro.luna.ui.FilaDeAjuste
 import info.plateaukao.einkbro.luna.ui.GrupoDeAjustes
 import info.plateaukao.einkbro.luna.ui.Iconos
 import info.plateaukao.einkbro.preference.ConfigManager
+import info.plateaukao.einkbro.util.Constants
 import info.plateaukao.einkbro.view.dialog.compose.FontBrowserDialogFragment
 import info.plateaukao.einkbro.view.dialog.compose.ReaderFontDialogFragment
 import info.plateaukao.einkbro.view.dialog.compose.ReaderSettingsDialogFragment
@@ -89,7 +90,7 @@ class TodosLosAjustes(
         lista(icono, titulo, detalle, opciones, donde.get().ordinal, antes) { donde.set(enumValues<T>()[it]) }
 
     private fun valor(icono: String, titulo: String, detalle: String, nombre: String, donde: KMutableProperty0<String>, @StringRes antes: Int, siVacio: String = detalle) =
-        FilaDeAjuste(icono, titulo, donde.get().ifBlank { siVacio }, null, antes) { abrir(Ventana.Valor(titulo, detalle, nombre, donde.get()) { donde.set(it); cambio() }) }
+        FilaDeAjuste(icono, titulo, donde.get().ifBlank { siVacio }.let { if (it == Constants.START_PAGE_URL) "El inicio de Luna Web" else it }, null, antes) { abrir(Ventana.Valor(titulo, detalle, nombre, donde.get()) { donde.set(it); cambio() }) }
 
     private fun gesto(icono: String, titulo: String, donde: KMutableProperty0<BrowserAction>, @StringRes antes: Int) =
         FilaDeAjuste(icono, titulo, enUnaLinea(BrowserActionCatalog.entryOf(donde.get()).labelResId), null, antes) { abrir(Ventana.Gesto(titulo, donde)) }

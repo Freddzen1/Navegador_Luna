@@ -21,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -81,7 +83,7 @@ fun PantallaDeCodigo(titulo: String, codigo: String, arriba: Dp, abajo: Dp, alVo
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp).background(c.bajo, RoundedCornerShape(28.dp)).padding(18.dp, 16.dp)) {
             if (texto.isEmpty()) Texto("Escribe o pega el código aquí", 15.0, c.apagado)
             BasicTextField(
-                texto, { texto = it }, Modifier.fillMaxSize(),
+                texto, { texto = it }, Modifier.fillMaxSize().semantics { contentDescription = titulo },
                 textStyle = estilo(14.0, c.texto, alto = 1.45).copy(fontFamily = FontFamily.Monospace), cursorBrush = SolidColor(c.pri),
             )
         }

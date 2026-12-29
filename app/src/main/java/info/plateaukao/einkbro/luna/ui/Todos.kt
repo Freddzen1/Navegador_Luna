@@ -27,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -75,7 +77,7 @@ fun PantallaDeTodos(
         Box(Modifier.weight(1f)) {
             if (busca.isEmpty()) Texto("Buscar un ajuste", 16.5, c.tenue, lineas = 1)
             BasicTextField(
-                busca, alBuscar, Modifier.fillMaxWidth().focusRequester(foco), singleLine = true,
+                busca, alBuscar, Modifier.fillMaxWidth().focusRequester(foco).semantics { contentDescription = "Buscar un ajuste" }, singleLine = true,
                 textStyle = estilo(16.5, c.texto), cursorBrush = SolidColor(c.pri), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             )
         }

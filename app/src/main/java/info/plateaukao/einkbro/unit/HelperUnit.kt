@@ -281,7 +281,7 @@ object HelperUnit {
             OpenWithDialog(
                 activity = activity,
                 viewIntent = intent,
-                title = "Open file with",
+                title = activity.getString(R.string.open_file_with),
                 extraTargets = extras,
             ).show()
         } catch (exception: SecurityException) {

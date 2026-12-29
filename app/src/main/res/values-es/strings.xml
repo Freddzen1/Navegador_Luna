@@ -13,6 +13,7 @@
     <string name="main_menu_new_tabOpen">Nueva pestaña</string>
     <string name="main_omnibox_input_hint">Buscar o escribir URL</string>
     <string name="menu_open_with">Abrir enlace con…</string>
+    <string name="open_file_with">Abrir con</string>
     <string name="menu_quit">Salir</string>
     <string name="menu_openFav">Abrir página de inicio</string>
     <string name="menu_delete">Eliminar</string>
@@ -526,7 +527,7 @@
     <string name="share_long_press_last_target">Compartir con la última app</string>
     <string name="setting_title_video_autoplay">Dejar que los videos empiecen solos</string>
     <string name="setting_summary_video_autoplay">Los videos se reproducen sin que los toques</string>
-    <string name="backup_category_database_data">Base de datos (subrayados, preguntas a la IA, ajustes de sitios y más)</string>
+    <string name="backup_category_database_data">Lo demás (subrayados, permisos de sitios, páginas guardadas y más)</string>
     <string name="share_receiving">Recibiendo datos…</string>
     <string name="menu_save_mht">Guardar como MHT</string>
     <string name="action_category_tab">Pestañas</string>

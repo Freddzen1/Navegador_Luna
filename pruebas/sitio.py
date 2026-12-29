@@ -31,7 +31,7 @@ PAGINAS = {
 <script>function hacer(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['especie,cuantas\\ncondor,2\\n'],{type:'text/csv'}));a.download='lista de aves.csv';document.body.append(a);a.click();}</script>"""),
     "/condor": ("en", "The Andean condor", """<h1>The Andean condor</h1><p id="uno">The Andean condor is one of the largest flying birds in the world. Its wings can open more than three meters.</p>
 <p>It hardly flaps: it rides the warm air that climbs the mountains, and it can glide for hours without spending energy.</p><p>A pair raises a single chick every two years, so every nest counts.</p>"""),
-    "/texto": ("es", "Vuelo del cóndor", """<h1>Vuelo del cóndor</h1><p id="uno">El <a href="/condor">cóndor andino</a> planea sobre el <b>páramo</b>.<sup>[1]</sup> Casi nunca aletea. Vive en <i>las alturas</i>, lejos de todo.</p>
+    "/texto": ("es", "Vuelo del cóndor", """<style>p a{display:inline}</style><h1>Vuelo del cóndor</h1><p id="uno">El <a href="/condor">cóndor andino</a> planea sobre el <b>páramo</b>.<sup>[1]</sup> Casi nunca aletea. Vive en <i>las alturas</i>, lejos de todo.</p>
 <p id="dos">Cada pareja cría un solo pichón cada dos años. Por eso cada nido cuenta mucho.</p><p id="tres">Primero sube con el aire caliente.<br>Después baja despacio hasta la quebrada.</p>
 <p id="cuatro">amarillo verdoso celeste rosado subrayado</p><p style="height:1800px"></p><p id="fin">Aquí se acaba.</p>"""),
     "/medir": ("es", "Para medir", """<h1>Para medir</h1><p id="guion">sin guiones</p><script>document.getElementById('guion').textContent='con guiones';document.cookie='prueba=1'</script><p id="uno">Una línea de texto para medir la letra.</p><img src="/paramo.png" alt="Atardecer"><p style="height:1500px"></p>"""),

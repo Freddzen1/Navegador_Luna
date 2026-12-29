@@ -191,14 +191,15 @@ class SettingActivity : FragmentActivity() {
                 }
             }
             is Ventana.Gesto -> {
-                val categories = BrowserActionCatalog.categories
+                val nothing = BrowserActionCatalog.nothingEntry
+                val groups = listOf("Sin acción" to listOf(nothing)) + BrowserActionCatalog.categories.map { settings.enUnaLinea(it.titleResId) to it.entries }
                 val now = BrowserActionCatalog.entryOf(w.donde.get()).id
-                val i = categories.indexOfFirst { c -> c.entries.any { it.id == now } }
+                val i = groups.indexOfFirst { (_, entries) -> entries.any { it.id == now } }
                 PantallaDeOpciones(
-                    w.titulo, categories.map { c -> settings.enUnaLinea(c.titleResId) to c.entries.map { settings.enUnaLinea(it.labelResId) } },
-                    i to (categories.getOrNull(i)?.entries?.indexOfFirst { it.id == now } ?: -1), top, bottom, close,
-                ) { category, action ->
-                    w.donde.set(categories[category].entries[action].action)
+                    w.titulo, groups.map { (name, entries) -> name to entries.map { settings.enUnaLinea(it.labelResId) } },
+                    i to (groups.getOrNull(i)?.second?.indexOfFirst { it.id == now } ?: -1), top, bottom, close,
+                ) { group, action ->
+                    w.donde.set(groups[group].second[action].action)
                     version++
                     close()
                 }

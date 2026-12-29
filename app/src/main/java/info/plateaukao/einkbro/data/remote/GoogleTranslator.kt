@@ -33,7 +33,10 @@ class GoogleTranslator(private val client: OkHttpClient = SharedHttpClient.defau
             .header("User-Agent", "Mozilla/5.0")
             .header("Referer", "https://translate.google.com/")
             .build()
-        client.newCall(request).execute().use { r -> if (r.isSuccessful) parse(r.body?.string().orEmpty()) else null }
+        client.newCall(request).execute().use { r ->
+            if (r.isSuccessful) parse(r.body?.string().orEmpty())
+            else null.also { Log.w("GoogleTranslator", "HTTP ${r.code}") }
+        }
     } catch (e: Exception) {
         Log.w("GoogleTranslator", "no translation: $e")
         null
