@@ -49,8 +49,8 @@ class DisplayConfigTest {
     }
 
     @Test
-    fun `darkMode defaults to DISABLED and round trips`() {
-        assertEquals(DarkMode.DISABLED, config.darkMode)
+    fun `darkMode follows the phone until told otherwise and round trips`() {
+        assertEquals(DarkMode.SYSTEM, config.darkMode)
         config.darkMode = DarkMode.FORCE_ON
         assertEquals(DarkMode.FORCE_ON, config.darkMode)
         assertEquals("1", sp.store[DisplayConfig.K_DARK_MODE])

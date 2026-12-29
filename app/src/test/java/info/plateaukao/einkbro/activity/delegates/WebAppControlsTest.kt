@@ -26,6 +26,7 @@ class WebAppControlsTest {
         val fab = mockk<FabImageViewController>(relaxed = true)
         var visibility = View.VISIBLE
         every { state.isWebApp } returns true
+        every { state.cara } returns null
         every { state.searchOnSite } returns false
         every { state.binding.appBar } returns bar
         every { state.fabImageViewController } returns fab

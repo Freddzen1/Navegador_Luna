@@ -17,13 +17,16 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.composed
@@ -103,6 +106,16 @@ fun <T : Any> Escena(valor: T?, clave: (T) -> Any = { it }, contenido: @Composab
         }
         CompositionLocalProvider(LocalEntrada provides p.entrada) { contenido(p.valor) }
     }
+}
+
+/** Se anota en [cubierto] mientras esta pantalla tapa del todo a la de atrás. */
+@Composable
+fun Cubre(cubierto: MutableState<Entrada?>) {
+    val e = LocalEntrada.current
+    LaunchedEffect(e) {
+        snapshotFlow { !e.seVa && e.paso.value >= 1f && !e.paso.isRunning }.collect { if (it) cubierto.value = e else if (cubierto.value === e) cubierto.value = null }
+    }
+    DisposableEffect(e) { onDispose { if (cubierto.value === e) cubierto.value = null } }
 }
 
 /** La pantalla aparece y se va fundiéndose. */

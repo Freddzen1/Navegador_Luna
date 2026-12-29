@@ -88,7 +88,7 @@ class TabConfigTest {
 
     @Test
     fun `newTabBehavior round trips through string ordinal`() {
-        assertEquals(NewTabBehavior.START_INPUT, config.newTabBehavior)
+        assertEquals(NewTabBehavior.entries[3], config.newTabBehavior)
         config.newTabBehavior = NewTabBehavior.SHOW_RECENT_BOOKMARKS
         assertEquals(NewTabBehavior.SHOW_RECENT_BOOKMARKS, config.newTabBehavior)
         assertEquals("2", sp.store[TabConfig.K_NEW_TAB_BEHAVIOR])

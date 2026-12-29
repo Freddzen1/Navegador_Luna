@@ -1,5 +1,6 @@
 package info.plateaukao.einkbro.luna
 
+import androidx.compose.ui.draw.drawWithContent
 import android.app.Activity
 import android.app.role.RoleManager
 import android.content.ClipDescription
@@ -640,7 +641,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 Bajadas.Estado.PorEmpezar -> "Por empezar"
                 Bajadas.Estado.Esperando -> if (soloConWifi) "Esperando wifi" else "Esperando internet"
                 Bajadas.Estado.Bajando -> if (f.peso > 0) "$va de $total" else Bajadas.peso(f.llegaron, fino = true)
-                else -> total
+                Bajadas.Estado.Fallo -> ""
+                Bajadas.Estado.Lista -> total
             },
             sitioDe(f.pagina ?: f.url), grupoDe(f.hora, DIA), fotos[f.uri.toString()],
             if (baja) (if (f.peso > 0) f.llegaron.toFloat() / f.peso else 0f) else null, f.estado == Bajadas.Estado.Fallo, f.pagina != null,
@@ -995,11 +997,15 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             val alto = maxHeight
             val v = vista
             if (enInicio) Box(Modifier.fillMaxSize().background(c.fondo))
+            // Con otra pantalla encima, el inicio no se dibuja: es trabajo de sobra, y en Android 10 su barra se colaba por delante.
+            val cubierto = remember { mutableStateOf<Entrada?>(null) }
             Escena(Unit.takeIf { enInicio }) {
-                PantallaDeInicio(
-                    inicio.copy(pestanas = albumes.albums.value.size, incognito = v?.incognito == true), deInicio, arriba, barras,
-                    alMedir = { cajon = it }, buscando = pantalla == Pantalla.Buscar,
-                )
+                Box(Modifier.drawWithContent { if (cubierto.value == null) drawContent() }) {
+                    PantallaDeInicio(
+                        inicio.copy(pestanas = albumes.albums.value.size, incognito = v?.incognito == true), deInicio, arriba, barras,
+                        alMedir = { cajon = it }, buscando = pantalla == Pantalla.Buscar,
+                    )
+                }
             }
 
             val enPagina = !enInicio && pantalla == null && panel == null
@@ -1022,6 +1028,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             val sale = remember(pantalla) { cajon.takeIf { enInicio } }
             val foto = remember(pantalla == Pantalla.Pestanas) { vuelo }
             Escena(pantalla) {
+                Cubre(cubierto)
                 when (it) {
                     Pantalla.Buscar -> PantallaDeBuscar(texto, sugerencias, deBuscar, arriba, conTeclado, v?.incognito == true, desde = sale)
                     Pantalla.Pestanas -> PantallaDePestanas(pestanas(), dePestanas, arriba, barras, foto, aPagina = enPagina)

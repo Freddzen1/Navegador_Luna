@@ -1010,7 +1010,7 @@ open class EBWebView(
                         if (continuation.isActive) continuation.resume("")
                     } else {
                         val processedText = if (text.startsWith("\"") && text.endsWith("\"")) {
-                            text.substring(1, text.length - 2)
+                            text.substring(1, text.length - 1)
                         } else text
                         if (continuation.isActive) continuation.resume(processedText)
                     }
@@ -1021,7 +1021,7 @@ open class EBWebView(
                 "(function() { return document.getElementsByTagName('html')[0].innerText; })();"
             ) { text ->
                 val processedText = if (text.startsWith("\"") && text.endsWith("\"")) {
-                    text.substring(1, text.length - 2)
+                    text.substring(1, text.length - 1)
                 } else text
                 if (continuation.isActive) continuation.resume(processedText)
             }

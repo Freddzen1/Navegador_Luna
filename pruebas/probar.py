@@ -26,6 +26,7 @@ def sh(c, **k): return adb("shell", c, **k)
 API = int(sh("getprop ro.build.version.sdk").strip() or 0)
 W, H = 1080, 2400
 PUNTO = 2.625  # píxeles por dp
+ARRIBA = 142 if API >= 31 else 63  # donde empieza la página, debajo de la hora
 
 
 def foto(nombre, caja=(0, 0, 1, 1), ancho=420):
@@ -80,6 +81,17 @@ def ver(nombre, *deben, **k):
 
 
 def abrir(url, t=9): sh(f"am start -a android.intent.action.VIEW -d '{url}' -p {P} >/dev/null"); time.sleep(t)
+
+
+def barra():
+    """Al bajar por la página la barra se esconde; con un tironcito vuelve."""
+    if "«Menú»" not in textos(): sh("input swipe 540 900 540 1250 200"); time.sleep(1.2)
+
+
+def del_menu(cual, t=2.5):
+    barra(); tocar("Menú", 2)
+    if cual not in textos(): sh("input swipe 540 1900 540 900 300"); time.sleep(1)
+    tocar(cual, t)
 
 
 def boton_de_luna(t=4):
@@ -251,7 +263,7 @@ def apretar_imagen(busca="wikipedia"):
       return JSON.stringify([(b.left + b.width / 2) * devicePixelRatio, (b.top + b.height / 2) * devicePixelRatio, i.currentSrc]) })()""", busca))
     print("imagen:", r)
     if not r.startswith("["): fallas.append("no encontré una imagen"); return
-    x, y, _ = json.loads(r); time.sleep(1.5); x, y = int(x), int(y) + 142
+    x, y, _ = json.loads(r); time.sleep(1.5); x, y = int(x), int(y) + ARRIBA
     sh(f"input swipe {x} {y} {x} {y} 1200"); time.sleep(4)
 
 
@@ -282,17 +294,17 @@ def lens():
 def apretar_enlace(cual, busca="", espera=2.5):
     """Deja apretado un enlace de la página, por su dirección o su número de selector."""
     r = str(pagina("""(() => { const a = [...document.querySelectorAll(%s)].find(e => e.getClientRects().length && e.innerText.trim().length > 3); if (!a) return 'sin enlace';
-      a.scrollIntoView({block: 'center'}); const b = a.getClientRects()[0]; return JSON.stringify([b.left + Math.min(b.width / 2, 60), b.top + b.height / 2, a.innerText.slice(0, 60), a.href.slice(0, 90)]) })()""" % json.dumps(cual), busca))
+      a.scrollIntoView({block: 'center'}); const b = a.getClientRects()[0]; return JSON.stringify([b.left + Math.min(b.width / 2, 60), b.top + b.height / 2, a.innerText.slice(0, 60), a.closest('a').href.slice(0, 90)]) })()""" % json.dumps(cual), busca))
     print("enlace:", r)
     if not r.startswith("["): fallas.append(f"no encontré el enlace {cual}"); return False
-    time.sleep(1.2); x, y = json.loads(r)[:2]; x, y = int(x * PUNTO), int(y * PUNTO) + 142
+    time.sleep(1.2); x, y = json.loads(r)[:2]; x, y = int(x * PUNTO), int(y * PUNTO) + ARRIBA
     sh(f"input swipe {x} {y} {x} {y} 1000"); time.sleep(espera); return True
 
 
 def tocar_en_pagina(cual, espera=2.5):
     r = str(pagina("(() => { const a = document.querySelector(%s); a.scrollIntoView({block: 'center'}); const b = a.getClientRects()[0]; return JSON.stringify([b.left + 40, b.top + b.height / 2]) })()" % json.dumps(cual), "localhost"))
     if not r.startswith("["): fallas.append(f"no encontré {cual}"); print("!!!", r); return
-    time.sleep(1); x, y = json.loads(r); sh(f"input tap {int(x * PUNTO)} {int(y * PUNTO) + 142}"); time.sleep(espera)
+    time.sleep(1); x, y = json.loads(r); sh(f"input tap {int(x * PUNTO)} {int(y * PUNTO) + ARRIBA}"); time.sleep(espera)
 
 
 def espera_a(texto, seg=30):
@@ -314,11 +326,11 @@ def enlaces():
         ver("enlace_google", "Otra pestaña", "De fondo", "Incógnito", "Que Luna te la resuma", "Vista previa", "Copiar su dirección")
         if any("google." in t and "/goto" in t for t in textos()): fallas.append("no averiguó a dónde lleva el enlace de Google")
         atras()
-    wiki = "https://es.m.wikipedia.org/wiki/Vultur_gryphus"; ave = "#mf-section-0 a[href*='/wiki/Cathartidae'], #mf-section-0 p a[href*='/wiki/']"
+    wiki = "https://es.m.wikipedia.org/wiki/Vultur_gryphus"; ave = "a[href$='/wiki/Cathartidae'], p a[href*='/wiki/']:not([href*=':'])"
     abrir(wiki); apretar_enlace(ave, "wikipedia"); ver("enlace", "wikipedia.org/wiki/", "Guardar para después", "Descargar", "Seleccionar su texto", "Abrir en otra app")
     tocar("De fondo", 1.2); ver("enlace_de_fondo", "Se abrió de fondo", "Ver"); time.sleep(4)
     apretar_enlace(ave, "wikipedia"); tocar("Vista previa", 7); ver("enlace_vista_previa", "Abrir en otra pestaña", "Cerrar"); tocar("Cerrar", 2)
-    apretar_enlace(ave, "wikipedia"); tocar("Que Luna te la resuma", 4); foto("enlace_luna_lee"); time.sleep(18); ver("enlace_luna", "Punto 1", "Resúmeme"); atras()
+    apretar_enlace(ave, "wikipedia"); tocar("Que Luna te la resuma", 4); foto("enlace_luna_lee"); time.sleep(18); ver("enlace_luna", "Punto 1", "Resúmeme"); atras(); barra()
     boton_de_luna(4); ver("enlace_luna_despues", "Leyendo esta página"); atras()
     if any("Punto 1" in t for t in textos()): fallas.append("la charla del enlace se quedó en la pestaña")
     apretar_enlace(ave, "wikipedia"); tocar("Guardar para después", 2)
@@ -331,7 +343,7 @@ def enlaces():
     apretar_enlace(ave, "wikipedia"); tocar("Incógnito", 7); ver("enlace_incognito", "wikipedia")
     abrir(sitio.CASA + "/", 5); apretar_enlace("#correo", "localhost"); ver("enlace_correo", "Copiar su dirección", "club@example.org")
     if any("Que Luna te la resuma" in t for t in textos()): fallas.append("ofrece resumir un correo")
-    atras(); apretar_enlace("#guia", "localhost"); tocar("Descargar", 4); ver("enlace_descargar", "¿Descargar este archivo?", "guia-aves-del-paramo", "180 kB"); tocar("Ahora no", 1.5)
+    atras(); apretar_enlace("#guia", "localhost"); tocar("Descargar", 5); ver("enlace_descargar", "¿Descargar este archivo?", "guia-aves-del-paramo", "180 kB"); tocar("Ahora no", 1.5)
     apretar_enlace("#condor", "localhost"); tocar("Otra pestaña", 5); ver("enlace_otra_pestana", "localhost"); print("abierta:", pagina("location.href", "condor"))
     sh("cmd uimode night no"); time.sleep(3); abrir(wiki); apretar_enlace(ave, "wikipedia"); foto("enlace_claro")
 
@@ -341,16 +353,16 @@ def descargas():
     instalar(False); con_sitio(); casa = sitio.CASA + "/"
     tocar("Descargas", 3); ver("descargas_vacias", "Aquí van a estar tus descargas", "en uso"); tocar("Ajustes de descargas", 2); ver("descargas_ajustes", "Preguntar antes de bajar", "Solo con wifi"); atras(); atras()
     abrir(casa, 6); foto("sitio")
-    tocar_en_pagina("#guia"); ver("descarga_pregunta", "¿Descargar este archivo?", "guia-aves-del-paramo", ".pdf", "180 kB", "localhost"); tocar("Descargar", 1.5); foto("descarga_empieza"); time.sleep(3); foto("descarga_lista")
-    tocar_en_pagina("#video"); ver("descarga_video", "24 MB"); tocar("Descargar", 1.5); tocar("Ver", 6, obligado=False) or (tocar("Menú", 2), tocar("Descargas", 6))
+    tocar_en_pagina("#guia"); ver("descarga_pregunta", "¿Descargar este archivo?", "guia-aves-del-paramo", ".pdf", "180 kB", "localhost"); tocar("Descargar", .6); foto("descarga_empieza"); time.sleep(6)
+    tocar_en_pagina("#video"); ver("descarga_video", "24 MB"); tocar("Descargar", 1); foto("descarga_aviso"); del_menu("Descargas", 6)
     ver("descargas_bajando", "vuelo de la mañana.mp4", "de 24 MB", "Parar", "guia-aves-del-paramo.pdf", "Hoy"); tocar("Parar", 3); t = textos()
-    if any("vuelo de la" in x for x in t): fallas.append("no paró la descarga")
-    atras(); tocar_en_pagina("#falla"); tocar("Descargar", 6); tocar("Ver", 3, obligado=False) or (tocar("Menú", 2), tocar("Descargas", 3)); espera_a("No se pudo bajar", 40); ver("descargas_fallo", "mapa-senderos.zip")
+    if any("mañana.mp4" in x for x in t): fallas.append("no paró la descarga")
+    atras(); tocar_en_pagina("#falla"); tocar("Descargar", 6); del_menu("Descargas", 3); espera_a("No se pudo bajar", 40); ver("descargas_fallo", "mapa-senderos.zip")
     tocar("mapa-senderos.zip", 6); ver("descargas_otra_vez", "50 kB"); atras()
     tocar_en_pagina("#lista"); ver("descarga_de_la_pagina"); tocar("Descargar", 4, obligado=False)
     tocar_en_pagina("#canto", 4); ver("descarga_data"); tocar("Descargar", 3, obligado=False)
     apretar_imagen("localhost"); tocar("Guardar imagen", 2); foto("descarga_imagen")
-    abrir(casa, 5); tocar("Menú", 2); tocar("Descargas", 3) if "Descargas" in textos() else (sh("input swipe 540 1900 540 900 300"), time.sleep(1), tocar("Descargas", 3))
+    del_menu("Descargas", 4)
     ver("descargas_llenas", "Todo", "Imágenes", "Documentos", "en uso")
     print("en el celular:", sh("ls -la /sdcard/Download /sdcard/Pictures /sdcard/Pictures/* 2>/dev/null").strip())
     tocar("Documentos", 2); ver("descargas_documentos"); tocar("Todo", 1.5)
@@ -358,33 +370,30 @@ def descargas():
     tocar("Cambiar el nombre", 2); n = [n for n in pantalla() if "guia-aves" in (n.get("text") or "") and "Edit" in n.get("class", "")]; print("campo:", len(n))
     if n: a, b, c, d = map(int, re.findall(r"\d+", n[0].get("bounds"))); sh(f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(1); sh("input keyevent MOVE_END"); sh("input text '%s2026'"); time.sleep(1)
     ver("descarga_nombre", "Listo"); tocar("Listo", 3); ver("descarga_renombrada", "guia-aves-del-paramo 2026.pdf"); print("en el celular:", sh("ls /sdcard/Download").strip().replace("\n", " | "))
-    tocar("Más opciones", 2); tocar("Compartir", 4, obligado=False); ver("descarga_compartir"); atras()
-    tocar("guia-aves-del-paramo 2026.pdf", 5); ver("descarga_abrir")
+    tocar("guia-aves-del-paramo 2026.pdf", 2, largo=True); tocar("Compartir", 4); ver("descarga_compartir"); atras()
+    tocar("guia-aves-del-paramo 2026.pdf", 7); ver("descarga_abrir")
     if P not in sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'"): atras()
     tocar("mapa-senderos.zip", 2, largo=True, obligado=False); tocar("Borrar del celular", 2); ver("descarga_borrar", "Se borra del celular", "Borrar"); tocar("Borrar", 3); ver("descarga_borrada")
     if "mapa-senderos" in sh("ls /sdcard/Download"): fallas.append("no borró el archivo")
     if any("mapa-senderos.zip" == x for x in textos()): fallas.append("el archivo borrado sigue en la lista")
     tocar("guia-aves-del-paramo 2026.pdf", 2, largo=True); tocar("Ir a la página de donde salió", 5); ver("descarga_su_pagina", "localhost")
-    tocar("Menú", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(1); tocar("Descargas", 3); tocar("Ajustes de descargas", 2); tocar("Preguntar antes de bajar", 1.5); ver("descargas_sin_preguntar"); atras(); atras()
+    del_menu("Descargas", 3); tocar("Ajustes de descargas", 2); tocar("Preguntar antes de bajar", 1.5); ver("descargas_sin_preguntar"); atras(); atras()
     tocar_en_pagina("#guia", 3); ver("descarga_directa"); t = textos()
     if any("¿Descargar este archivo?" in x for x in t): fallas.append("pregunta aunque se le dijo que no")
-    sh("input keyevent HOME"); time.sleep(1); sh("cmd statusbar expand-notifications"); time.sleep(3); ver("descarga_avisos"); sh("cmd statusbar collapse")
+    sh("input keyevent HOME"); time.sleep(1); sh("cmd statusbar expand-notifications"); time.sleep(3); ver("descarga_avisos"); sh("cmd statusbar collapse"); sh("input keyevent BACK"); time.sleep(1)
     sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(3); tocar("Inicio", 3); ver("descargas_en_el_inicio")
-    sh("cmd uimode night no"); time.sleep(3); tocar("Descargas", 3); foto("descargas_claras")
+    sh("cmd uimode night no"); time.sleep(3); tocar("Descargas", 3); foto("descargas_claras"); atras(); tocar("Ajustes", 3); foto("ajustes_claros")
 
 
 def traducir():
     """Luna traduce la página y el pedazo elegido, sin nadie más."""
     instalar(); con_sitio(); abrir(sitio.CASA + "/condor", 6); foto("ingles")
-    def menu():
-        tocar("Menú", 2)
-        if "Traducir" not in textos(): sh("input swipe 540 1900 540 900 300"); time.sleep(1)
-    menu(); tocar("Traducir", 3); time.sleep(16); ver("traducir_pagina", "Tradúceme esta página", "una de las aves voladoras más grandes", "cada nido cuenta"); atras()
+    del_menu("Traducir", 3); time.sleep(16); ver("traducir_pagina", "Tradúceme esta página", "una de las aves voladoras más grandes", "cada nido cuenta"); atras()
     r = json.loads(pagina("(() => { const b = document.querySelector('#uno').getClientRects()[0]; return JSON.stringify([b.left + 110, b.top + 14]) })()", "condor"))
-    x, y = int(r[0] * PUNTO), int(r[1] * PUNTO) + 142; sh(f"input swipe {x} {y} {x} {y} 1000"); time.sleep(2.5); ver("traducir_elegido"); print("elegido:", pagina("getSelection().toString()", "condor"))
+    x, y = int(r[0] * PUNTO), int(r[1] * PUNTO) + ARRIBA; sh(f"input swipe {x} {y} {x} {y} 1000"); time.sleep(2.5); ver("traducir_elegido"); print("elegido:", pagina("getSelection().toString()", "condor"))
     if not tocar("Traducir", 4, obligado=False): tocar("Más opciones", 2, obligado=False); ver("traducir_mas"); tocar("Traducir", 4)
     time.sleep(6); ver("traducir_trozo", "Tradúceme esto", "[en español]"); atras()
-    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); menu(); tocar("Traducir", 3); time.sleep(1); foto("traduciendo"); espera_a("Todavía falta", 240); ver("traducir_largo")
+    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); del_menu("Traducir", 3); time.sleep(1); foto("traduciendo"); espera_a("Todavía falta", 240); ver("traducir_largo")
     campo(); sh("input text sigue"); time.sleep(1); tocar("Enviar", 8); ver("traducir_sigue"); tocar("Parar", 2, obligado=False); ver("traducir_parada")
 
 
@@ -405,31 +414,30 @@ def actualizar():
     version = lambda: sh(f"dumpsys package {P} | grep versionName").strip(); print("antes:", version())
     casa = sitio.CASA + "/"; wiki = "https://es.m.wikipedia.org/wiki/"
     abrir(wiki + "Vultur_gryphus"); tocar("Menú", 2); tocar("Favorita", 1.5); atras()
-    def del_menu(cual):
-        tocar("Menú", 2)
-        if cual not in textos(): sh("input swipe 540 1900 540 900 300"); time.sleep(1)
-        tocar(cual, 4)
     del_menu("Guardar para después"); time.sleep(3); del_menu("Traducir"); time.sleep(4); ver("antes_traducir"); atras()
     if "«Menú»" not in textos(): atras()
     abrir(wiki + "Trochilidae"); tocar("Menú", 2); tocar("Prendido", 2, obligado=False); atras(); abrir(casa, 5); tocar_en_pagina("#guia", 3)
     if not tocar("ACEPTAR", 6, obligado=False): tocar("Aceptar", 6, obligado=False)
-    ver("antes_descarga")
-    tocar("Inicio", 3); tocar("Agregar", 2); tocar("Dirección", 2, obligado=False); sh("input text ebird.org"); time.sleep(1); tocar("Listo", 2); tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(1); tocar("DuckDuckGo", 2); atras(2); atras(2)
+    time.sleep(3); ver("antes_descarga")
+    if P not in sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'"): atras(2)  # la vieja abría el archivo en otra app
+    barra()
+    tocar("Inicio", 3); tocar("Agregar", 2); tocar("Dirección", 2, obligado=False); sh("input text ebird.org"); time.sleep(1); tocar("Listo", 2); tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(1); tocar("DuckDuckGo", 2); atras(2)
+    abrir("https://es.m.wikipedia.org/wiki/Cometa", 7); tocar("Pestañas abiertas", 3); ver("antes_pestanas"); atras()
     if P not in sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'"): sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(5)
-    ver("antes_inicio"); tocar("Pestañas", 3); ver("antes_pestanas"); atras(); sh("input keyevent HOME"); time.sleep(3)
-    print(adb("root").strip()); time.sleep(6); adb("wait-for-device"); adb("reverse", f"tcp:{sitio.PUERTO}", f"tcp:{sitio.PUERTO}"); antes = base("antes")
+    pestanas = lambda: len(json.loads(__import__("html").unescape(re.search('sp_saved_album_info">(.*?)</string', sh(f"cat /data/data/{P}/shared_prefs/{P}_preferences.xml"), re.S)[1])))
+    sh("input keyevent HOME"); time.sleep(4)
+    print(adb("root").strip()); time.sleep(6); adb("wait-for-device"); adb("reverse", f"tcp:{sitio.PUERTO}", f"tcp:{sitio.PUERTO}"); antes = base("antes"); antes["pestañas"] = pestanas(); print("pestañas antes:", antes["pestañas"])
     print("instalar encima:", adb("install", "-r", nuevo, t=180).strip()); adb("logcat", "-b", "crash", "-c"); print("después:", version())
     print(sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity").strip().replace("\n", " | ")); time.sleep(9); ver("despues_abre")
-    despues = base("después")
+    despues = base("después"); despues["pestañas"] = pestanas(); print("pestañas después:", despues["pestañas"])
     for k, v in antes.items():
         if k in ("version", "tablas", "ajustes", "otras bases"): continue
         if k in ("chat_gpt_query", "translation_cache", "video_transcripts", "chat_sessions"):
             if k in despues["tablas"]: fallas.append(f"sigue la tabla {k}")
         elif int(despues.get(k, 0)) < int(v): fallas.append(f"{k}: había {v} y quedan {despues.get(k)}")
     if despues["version"] != ["15"]: fallas.append(f"la base quedó en la versión {despues['version']}")
-    if "«Inicio»" in textos(): tocar("Inicio", 3)
-    ver("despues_inicio", "ebird", "Luna Web"); tocar("Pestañas", 3); ver("despues_pestanas"); atras()
-    tocar("Para después", 3, obligado=False); ver("despues_guardado", "Vultur gryphus"); tocar("Favoritos", 2, obligado=False); ver("despues_favoritos", "Vultur gryphus"); atras()
+    tocar("Pestañas abiertas", 3); ver("despues_pestanas", "Cometa", "Trochilidae"); atras(); tocar("Inicio", 3)
+    ver("despues_inicio", "ebird", "Luna Web"); tocar("Para después", 3, obligado=False); ver("despues_guardado", "Vultur gryphus"); tocar("Favoritos", 2, obligado=False); ver("despues_favoritos", "Vultur gryphus"); atras()
     tocar("Descargas", 3); ver("despues_descargas", "guia-aves-del-paramo.pdf"); atras()
     tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(2); ver("despues_ajustes", "DuckDuckGo"); atras()
     abrir(wiki + "Trochilidae"); tocar("Menú", 2); ver("despues_menu"); atras(); del_menu("Guardar para después"); espera_a("Guardada para después", 20); ver("despues_final")
