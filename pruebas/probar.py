@@ -230,7 +230,7 @@ def logos():
     """El logo del buscador elegido en la barra, y el de cada uno en Ajustes."""
     instalar(False); foto("logo_google", (0, .12, 1, .4), 900)
     tocar("Busca o escribe una web", 2); foto("logo_al_escribir", (0, 0, 1, .2), 900); atras(); atras()
-    tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(9); foto("logos_en_ajustes", (0, .3, 1, 1), 600)
+    tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(9); foto("logos_en_ajustes", ancho=700)
     for b in ("DuckDuckGo", "Bing", "Startpage", "Ecosia"):
         tocar(b, 2); atras(2); foto("logo_" + b, (0, .12, 1, .4), 900); cierres(b)
         tocar("Ajustes", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(1)
