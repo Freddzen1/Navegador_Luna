@@ -41,13 +41,21 @@ class Enlaces(private val activity: BrowserActivity, red: OkHttpClient) {
     }.getOrNull()
 
     /** Los de Google Búsqueda traen el destino en clave: solo Google sabe a dónde van. */
-    fun esRodeo(url: String) = Uri.parse(url).let { GOOGLE.containsMatchIn(it.host.orEmpty()) && it.path == "/goto" }
+    fun esRodeo(url: String) = Uri.parse(url).let { GOOGLE.containsMatchIn(it.host.orEmpty()) && (it.path == "/goto" || it.path == "/url" && directo(url) == null) }
+
+    /** Google ofrece algunas páginas ya traducidas: la dirección que se lee es la de la página. */
+    fun sinTraductor(url: String): String =
+        url.takeIf { Uri.parse(it).host == TRADUCTOR }?.let { Uri.parse(it).getQueryParameter("u") } ?: url
 
     /** Le pregunta a Google por el destino y ahí se queda: la página de llegada no se toca. */
     suspend fun averiguar(url: String): String? = withContext(Dispatchers.IO) {
         runCatching {
-            sinSeguir.newCall(Request.Builder().url(url).build()).execute().use { r ->
-                r.header("Location")?.takeIf { r.isRedirect }?.let { r.request.url.resolve(it) }?.takeUnless { GOOGLE.containsMatchIn(it.host) }?.toString()
+            // Al dejarlo apretado, Google le cambia la puerta al enlace: con /goto contesta sin rodeos.
+            val clave = Uri.parse(url).takeIf { it.path == "/url" }?.getQueryParameter("url")
+            val puerta = if (clave == null) url else "https://www.google.com/goto?url=" + Uri.encode(clave)
+            sinSeguir.newCall(Request.Builder().url(puerta).build()).execute().use { r ->
+                val va = r.header("Location")?.takeIf { r.isRedirect }?.let { r.request.url.resolve(it) }?.toString() ?: return@use null
+                directo(va) ?: va.takeUnless { GOOGLE.containsMatchIn(Uri.parse(it).host.orEmpty()) && Uri.parse(it).host != TRADUCTOR }
             }
         }.getOrNull()
     }
@@ -98,6 +106,7 @@ class Enlaces(private val activity: BrowserActivity, red: OkHttpClient) {
 
     private companion object {
         val GOOGLE = Regex("""(^|\.)google\.(com|[a-z]{2,3})(\.[a-z]{2})?$""")
+        const val TRADUCTOR = "translate.google.com"
         val REDES = setOf("l.facebook.com", "lm.facebook.com", "l.instagram.com")
     }
 }

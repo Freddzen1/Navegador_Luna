@@ -319,30 +319,11 @@ def con_sitio():
     sitio.prender(); adb("reverse", f"tcp:{sitio.PUERTO}", f"tcp:{sitio.PUERTO}")
 
 
-def google():
-    """De paso: qué enlace trae cada resultado de Google, y qué rótulos esconde Wikipedia."""
-    import urllib.request as q
-    class Quieto(q.HTTPRedirectHandler):
-        def redirect_request(self, *a): return None
-    instalar(False); abrir("https://www.google.com/search?q=condor+andino", 12); foto("google_antes")
-    print("enlaces:", pagina("""JSON.stringify([...document.querySelectorAll('a[href*="/goto"], a[href*="wikipedia"]')].slice(0, 12).map(a => [a.innerText.trim().slice(0, 40), a.className, a.href.length, a.href.slice(0, 60), a.offsetWidth, a.offsetHeight, a.querySelectorAll('img').length]))""", "google"))
-    apretar_enlace("a h3, a [role=heading]", "google", 7); ver("google_hoja")
-    r = json.loads(pagina("""(() => { const a = [...document.querySelectorAll('a h3, a [role=heading]')].find(e => e.getClientRects().length && e.innerText.trim().length > 3); const b = a.getClientRects()[0]; const x = b.left + Math.min(b.width / 2, 60), y = b.top + b.height / 2; const c = []; for (let e = document.elementFromPoint(x, y); e && c.length < 9; e = e.parentElement) c.push(e.tagName + '.' + e.className + ' ' + e.offsetHeight + ' ' + (e.getAttribute('href') || '').slice(0, 40) + ' a:' + e.querySelectorAll('a[href]').length); return JSON.stringify([x, y, scrollY, visualViewport.height, innerHeight, c, a.closest('a').href]) })()""", "google"))
-    print("debajo del dedo:", json.dumps(r[:-1]))
-    for ua in (None, sh("getprop ro.build.version.release") and "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36"):
-        try: x = q.build_opener(Quieto).open(q.Request(r[-1], headers={"User-Agent": ua} if ua else {"User-Agent": "okhttp/5.0"}), timeout=10); print("pide", ua, x.status, dict(x.headers).get("Location"), x.read()[:1500])
-        except q.HTTPError as e: print("pide", ua, e.code, e.headers.get("Location"), e.read()[:300])
-        except Exception as e: print("pide", ua, repr(e))
-    print("con fetch:", pagina("fetch(%s, {redirect: 'manual'}).then(x => x.type + ' ' + x.status + ' ' + x.url.slice(0, 80)).catch(String)" % json.dumps(r[-1]), "google"))
-    abrir("https://en.m.wikipedia.org/wiki/Andean_condor", 10)
-    print("rótulos:", pagina("""JSON.stringify([...document.querySelectorAll('span, h1, h2, a, label')].filter(e => /^(Download PDF|Language|Edit|Share|User menu|Fundraising banner)$/.test(e.textContent.trim()) && !e.children.length).slice(0, 8).map(e => { const c = [e.textContent.trim()]; for (let i = 0; i < 4 && e; i++, e = e.parentElement) { const s = getComputedStyle(e); c.push([e.tagName, e.className.slice(0, 60), s.position, s.clip, s.clipPath, s.overflow, s.fontSize, s.textIndent, e.offsetWidth, e.offsetHeight].join(' ')) } return c }))""", "Andean"))
-
-
 def enlaces():
     """La hoja que sale al dejar apretado un enlace, y cada cosa que ofrece."""
     instalar(); con_sitio()
     abrir("https://www.google.com/search?q=condor+andino", 12)
-    if apretar_enlace("a h3, a [role=heading]", "google", 5):
+    if apretar_enlace("a h3, a [role=heading]", "google", 6):
         ver("enlace_google", "Otra pestaña", "De fondo", "Incógnito", "Que Luna te la resuma", "Vista previa", "Copiar su dirección")
         if any("google." in t and "/goto" in t for t in textos()): fallas.append("no averiguó a dónde lleva el enlace de Google")
         atras()
@@ -414,7 +395,8 @@ def traducir():
     d = str(pagina(cuantas, "Andean_condor")); print("traducción:", d)
     if " de " not in d or '"traducidos":0' in d: fallas.append("no tradujo la página")
     sh("input swipe 540 1700 540 500 300"); time.sleep(6); foto("traducir_pagina_abajo"); print("más abajo:", pagina("document.querySelectorAll('p.translated').length", "Andean_condor"))
-    print("escondidos:", pagina("""JSON.stringify([...document.querySelectorAll('nav a span, nav button span, #p-associated-pages, #page-actions span')].filter(e => e.textContent.trim() && !e.children.length).slice(0, 8).map(e => { const s = getComputedStyle(e); return [e.textContent.trim().slice(0, 20), s.position, s.clip, s.clipPath, s.fontSize, e.offsetWidth] }))""", "Andean_condor"))
+    encima = pagina("""[...document.querySelectorAll('p.translated')].filter(p => /^(Idioma|Descargar PDF|Editar|Compartir|Menú de usuario)$/.test(p.textContent.trim())).length""", "Andean_condor")
+    if encima != 0: fallas.append(f"traduce rótulos escondidos: {encima}")
     pagina("document.querySelector('p').scrollIntoView()", "Andean_condor"); time.sleep(5); foto("traducir_articulo")
     abrir(sitio.CASA + "/condor", 6); del_menu("Traducir", 1); ver("traducir_aviso", "Traduciendo al español", "Cambiar"); time.sleep(6); foto("traducir_condor")
     del_menu("Traducir", 1); tocar("Cambiar", 2.5); ver("traducir_idioma", "Idioma de traducción"); tocar("Francés", 9, obligado=False) or (sh("input swipe 540 1600 540 900 300"), time.sleep(1), tocar("Francés", 9))

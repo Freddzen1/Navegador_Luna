@@ -560,7 +560,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     /** «paramovivo.ec/aves/condor», como se lee mejor. */
     private fun enCorto(u: String): String =
-        if (u.startsWith("http")) sitioDe(u) + Uri.decode(Uri.parse(u).encodedPath.orEmpty()).trimEnd('/') else Uri.decode(u)
+        if (u.startsWith("http")) enlaces.sinTraductor(u).let { sitioDe(it) + Uri.decode(Uri.parse(it).encodedPath.orEmpty()).trimEnd('/') } else Uri.decode(u)
 
     private fun pedirDeEnlace(h: Abierta.DeEnlace, que: DeEnlace) {
         hoja = null
@@ -1388,7 +1388,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         /** El título de un enlace: su encabezado si trae uno, o su línea más larga (las otras suelen ser el sitio o la fecha). */
         private val QUE_DICE = """
             (function (u) {
-              var a = Array.from(document.querySelectorAll('a[href]')).filter(function (e) { return e.href === u; }), dice = '';
+              function clave(h) { var m = /^https:\/\/www\.google\.[^?]*\?(?:.*&)?url=(CAES[^&]+)/.exec(h); return m ? m[1] : h; }
+              var a = Array.from(document.querySelectorAll('a[href]')).filter(function (e) { return e.href === u || clave(e.href) === clave(u); }), dice = '';
               for (var i = 0; i < a.length && !dice; i++) {
                 var h = a[i].querySelector('h1,h2,h3,h4,[role=heading]');
                 dice = h && h.innerText.trim() || '';

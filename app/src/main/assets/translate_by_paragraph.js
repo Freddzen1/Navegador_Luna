@@ -209,13 +209,24 @@ function generateUUID() {
 
 // Labels only screen readers see (the name of an icon button, a skipped heading). Their
 // translation would land on top of the icon. Only clip is read, which needs no layout.
+function isClipped(e) {
+  var s = window.getComputedStyle(e);
+  return s.position === "absolute" && (/^rect\((0|1)px/.test(s.clip) || /^inset\((50|100)%/.test(s.clipPath));
+}
+
 function isHiddenLabel(node) {
   if (node.textContent.length > 80) return false;
   for (var e = node, i = 0; e && e !== document.body && i < 3; e = e.parentElement, i++) {
-    var s = window.getComputedStyle(e);
-    if (s.position === "absolute" && (/^rect\((0|1)px/.test(s.clip) || /^inset\((50|100)%/.test(s.clipPath))) return true;
+    if (isClipped(e)) return true;
   }
-  return false;
+  // The icon button itself shows; what does not is the only text inside it.
+  var texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT), text;
+  while ((text = texts.nextNode())) {
+    if (!text.data.trim()) continue;
+    for (e = text.parentElement; e && e !== node && !isClipped(e);) e = e.parentElement;
+    if (!e || e === node) return false;
+  }
+  return true;
 }
 
 function injectTranslateTag(node) {
