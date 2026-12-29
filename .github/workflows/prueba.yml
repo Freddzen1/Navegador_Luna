@@ -32,8 +32,8 @@ jobs:
           - {android: nuevo, parte: anuncios2}
           - {android: nuevo, parte: youtube}
           - {android: nuevo, parte: youtube, vez: 2}
-          - {android: nuevo, parte: youtube, vez: 3}
           - {android: 29, parte: cara}
+          - {android: 29, parte: luna}
     steps:
       - uses: actions/checkout@v4
 

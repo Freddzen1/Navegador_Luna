@@ -64,17 +64,17 @@ public class Puente extends Service {
                 }
                 List<String> trozos = new ArrayList<>();
                 for (int i = 0; i < r.length(); i += 7) trozos.add(r.substring(i, Math.min(r.length(), i + 7)));
-                soltar(id, trozos, 0, r.toString());
+                soltar(id, trozos, 0, r.toString(), crudo.contains("vive\"}") ? 900 : 60);
             } catch (JSONException e) { Log.e("prueba", "mal", e); }
         });
     }
 
-    private void soltar(int id, List<String> t, int i, String todo) {
+    private void soltar(int id, List<String> t, int i, String todo, long pausa) {
         if (parada == id) { Log.i("prueba", "parada " + id); return; }
         Bundle b = new Bundle(); b.putInt("id", id);
         if (i == t.size()) { b.putString("texto", todo); mandar(104, b); return; }
         b.putString("texto", t.get(i)); mandar(103, b);
-        h.postDelayed(() -> soltar(id, t, i + 1, todo), 60);
+        h.postDelayed(() -> soltar(id, t, i + 1, todo, pausa), pausa);
     }
 
     private void imagen(String cual, int w, int al) {

@@ -157,6 +157,7 @@ def mas():
     sh("cmd uimode night no"); time.sleep(3); ver("claro")
     abrir("https://es.m.wikipedia.org/wiki/Trochilidae"); ver("pagina_clara", "wikipedia")
     atras(2); atras(2); atras(2); ver("atras")
+    sh(f"am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:{P}"); time.sleep(4); foto("icono", (0, 0, 1, .5))
 
 
 def luna():
@@ -211,7 +212,6 @@ def youtube():
         if not quitar:
             tocar("Inicio", 2); tocar("Ajustes", 2); tocar("Bloquear anuncios", 2); atras()
         abrir("https://m.youtube.com/", 10)
-        print("guiones puestos antes que la página:", pagina("[JSON.parse, window.fetch, XMLHttpRequest.prototype.open].map(f => /native code/.test(f.toString()) ? 'de fábrica' : 'cambiado').join(', ')", "youtube"))
         for n, u in [("yt_rick", "https://m.youtube.com/watch?v=dQw4w9WgXcQ")]:
             abrir(u, 12); k = "con" if quitar else "sin"
             print(n, k, pagina(miro, "youtube")); foto(f"{n}_{k}")
