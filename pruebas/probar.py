@@ -151,7 +151,7 @@ def mas():
     abrir("https://expired.badssl.com/", 7); ver("certificado", "no es segura"); tocar("CANCELAR", 2, obligado=False) or tocar("Cancelar", 2)
     abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); abrir("https://es.m.wikipedia.org/wiki/Cuenca_(Ecuador)")
     tocar("Inicio", 2); ver("inicio_con_paginas", "Sigue donde ibas")
-    tocar("Agregar", 2); tocar("Dirección", 2, obligado=False); sh("input text ebird.org"); time.sleep(1); ver("agregar", "Listo"); tocar("Listo", 2); ver("agregado", "ebird")
+    tocar("Agregar", 2); tocar("Dirección", 2, obligado=False); sh("input text ebird.org"); time.sleep(1); ver("agregar", "ebird.org", "Listo"); tocar("Listo", 2); ver("agregado", "ebird")
     tocar("Ajustes", 2); ver("ajustes", "Bloquear anuncios"); sh("input swipe 540 1900 540 700 300"); time.sleep(1); ver("ajustes_abajo")
     atras(); tocar("Historial", 2, obligado=False); ver("historial"); atras()
     tocar("Pestaña de incógnito", 2); ver("incognito", "Incógnito")
