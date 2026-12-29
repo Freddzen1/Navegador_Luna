@@ -128,6 +128,9 @@ def instalar(con_luna=True):
     for i in range(5):
         print(sh(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {P}/info.plateaukao.einkbro.activity.BrowserActivity").strip().replace("\n", " | ")); time.sleep(9)
         if P in sh("dumpsys activity activities | grep -E 'mResumedActivity|topResumedActivity|ResumedActivity'"): break
+        # A veces Android se reinicia a media instalación y deja la app sin su carpeta de datos.
+        if i in (1, 3): print("otra vez:", adb("uninstall", P).strip(), adb("install", "-g", APK, t=180).strip()); time.sleep(5)
+    adb("logcat", "-b", "crash", "-c")
 
 
 def cara():
@@ -239,27 +242,23 @@ def logos():
     sh("svc wifi enable; svc data enable")
 
 
-MANDAR = """(async () => {
-  const c = document.createElement('canvas'), x = c.getContext('2d'); let b;
-  if (%s) { c.width = 900; c.height = 600; x.fillStyle = '#fff'; x.fillRect(0, 0, 900, 600); x.fillStyle = '#222'; x.font = '52px sans-serif';
-    ['Museo de las Aves', 'Horario: martes a domingo', 'de 9h00 a 17h30', 'Entrada: 3 dólares', 'Reservas: 072 555 010'].forEach((t, i) => x.fillText(t, 60, 110 + i * 95));
-    b = await new Promise(r => c.toBlob(r, 'image/png')); }
-  else b = await (await fetch([...document.images].map(i => i.src).filter(s => /jpe?g/i.test(s))[0])).blob();
-  const f = document.createElement('form'), i = document.createElement('input'), d = new DataTransfer();
-  f.action = 'https://lens.google.com/v3/upload?hl=es&st=' + Date.now(); f.method = 'POST'; f.enctype = 'multipart/form-data';
-  i.type = 'file'; i.name = 'encoded_image'; d.items.add(new File([b], 'imagen', {type: b.type})); i.files = d.files;
-  f.append(i); document.body.append(f); f.submit(); return b.size })()"""
-
-
 def lens():
-    """Mandar una imagen a Google Lens desde una página: una foto y un cartel con texto."""
-    instalar(False)
-    for n, con_texto in (("foto", "false"), ("cartel", "true")):
-        abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); print("pesa", pagina(MANDAR % con_texto, "wikipedia")); time.sleep(16); foto("lens_" + n, ancho=600)
-        print(n, pagina("location.href.slice(0, 90) + ' | ' + document.body.innerText.slice(0, 900).replace(/\\n+/g, ' / ')", "google"))
-        print("botones:", pagina("[...new Set([...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')))].slice(0, 60).join(' | ')", "google"))
-        print("se ve:", textos()[:70])
-    sh("input swipe 330 330 330 330 900"); time.sleep(3); foto("lens_cartel_apretado", ancho=600); print("al dejar apretado:", textos()[:40])
+    """Google Lens: con la dirección de una imagen (una foto y una placa con texto), y con la app de Google."""
+    instalar(False); G = "com.google.android.googlequicksearchbox"
+    for n, u in (("foto", "Vultur_gryphus"), ("placa", "Placa_conmemorativa")):
+        abrir("https://es.m.wikipedia.org/wiki/" + u)
+        img = str(pagina("[...document.images].map(i => i.src).filter(s => /jpe?g/i.test(s))[0]", "wikipedia")); print("imagen:", img)
+        abrir("https://lens.google.com/uploadbyurl?url=" + urllib.parse.quote(img, safe=""), 16); foto("lens_" + n, ancho=600)
+        print(n, str(pagina("document.body.innerText.slice(0, 700)", "google")).replace("\n", " / "))
+        print("botones:", pagina("[...new Set([...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')))].slice(0, 70).join(' | ')", "google"))
+    abrir("https://www.google.com/", 9); foto("google_web", ancho=500)
+    print("cámara en la web:", pagina("[...document.querySelectorAll('[aria-label]')].map(e => e.getAttribute('aria-label')).filter(t => /im[aá]gen|lens|c[aá]mara/i.test(t)).join(' | ')", "google"))
+    print("app de Google:", sh(f"dumpsys package {G} | grep -m1 versionName").strip() or "no está")
+    for q in ("google://lens", "googleapp://lens"):
+        print(q, sh(f"am start -W -a android.intent.action.VIEW -d {q}").replace("\n", " | "))
+        for t in (4, 12):
+            time.sleep(t); print("  delante:", sh("dumpsys activity activities | grep -m1 topResumedActivity").strip()); foto(f"lens_app_{q[:7]}_{t}")
+        atras(); atras()
 
 
 globals()[PARTE]()
