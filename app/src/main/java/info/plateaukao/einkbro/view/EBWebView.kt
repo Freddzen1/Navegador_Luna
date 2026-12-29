@@ -1086,9 +1086,9 @@ open class EBWebView(
 
     suspend fun isEditingText(): Boolean = jsBridge.isEditingText()
 
-    fun selectSentence(point: Point) = jsBridge.selectSentence(point)
+    fun selectSentence() = jsBridge.selectSentence()
 
-    fun selectParagraph(point: Point) = jsBridge.selectParagraph(point)
+    fun selectParagraph() = jsBridge.selectParagraph()
 
     suspend fun getSelectedTextWithContext(contextLength: Int = 10): String =
         jsBridge.getSelectedTextWithContext(contextLength)

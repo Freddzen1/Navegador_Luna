@@ -103,12 +103,12 @@ class ActionModeDelegate(
 
                     // The menu stays, so the same one can be asked for again.
                     is SelectSentence -> {
-                        getFocusedWebView().selectSentence(browserState.longPressPoint)
+                        getFocusedWebView().selectSentence()
                         actionModeMenuViewModel.perform(Idle)
                     }
 
                     is SelectParagraph -> {
-                        getFocusedWebView().selectParagraph(browserState.longPressPoint)
+                        getFocusedWebView().selectParagraph()
                         actionModeMenuViewModel.perform(Idle)
                     }
 

@@ -1,5 +1,5 @@
 // Widens the selection to its whole sentence or paragraph, across links, bold text and the like.
-// Returns whether the selection starts outside a link, where a tap can bring its handles back.
+// Returns where a tap can bring its handles back, away from anything that a tap would open: "x,y", from 0 to 1.
 const wholeParagraph = __PARAGRAPH__;
 const selection = window.getSelection();
 if (selection.rangeCount === 0) return false;
@@ -69,4 +69,22 @@ range.setStart(from.node, Math.min(start - from.at, from.node.length));
 range.setEnd(to.node, Math.min(end - to.at, to.node.length));
 selection.removeAllRanges();
 selection.addRange(range);
-return !from.node.parentElement.closest("a[href], button");
+
+const around = range.commonAncestorContainer;
+const home = around.nodeType === Node.ELEMENT_NODE ? around : around.parentElement;
+const plain = (x, y) => {
+    const e = document.elementFromPoint(x, y);
+    return !!e && home.contains(e) && !e.closest("a, button, input, select, textarea, label, summary, video, [onclick], [role=button], [role=link]");
+};
+// The page takes a tap near a link as one on the link, so first look for a place with some room.
+for (const room of [16, 6, 0]) {
+    for (const r of range.getClientRects()) {
+        const y = r.top + r.height / 2;
+        for (let x = r.left + 4; x < r.right - 4; x += 8) {
+            if (![[0, 0], [-room, 0], [room, 0], [0, -room], [0, room]].every(([a, b]) => plain(x + a, y + b))) continue;
+            const v = window.visualViewport;
+            return (x - v.offsetLeft) / v.width + "," + (y - v.offsetTop) / v.height;
+        }
+    }
+}
+return "";
