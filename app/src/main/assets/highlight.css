@@ -1,27 +1,18 @@
-/* highlight.js */
-
 .highlight_underline {
     text-decoration: underline !important;
+    text-decoration-thickness: 2px !important;
     text-underline-offset: 3px;
     display: inline;
 }
 
-.highlight_yellow {
-    background-color: yellow !important;
+/* Los mismos colores del menú. La letra va oscura para que se lea también en páginas negras. */
+.highlight_yellow, .highlight_green, .highlight_blue, .highlight_pink {
+    color: #211f2a !important;
     display: inline;
+    border-radius: 3px;
 }
 
-.highlight_green {
-    background-color: lightgreen !important;
-    display: inline;
-}
-
-.highlight_blue {
-    background-color: lightblue !important;
-    display: inline;
-}
-
-.highlight_pink {
-    background-color: pink !important;
-    display: inline;
-}
+.highlight_yellow { background-color: #ffe066 !important; }
+.highlight_green { background-color: #9be59b !important; }
+.highlight_blue { background-color: #9cc7ff !important; }
+.highlight_pink { background-color: #ffb3c7 !important; }
