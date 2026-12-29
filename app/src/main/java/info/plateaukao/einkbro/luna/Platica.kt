@@ -142,7 +142,7 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
     }
 
     companion object {
-        /** Más texto es más espera: un modelo de celular lee unas 300 letras por segundo antes de empezar a contestar. */
+        /** El modelo lee todo esto antes de su primera palabra: más texto es más espera. */
         private const val LETRAS = 9_000
 
         /** El texto de la parte principal, también el de las secciones cerradas. */

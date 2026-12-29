@@ -1,4 +1,4 @@
-"""Prende Luna Web en un celular de prueba (emulador) y la usa como una persona.
+"""Prende Luna Web en un celular de prueba (emulador) y la usa como la usaría alguien.
 
 Uso: probar.py <luna_web.apk> <luna_de_mentira.apk> <parte>. Las capturas salen en el registro.
 """
