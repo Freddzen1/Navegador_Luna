@@ -12,4 +12,4 @@ app/release
 .DS_Store
 .externalNativeBuild
 .cxx/
-listas/
+app/src/main/assets/listas/

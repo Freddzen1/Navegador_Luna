@@ -1,8 +1,6 @@
 import com.android.build.api.variant.BuildConfigField
-import java.io.FileInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Properties
 import java.util.TimeZone
 
 plugins {
@@ -11,7 +9,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.play.publisher)
 }
 
 // A ValueSource so the timestamp is (re)computed on every build, even when the
@@ -34,52 +31,32 @@ abstract class BuildTimeValueSource :
     }
 }
 
-// Play upload-key signing, same pattern as calliplus_android, but the secrets
-// live outside the repo in ~/.secrets/einkbro-keystore.properties (keys:
-// storeFile [absolute path], storePassword, keyAlias, keyPassword). Override the
-// location with -Peinkbro.keystoreProperties=<path>.
-val keystorePropsFile = File(
-    project.findProperty("einkbro.keystoreProperties")?.toString()
-        ?: (System.getProperty("user.home") + "/.secrets/einkbro-keystore.properties")
-)
-val keystoreProps = Properties().apply {
-    if (keystorePropsFile.exists()) load(FileInputStream(keystorePropsFile))
-}
-val hasUploadKeystore = keystoreProps.containsKey("storeFile")
-
 android {
     compileSdk = 36
 
     signingConfigs {
-        if (hasUploadKeystore) {
-            create("play") {
-                storeFile = file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
-            }
+        // Siempre la misma llave de pruebas, para que cada APK se instale encima del anterior.
+        getByName("debug") {
+            storeFile = rootProject.file("signing/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
         }
     }
 
     defaultConfig {
-        applicationId = "info.plateaukao.einkbro"
+        applicationId = "com.freddzen.lunaweb"
         minSdk = 24
         // targetSdk 36 defaults predictive back to on, which would stop KEYCODE_BACK
         // reaching BrowserActivity.onKeyDown -> KeyHandler; the manifest opts out
         // via enableOnBackInvokedCallback=false.
         targetSdk = 36
-        versionCode = 16_08_00
-        versionName = "16.8.0"
+        versionCode = (project.findProperty("numero") as String?)?.toIntOrNull() ?: 1
+        versionName = "0.1.$versionCode"
 
-        // Google Drive backup sync: an "installed app" OAuth client (not a secret;
-        // PKCE, no client secret) with the reversed-client-id custom-scheme redirect.
-        // Override locally with -Peinkbro.driveOAuthClientId=<id>.apps.googleusercontent.com
-        val driveOAuthClientId = project.findProperty("einkbro.driveOAuthClientId")?.toString()
-            ?: "540228800389-7e35n5f8vvcf9bfq6lb3ra8ud2vclffk.apps.googleusercontent.com"
-        val driveOAuthScheme =
-            "com.googleusercontent.apps." + driveOAuthClientId.removeSuffix(".apps.googleusercontent.com")
-        buildConfigField("String", "DRIVE_OAUTH_CLIENT_ID", "\"$driveOAuthClientId\"")
-        buildConfigField("String", "DRIVE_OAUTH_REDIRECT", "\"$driveOAuthScheme:/oauth2redirect\"")
+        // Sin cuenta de Google Drive propia: el respaldo en Drive queda fuera del menú.
+        buildConfigField("String", "DRIVE_OAUTH_CLIENT_ID", "\"\"")
+        buildConfigField("String", "DRIVE_OAUTH_REDIRECT", "\"lunaweb:/oauth2redirect\"")
 
         ksp {
             arg("room.schemaLocation", "$projectDir/schemas")
@@ -88,6 +65,7 @@ android {
 
     buildTypes {
         getByName("release") {
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             // Must stay on `proguard-android-optimize.txt`: dropping it to the plain
@@ -99,6 +77,7 @@ android {
             )
         }
         create("releaseDebuggable") {
+            signingConfig = signingConfigs.getByName("debug")
             isDebuggable = true
             isMinifyEnabled = false
             isShrinkResources = false
@@ -106,25 +85,6 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.txt"
             )
-        }
-        // Same as `release` (minify, shrink, proguard, signing) but with a `.a`
-        // applicationId suffix so it installs side-by-side with the real app as
-        // `info.plateaukao.einkbro.a`. `initWith` copies all of release's config;
-        // matchingFallbacks routes the :ad-filter dependency to its `release` variant.
-        create("releaseAlt") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".a"
-            versionNameSuffix = "-a"
-            matchingFallbacks += "release"
-        }
-        // Google Play Store build, installed as `info.plateaukao.einkbro.g`.
-        create("playRelease") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".g"
-            matchingFallbacks += "release"
-            if (hasUploadKeystore) {
-                signingConfig = signingConfigs.getByName("play")
-            }
         }
     }
 
@@ -158,11 +118,7 @@ android {
         // AppCompat (and formerly Material Components) add ~80 extra locale configs
         // to resources.arsc for strings the app never shows in those languages.
         // Keep in sync with values-*/ and TranslationLanguageDialog.showAppLocale().
-        localeFilters += listOf(
-            "af", "ar", "ca", "cs", "da", "de", "el", "en", "es", "fi", "fr",
-            "he", "hu", "in", "it", "ja", "ko", "nl", "no", "pl", "pt",
-            "ro", "ru", "sat", "sr", "sv", "tr", "uk", "vi", "zh-rCN", "zh-rTW",
-        )
+        localeFilters += listOf("en", "es")
     }
 
     lint {
@@ -181,7 +137,7 @@ android {
             isEnable = !isBuildingBundle
             reset()
             val abis = (project.findProperty("buildAbis") as String?)?.split(",")
-                ?: listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+                ?: listOf("armeabi-v7a", "arm64-v8a", "x86_64")
             include(*abis.toTypedArray())
             // Only emit the universal APK when explicitly requested (`-PuniversalApk`).
             // Skipping it saves a full packaging pass for local iteration; the release
@@ -190,33 +146,6 @@ android {
         }
     }
     namespace = "info.plateaukao.einkbro"
-
-    // Only the playRelease variant has a Play listing; disabling the rest keeps
-    // aggregate GPP tasks (publishBundle, publishApps, ...) from trying to
-    // publish variants whose applicationIds don't exist on Play.
-    playConfigs {
-        register("release") { enabled.set(false) }
-        register("releaseAlt") { enabled.set(false) }
-        register("releaseDebuggable") { enabled.set(false) }
-    }
-}
-
-// Gradle Play Publisher (same plugin calliplus uses). Publishes the playRelease
-// variant (`info.plateaukao.einkbro.g`) via `./gradlew publishPlayReleaseBundle`.
-// Credentials path comes from the `playCredentials` key in the same ~/.secrets
-// properties file as the upload keystore.
-play {
-    serviceAccountCredentials.set(
-        file(
-            keystoreProps.getProperty(
-                "playCredentials",
-                System.getProperty("user.home") + "/.secrets/einkbro-play-publisher.json"
-            )
-        )
-    )
-    defaultToAppBundles.set(true)
-    // Safe default; production releases pass --track production explicitly.
-    track.set("internal")
 }
 
 androidComponents {

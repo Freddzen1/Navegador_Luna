@@ -1,6 +1,5 @@
 package info.plateaukao.einkbro.activity
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE
 import android.app.PictureInPictureParams
@@ -10,7 +9,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Point
 import android.net.Uri
@@ -120,7 +118,6 @@ import info.plateaukao.einkbro.viewmodel.TRANSLATE_API
 import info.plateaukao.einkbro.viewmodel.TranslationViewModel
 import info.plateaukao.einkbro.viewmodel.TtsViewModel
 import io.github.edsuns.adfilter.AdFilter
-import io.github.edsuns.adfilter.FilterViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -153,7 +150,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     private var downloadReceiver: BroadcastReceiver? = null
 
     private val adFilter: AdFilter = AdFilter.get()
-    private val filterViewModel: FilterViewModel = adFilter.viewModel
     private val browserContainer: BrowserContainer = BrowserContainer()
 
     // Fields delegated through browserState for delegate sharing
@@ -188,7 +184,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     private val keyHandlerLazy = lazy { KeyHandler(this, ebWebView, config) }
     private val keyHandler: KeyHandler by keyHandlerLazy
     private var downloadReceiverRegistered = false
-    private val adBlockCheckRunnable = Runnable { checkAdBlockerList() }
     private val menuPrewarmRunnable = Runnable { MenuDialogFragment.prewarm(this) }
     private val dialogManager: DialogManager by lazy { DialogManager(this) }
     private val gestureHandler: GestureHandler by lazy { GestureHandler { dispatch(it) } }
@@ -940,12 +935,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         chromeSetupDelegate.handleWindowInsets()
         chromeSetupDelegate.listenKeyboardShowHide()
 
-        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            requestNotificationPermission()
-        } else {
-            binding.root.postDelayed(adBlockCheckRunnable, 1000)
-        }
-
         binding.root.postDelayed(menuPrewarmRunnable, 1500)
     }
 
@@ -1033,7 +1022,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     }
 
     override fun onDestroy() {
-        binding.root.removeCallbacks(adBlockCheckRunnable)
         binding.root.removeCallbacks(menuPrewarmRunnable)
         ttsViewModel.reset()
         tabManager.updateSavedAlbumInfo()
@@ -1158,22 +1146,6 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     @SuppressLint("InlinedApi")
     open fun dispatchIntent(intent: Intent) = intentDispatchDelegate.dispatchIntent(intent)
-
-    private fun checkAdBlockerList() {
-        if (!adFilter.hasInstallation) {
-            val map = mapOf("AdGuard Base" to "https://filters.adtidy.org/extension/chromium/filters/2.txt")
-            for ((key, value) in map) filterViewModel.addFilter(key, value)
-            val filters = filterViewModel.filters.value
-            for ((key, _) in filters) filterViewModel.download(key)
-        }
-    }
-
-    private fun requestNotificationPermission() {
-        val requestPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { isGranted ->
-            if (isGranted) checkAdBlockerList()
-        }
-        requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
 
     private inline fun withLiveWebView(block: (EBWebView) -> Unit) {
         if (browserState.isWebViewInitialized) block(ebWebView)

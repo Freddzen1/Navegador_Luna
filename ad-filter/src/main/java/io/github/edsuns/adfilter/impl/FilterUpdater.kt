@@ -75,6 +75,28 @@ internal class FilterUpdater(
         }
     }
 
+    /**
+     * Install a list that ships with the app, so blocking works before (or without)
+     * the first download. [date] is when that copy was fetched, which keeps the
+     * regular update due on time.
+     */
+    @Synchronized
+    fun installBundled(filter: Filter, date: Long, read: () -> ByteArray) {
+        val id = filter.id
+        if (jobs[id]?.isActive == true) return
+        jobs[id] = scope.launch {
+            try {
+                install(id, read(), date)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.w(e, "Failed to install bundled filter: $id")
+            } finally {
+                finish(id)
+            }
+        }
+    }
+
     @Synchronized
     fun cancel(id: String) {
         jobs[id]?.cancel()
@@ -103,7 +125,10 @@ internal class FilterUpdater(
             updateFilter(id) { it.copy(downloadState = DownloadState.FAILED) }
             return
         }
+        install(id, rawData, System.currentTimeMillis())
+    }
 
+    private fun install(id: String, rawData: ByteArray, date: Long) {
         updateFilter(id) { it.copy(downloadState = DownloadState.INSTALLING) }
         val rawDataName = "_$id"
         try {
@@ -114,12 +139,12 @@ internal class FilterUpdater(
             val filtersCount = persistFilterData(id, rawData)
             updateFilter(id) {
                 it.copy(
-                    name = name,
+                    name = name.ifEmpty { it.name },
                     // A first download switches the filter on; an update keeps
                     // whatever the user chose.
                     isEnabled = it.isEnabled || !it.hasDownloaded(),
                     downloadState = DownloadState.SUCCESS,
-                    updateTime = System.currentTimeMillis(),
+                    updateTime = date,
                     filtersCount = filtersCount,
                     checksum = checksum,
                 )

@@ -13,7 +13,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "einkbro"
+rootProject.name = "luna-web"
 
 include(":adblock-client")
 include(":ad-filter")

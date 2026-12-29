@@ -2,27 +2,16 @@
 
 package info.plateaukao.einkbro
 
-import android.Manifest
 import android.app.Application
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.content.Intent
 import android.content.SharedPreferences
-import android.content.pm.PackageManager
-import android.os.Build
 import android.preference.PreferenceManager
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
-import info.plateaukao.einkbro.activity.BrowserActivity
-import info.plateaukao.einkbro.activity.SettingActivity
 import info.plateaukao.einkbro.browser.AdBlock
 import info.plateaukao.einkbro.view.compose.UiThemeState
 import info.plateaukao.einkbro.browser.Cookie
 import info.plateaukao.einkbro.browser.Javascript
 import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.database.RecordRepository
+import info.plateaukao.einkbro.luna.ListasDeAnuncios
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.search.suggestion.SearchSuggestionViewModel
 import info.plateaukao.einkbro.data.remote.GoogleDriveRepository
@@ -137,11 +126,7 @@ class EinkBroApplication : Application() {
         // and shouldIntercept blocks nothing.
         appScope.launch(Dispatchers.IO) {
             filter.setEnabled(config.browser.adBlock)
-        }
-        if (config.browser.adBlock) {
-            appScope.launch {
-                filter.viewModel.activeDownloads.collect { notifyDownloading(it.isEmpty()) }
-            }
+            ListasDeAnuncios(this@EinkBroApplication, sp, filter.viewModel).preparar()
         }
     }
 
@@ -161,75 +146,6 @@ class EinkBroApplication : Application() {
     override fun onTerminate() {
         super.onTerminate()
         ttsManager.release()
-    }
-
-
-    private var isDownloading = false
-    private val channelId = "DOWNLOAD"
-    private val notificationId = 1
-
-    private fun notifyDownloading(finished: Boolean) {
-        if (isDownloading != finished) {// only accept valid event
-            return
-        }
-
-        val clazz = if (finished) BrowserActivity::class.java else SettingActivity::class.java
-        val intent = Intent(this, clazz).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
-        }
-        val pendingIntent = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-
-        val builder = NotificationCompat.Builder(this, channelId).apply {
-            setContentTitle("Adblock Filter Download")
-            setContentIntent(pendingIntent)
-            setDefaults(NotificationCompat.DEFAULT_ALL)
-            setVibrate(longArrayOf(0L))
-            setSound(null)
-            priority = NotificationCompat.PRIORITY_HIGH
-        }
-        if (finished) {
-            isDownloading = false
-            builder.apply {
-                //setContentText(getString(R.string.download_complete))
-                setContentText("Download Complete")
-                setSmallIcon(android.R.drawable.stat_sys_download_done)
-                setProgress(0, 0, false)
-                setOngoing(false)
-            }
-        } else {
-            isDownloading = true
-            builder.apply {
-                //setContentText(getString(R.string.download_in_progress))
-                setContentText("Download in Progress")
-                setSmallIcon(android.R.drawable.stat_sys_download)
-                setProgress(0, 0, true)
-                setOngoing(true)// make the notification unable to be cleared
-            }
-        }
-        NotificationManagerCompat.from(this).apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val name: CharSequence = "Filter Download"
-                val description: String = "Filter Download Description"
-                val importance = NotificationManager.IMPORTANCE_HIGH
-                val channel = NotificationChannel(channelId, name, importance)
-                channel.setSound(null, null)
-                channel.description = description
-
-                // Add the channel
-                createNotificationChannel(channel)
-            }
-            // Check if notification permission is granted (required on Android 13+).
-            val canNotify = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                ContextCompat.checkSelfPermission(
-                    this@EinkBroApplication,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED
-            if (canNotify) {
-                val notification = builder.build()
-                cancel(notificationId)
-                notify(notificationId, notification)
-            }
-        }
     }
 
     // Chromium's BuildInfo/ApkInfo reads getPackageName() once during initial WebView

@@ -71,6 +71,14 @@ interface FilterViewModel {
     fun download(id: String)
 
     /**
+     * Install a list that ships with the app.
+     * @param id [Filter.id]
+     * @param date when that copy of the list was fetched
+     * @param read reads its raw text; called off the main thread
+     */
+    fun installBundled(id: String, date: Long, read: () -> ByteArray)
+
+    /**
      * Cancel download task.
      * @param id [Filter.id]
      */

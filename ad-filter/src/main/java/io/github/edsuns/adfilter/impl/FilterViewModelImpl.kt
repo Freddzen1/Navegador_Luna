@@ -172,6 +172,10 @@ internal class FilterViewModelImpl(
         filters.value[id]?.let { updater.download(it) }
     }
 
+    override fun installBundled(id: String, date: Long, read: () -> ByteArray) {
+        filters.value[id]?.let { updater.installBundled(it, date, read) }
+    }
+
     override fun cancelDownload(id: String) {
         updater.cancel(id)
     }
