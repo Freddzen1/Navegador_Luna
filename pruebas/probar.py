@@ -255,16 +255,22 @@ def apretar_imagen(busca="wikipedia"):
 
 def lens():
     """Google Lens desde la barra y desde una imagen, y lo demás que se hace con ella."""
+    dice = lambda: print("lens dice:", str(pagina("document.body.innerText.slice(0, 600)", "google")).replace("\n", " / "))
     instalar(False)
     foto("barra_pintada", (0, .12, 1, .4), 900); sh("cmd uimode night no"); time.sleep(3); foto("barra_pintada_clara", (0, .12, 1, .4), 900); sh("cmd uimode night yes"); time.sleep(3)
     abrir("https://es.m.wikipedia.org/wiki/Placa_conmemorativa"); apretar_imagen(); ver("imagen", "Buscar con Google Lens", "Guardar imagen", "Más opciones del enlace")
     tocar("Más opciones del enlace", 3); ver("imagen_enlace"); atras()
     apretar_imagen(); tocar("Guardar imagen", 2); ver("imagen_guardada"); print("galería:", sh("content query --uri content://media/external/images/media --projection _display_name:relative_path:is_pending").strip())
     apretar_imagen(); tocar("Compartir imagen", 4); ver("imagen_compartir"); atras()
-    apretar_imagen(); tocar("Buscar con Google Lens", 18); ver("imagen_lens", "google.com"); print("lens dice:", str(pagina("document.body.innerText.slice(0, 500)", "google")).replace("\n", " / "))
+    apretar_imagen(); tocar("Buscar con Google Lens", 18); ver("imagen_lens", "google.com"); dice()
+    print("respuesta en:", str(pagina("location.host + location.pathname + ' ' + [...new URLSearchParams(location.search).keys()].join(',')", "google")))
+    time.sleep(8); foto("imagen_lens_2"); dice()
+    abrir("https://lens.google.com/uploadbyurl?url=https%3A%2F%2Fupload.wikimedia.org%2Fwikipedia%2Fcommons%2F7%2F79%2FCervantes_casa_madrid_lou1.jpg", 15); foto("imagen_lens_por_direccion"); dice()
     abrir("https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png"); sh("input swipe 540 1230 540 1230 1200"); time.sleep(4); ver("imagen_sola"); atras()
     arranques = lambda: print("\n".join(l[:900] for l in adb("logcat", "-d", "-s", "ActivityTaskManager:*").splitlines() if "START" in l or "lens" in l.lower()))
     tocar("Inicio", 3); adb("logcat", "-c"); tocar("Google Lens", 1); foto("lens_barra_1"); time.sleep(8); print("al tocar Lens en la barra:"); arranques(); ver("lens_barra")
+    if tocar("Solo esta vez", 6, obligado=False): ver("lens_barra_2")
+    abrir("https://www.google.com/"); print("cámara de la web:", pagina("[...document.querySelectorAll('a,[data-href]')].map(e => e.href || e.dataset.href || '').filter(h => /lens/i.test(h)).join(' ').slice(0, 900)", "google"))
     t = [n for n in pantalla() if "cámara o fotos" in (n.get("content-desc") or "")]; print("botón de la cámara en la web:", len(t))
     if t:
         adb("logcat", "-c"); a, b, c, d = map(int, re.findall(r"\d+", t[0].get("bounds"))); sh(f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(6); print("al tocar la cámara de la web:"); arranques(); ver("lens_web_camara")

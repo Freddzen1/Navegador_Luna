@@ -124,19 +124,23 @@ class Imagenes(private val context: Context, red: OkHttpClient) {
             val carta = MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("encoded_image", "imagen.jpg", sobre.toRequestBody("image/jpeg".toMediaType()))
                 .addFormDataPart("processed_image_dimensions", "${foto.width},${foto.height}").build()
-            val pedido = Request.Builder().url("https://lens.google.com/v3/upload?hl=${Locale.getDefault().toLanguageTag()}&st=${System.currentTimeMillis()}")
+            val pedido = Request.Builder().url("${LENS}v3/upload?hl=${Locale.getDefault().toLanguageTag()}&st=${System.currentTimeMillis()}")
                 .header("User-Agent", navegador).post(carta)
-            CookieManager.getInstance().getCookie("https://lens.google.com/")?.takeIf { it.isNotBlank() }?.let { pedido.header("Cookie", it) }
+            val galletas = CookieManager.getInstance()
+            galletas.getCookie(LENS)?.takeIf { it.isNotBlank() }?.let { pedido.header("Cookie", it) }
             sinSeguir.newCall(pedido.build()).execute().use { r ->
-                Log.d("Lens", "contestó ${r.code}")
+                Log.w("Lens", "contestó ${r.code}")
+                // La respuesta solo se deja ver con las galletas que Google da al recibir la imagen.
+                r.headers("Set-Cookie").forEach { galletas.setCookie(LENS, it) }
                 r.header("Location")?.takeIf { r.isRedirect }?.let { r.request.url.resolve(it) }?.takeIf { it.isHttps && (it.host == "google.com" || it.host.endsWith(".google.com")) }?.toString()
             }
-        }.onFailure { Log.d("Lens", "$it") }.getOrNull()
+        }.onFailure { Log.w("Lens", "$it") }.getOrNull()
     }
 
     private val sinSeguir = this.red.newBuilder().followRedirects(false).followSslRedirects(false).build()
 
     private companion object {
+        const val LENS = "https://lens.google.com/"
         const val LADO = 1000
         const val LIMITE = 30L * 1024 * 1024
     }
