@@ -1,0 +1,187 @@
+"""Prende Luna Web en un celular de prueba (emulador) y la usa como una persona.
+
+Uso: probar.py <luna_web.apk> <luna_de_mentira.apk> <parte>. Las capturas salen en el registro.
+"""
+import json, os, re, subprocess, sys, time, urllib.request
+import xml.etree.ElementTree as ET
+import websocket
+
+APK, LUNA, PARTE = sys.argv[1:4]
+AQUI = os.path.dirname(os.path.abspath(__file__))
+P = "com.freddzen.lunaweb"
+fallas = []
+
+
+def adb(*a, bytes_=False, t=60):
+    try: r = subprocess.run(["adb", *a], capture_output=True, timeout=t)
+    except subprocess.TimeoutExpired:
+        print("tardó demasiado:", " ".join(a)[:120]); return b"" if bytes_ else ""
+    return r.stdout if bytes_ else (r.stdout + r.stderr).decode(errors="replace")
+
+
+def sh(c, **k): return adb("shell", c, **k)
+
+
+API = int(sh("getprop ro.build.version.sdk").strip() or 0)
+W, H = 1080, 2400
+
+
+def foto(nombre, caja=(0, 0, 1, 1), ancho=420):
+    f = f"/tmp/{nombre}.png"
+    open(f, "wb").write(adb("exec-out", "screencap", "-p", bytes_=True))
+    r = subprocess.run(["java", f"{AQUI}/Achicar.java", f, f"{API}_{nombre}", str(ancho), *map(str, caja)], capture_output=True, text=True)
+    print(r.stdout if r.returncode == 0 else "sin captura " + r.stderr[:300])
+
+
+def cierres(donde):
+    c = adb("logcat", "-b", "crash", "-d")
+    if P in c:
+        fallas.append(f"se cerró en {donde}"); print(f"### CIERRE en {donde}\n" + c[:7000])
+    adb("logcat", "-b", "crash", "-c")
+    w = [l for l in adb("logcat", "-d", "-v", "brief", "prueba:V", "AndroidRuntime:E", "ActivityManager:E", "*:S").splitlines() if l and "beginning of" not in l]
+    if w: print(f"--- registro en {donde}\n" + "\n".join(w[:30]))
+    adb("logcat", "-c")
+
+
+def pantalla():
+    for _ in range(3):
+        sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml >/dev/null 2>&1")
+        x = adb("exec-out", "cat", "/sdcard/u.xml", bytes_=True).decode(errors="replace")
+        try: return list(ET.fromstring(x).iter("node"))
+        except ET.ParseError: time.sleep(1)
+    return []
+
+
+def textos(): return [n.get("text") or "«" + n.get("content-desc") + "»" for n in pantalla() if n.get("text") or n.get("content-desc")]
+
+
+def tocar(texto, espera=1.5, largo=False, cual=0, exacto=True, obligado=True):
+    for intento in range(4):
+        ns = [n for n in pantalla() if (texto in (n.get("text"), n.get("content-desc")) if exacto else texto in (n.get("text") or "") + (n.get("content-desc") or ""))]
+        if len(ns) > cual:
+            a, b, c, d = map(int, re.findall(r"\d+", ns[cual].get("bounds")))
+            x, y = (a + c) // 2, (b + d) // 2
+            sh(f"input swipe {x} {y} {x} {y} 900" if largo else f"input tap {x} {y}"); time.sleep(espera); return True
+        time.sleep(1.5)
+    if obligado: fallas.append(f"no encontré «{texto}»"); print("!!! no encontré", texto, "en", textos()[:60])
+    return False
+
+
+def atras(t=1.5): sh("input keyevent BACK"); time.sleep(t)
+
+
+def ver(nombre, *deben, **k):
+    foto(nombre, **k); t = textos(); print("«" + nombre + "»", " | ".join(t)[:1500])
+    for d in deben:
+        if not any(d in x for x in t): fallas.append(f"{nombre}: falta «{d}»"); print("!!! falta", d)
+    cierres(nombre)
+
+
+def abrir(url, t=9): sh(f"am start -a android.intent.action.VIEW -d '{url}' -p {P} >/dev/null"); time.sleep(t)
+
+
+def boton_de_luna(t=4):
+    """La carita de la barra, que va dos lugares antes del menú."""
+    for n in pantalla():
+        if n.get("content-desc") == "Menú":
+            a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds")))
+            sh(f"input tap {(a + c) // 2 - int(89 * 2.625)} {(b + d) // 2}"); time.sleep(t); return
+    fallas.append("no está la barra"); print("!!! no está la barra", textos()[:40])
+
+
+def pagina(js, busca=""):
+    """Corre algo dentro de la página abierta (los emuladores dejan mirar los WebView)."""
+    pid = sh(f"pidof {P}").split()
+    if not pid: return "sin proceso"
+    adb("forward", "tcp:9333", f"localabstract:webview_devtools_remote_{pid[0]}")
+    try:
+        hojas = [h for h in json.load(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=10)) if h["type"] == "page" and busca in h["url"]]
+        hojas.sort(key=lambda h: '"visible":true' not in h.get("description", "").replace(" ", "") )
+        ws = websocket.create_connection(hojas[0]["webSocketDebuggerUrl"], timeout=20, suppress_origin=True)
+        ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": js, "returnByValue": True, "awaitPromise": True}}))
+        while True:
+            m = json.loads(ws.recv())
+            if m.get("id") == 1: ws.close(); return m["result"]["result"].get("value", m["result"])
+    except Exception as e: return f"no pude mirar la página: {e!r}"
+
+
+def instalar(con_luna=True):
+    print(adb("install", "-r", "-g", APK, t=180).strip())
+    if con_luna: print(adb("install", "-r", LUNA).strip())
+    sh("settings put secure show_ime_with_hard_keyboard 0"); sh("settings put global window_animation_scale 1")
+    sh("cmd uimode night yes" if API >= 29 else "true")
+    sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(9)
+
+
+def cara():
+    instalar(False)
+    ver("inicio", "Luna Web", "Busca o escribe una web", "Pregúntale a Luna")
+    tocar("Busca o escribe una web", 2); sh("input text 'aves%sde%scuenca'"); time.sleep(3)
+    ver("buscar", "Preguntarle a Luna")
+    sh("input keyevent ENTER"); time.sleep(10); ver("resultado", "Inicio")
+    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); ver("pagina", "wikipedia")
+    sh("input swipe 540 1700 540 700 250"); time.sleep(1.5); ver("bajando")
+    sh("input swipe 540 900 540 1500 250"); time.sleep(1.5); ver("subiendo", "wikipedia")
+    tocar("Menú", 2); ver("menu", "Buscar en la página")
+    tocar("Buscar en la página", 2); sh("input text condor"); time.sleep(2); ver("encontrar"); atras(); atras()
+    tocar("Inicio", 3); tocar("Pestañas", 2); ver("pestanas"); tocar("Incógnito", 2); ver("pestanas_incognito"); atras()
+    print("escala de letra", sh("settings get system font_scale").strip())
+
+
+def mas():
+    instalar(False)
+    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); abrir("https://es.m.wikipedia.org/wiki/Cuenca_(Ecuador)")
+    tocar("Inicio", 2); ver("inicio_con_paginas", "Sigue donde ibas")
+    tocar("Ajustes", 2); ver("ajustes", "Bloquear anuncios"); sh("input swipe 540 1900 540 700 300"); time.sleep(1); ver("ajustes_abajo")
+    atras(); tocar("Historial", 2, obligado=False); ver("historial"); atras()
+    tocar("Pestaña de incógnito", 2); ver("incognito", "Incógnito")
+    sh("cmd uimode night no"); time.sleep(3); ver("claro")
+    abrir("https://es.m.wikipedia.org/wiki/Trochilidae"); ver("pagina_clara", "wikipedia")
+    atras(2); atras(2); atras(2); ver("atras")
+
+
+def luna():
+    instalar(False)
+    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); boton_de_luna(); ver("luna_sin_app", "Instálala"); atras()
+    print(adb("install", "-r", LUNA).strip())
+    boton_de_luna(6); ver("luna_panel", "Luna E4B")
+    tocar("Resúmemela en cortito", 3); ver("luna_escribe")
+    time.sleep(12); ver("luna_responde", "1", "2")
+    print("marcas en la página:", pagina("JSON.stringify([...document.querySelectorAll('mark.luna-marca')].map(m=>m.textContent.slice(0,60)))", "wikipedia"))
+    print("dónde va la página:", pagina("scrollY", "wikipedia")); tocar("2", 3, obligado=False); print("dónde quedó:", pagina("scrollY", "wikipedia")); ver("luna_en_la_pagina")
+    tocar("Pregúntale otra cosa", 2); sh("input text 'y%sdonde%svive'"); time.sleep(1); ver("luna_escribiendo"); tocar("Enviar", 2); tocar("Parar", 2, obligado=False); ver("luna_parada")
+    tocar("Cerrar", 2); tocar("Inicio", 2); tocar("Pregúntale a Luna", 3); ver("luna_suelta")
+    sh("am force-stop com.freddzen.luna"); time.sleep(3); ver("luna_cerrada")
+
+
+ANUNCIOS = "doubleclick|googlesyndication|amazon-adsystem|taboola|outbrain|criteo|adnxs|rubiconproject|pubmatic|smartadserver|teads|googletagservices|adsafeprotected|scorecardresearch"
+CUENTA = "JSON.stringify({pedidos: performance.getEntriesByType('resource').length, deAnuncios: performance.getEntriesByType('resource').filter(e=>/" + ANUNCIOS + "/.test(e.name)).length, cuadros: [...document.querySelectorAll('iframe,ins.adsbygoogle,[id^=google_ads],[id^=div-gpt]')].filter(e=>e.offsetHeight>40&&e.offsetWidth>100).length})"
+
+
+def anuncios():
+    instalar(False)
+    sitios = [("tester", "https://adblock-tester.com/"), ("universo", "https://www.eluniverso.com/"), ("as", "https://as.com/"), ("cnn", "https://cnnespanol.cnn.com/")]
+    for quitar in (True, False):
+        if not quitar:
+            abrir("about:blank", 2); tocar("Inicio", 2); tocar("Ajustes", 2); tocar("Bloquear anuncios", 2); ver("bloqueador_apagado"); atras()
+        for n, u in sitios:
+            abrir(u, 16); k = "con" if quitar else "sin"
+            print(f"{n} {k} bloqueador:", pagina(CUENTA, u.split('/')[2].replace('www.', '')))
+            if n == "tester": print(pagina("document.body.innerText.match(/\\d+\\s*(points|puntos)[^\\n]*/i)?.[0] + ' ' + document.body.innerText.slice(0,300)", "tester"))
+            ver(f"{n}_{k}")
+            if quitar and n == "universo":
+                tocar("Menú", 2); ver("menu_con_cuenta"); atras()
+
+
+def youtube():
+    instalar(False)
+    for n, u in [("yt_inicio", "https://m.youtube.com/"), ("yt_video", "https://m.youtube.com/watch?v=dQw4w9WgXcQ"), ("yt_otro", "https://m.youtube.com/watch?v=kJQP7kiw5Fk")]:
+        abrir(u, 14); ver(n)
+        print(n, pagina("JSON.stringify({video: [...document.querySelectorAll('video')].map(v=>[v.currentTime, v.duration, v.paused]), anuncio: !!document.querySelector('.ad-showing,.ad-interrupting'), avisos: document.querySelectorAll('ytm-promoted-sparkles-web-renderer,ytm-companion-ad-renderer,ad-slot-renderer').length, respuesta: typeof ytInitialPlayerResponse!=='undefined' ? Object.keys(ytInitialPlayerResponse) : null})", "youtube"))
+    tocar("Menú", 2); ver("yt_menu")
+
+
+globals()[PARTE]()
+cierres("el final")
+print("\n=== " + PARTE + ": " + ("todo bien" if not fallas else "fallas: " + "; ".join(fallas)))
+sys.exit(1 if fallas else 0)
