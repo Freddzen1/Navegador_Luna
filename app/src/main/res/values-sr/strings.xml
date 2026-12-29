@@ -476,4 +476,12 @@
     <string name="setting_title_fill">Испуна</string>
     <string name="invert_color_keep_images">Задржи нормалне слике</string>
     <string name="shortcut_open_as_web_app">Отвори као веб-апликацију</string>
+    <string name="dashed_border">Испрекидана ивица</string>
+    <string name="vertical_line">Вертикална линија</string>
+    <string name="none">Ништа</string>
+    <string name="gray">Сива</string>
+    <string name="bold">Подебљано</string>
+    <string name="setting_title_translation_style">Стил блока превода</string>
+    <string name="setting_summary_translation_style">Изаберите стил за превод параграфа</string>
+    <string name="translation_language">Језик превода</string>
 </resources>

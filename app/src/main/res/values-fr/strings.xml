@@ -477,4 +477,12 @@
     <string name="setting_title_fill">Remplissage</string>
     <string name="invert_color_keep_images">Garder les images normales</string>
     <string name="shortcut_open_as_web_app">Ouvrir en tant qu\'application web</string>
+    <string name="dashed_border">Bordure en pointillés</string>
+    <string name="vertical_line">Ligne verticale</string>
+    <string name="none">Aucun</string>
+    <string name="gray">Gris</string>
+    <string name="bold">Gras</string>
+    <string name="setting_title_translation_style">Style du bloc de traduction</string>
+    <string name="setting_summary_translation_style">Choisir le style pour la traduction par paragraphe</string>
+    <string name="translation_language">Langue de traduction</string>
 </resources>

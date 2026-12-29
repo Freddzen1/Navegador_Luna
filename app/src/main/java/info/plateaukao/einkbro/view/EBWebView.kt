@@ -1,5 +1,6 @@
 package info.plateaukao.einkbro.view
 
+import info.plateaukao.einkbro.util.TranslationLanguage
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -336,6 +337,7 @@ open class EBWebView(
     private fun resetState(partial: Boolean = false) {
         errorPageUrl = null
         dualCaption = null
+        endTranslation()
 
         if (!partial) {
             isVerticalRead = false
@@ -454,6 +456,26 @@ open class EBWebView(
         private set
 
     /** Mint a per-document token for the injected blob_download_hook.js script. */
+    /** The language this page is being translated to, while it is. */
+    @Volatile
+    var translateTo: TranslationLanguage? = null
+        private set
+
+    /** Google Translate, each paragraph under its original. It can be called again: it only adds what is new. */
+    fun translateByParagraph(to: TranslationLanguage) {
+        if (translateTo != null && translateTo != to) jsBridge.forgetTranslations()
+        translateTo = to
+        jsBridge.translateByParagraph(config.translation.textStyle, jsWebInterface.beginTranslationSession())
+    }
+
+    fun translateBecauseOfSite() { webViewCallback?.translateSite(this) }
+
+    /** Another document: the permission to translate was for the one before. */
+    fun endTranslation() {
+        translateTo = null
+        if (::jsWebInterface.isInitialized) jsWebInterface.endTranslationSession()
+    }
+
     fun beginBlobDownloadSession(): String = jsWebInterface.beginBlobDownloadSession()
 
     /** Invalidate the blob download hook token on navigation. */

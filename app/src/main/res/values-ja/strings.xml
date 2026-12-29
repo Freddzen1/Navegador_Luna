@@ -474,4 +474,12 @@
     <string name="setting_title_fill">塗りつぶし</string>
     <string name="invert_color_keep_images">画像を反転しない</string>
     <string name="shortcut_open_as_web_app">ウェブアプリとして開く</string>
+    <string name="dashed_border">破線の枠</string>
+    <string name="vertical_line">縦線</string>
+    <string name="none">なし</string>
+    <string name="gray">グレー</string>
+    <string name="bold">太字</string>
+    <string name="setting_title_translation_style">翻訳テキストブロックのスタイル</string>
+    <string name="setting_summary_translation_style">段落翻訳のスタイルを選択</string>
+    <string name="translation_language">翻訳言語</string>
 </resources>

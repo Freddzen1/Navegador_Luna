@@ -467,4 +467,12 @@
     <string name="setting_title_fill">Заливка</string>
     <string name="invert_color_keep_images">Не інвертувати зображення</string>
     <string name="shortcut_open_as_web_app">Відкрити як вебзастосунок</string>
+    <string name="dashed_border">Пунктирна рамка</string>
+    <string name="vertical_line">Вертикальна лінія</string>
+    <string name="none">Немає</string>
+    <string name="gray">Сірий</string>
+    <string name="bold">Жирний</string>
+    <string name="setting_title_translation_style">Стиль блоку перекладу</string>
+    <string name="setting_summary_translation_style">Оберіть стиль для перекладу параграфів</string>
+    <string name="translation_language">Мова перекладу</string>
 </resources>

@@ -476,4 +476,12 @@
     <string name="setting_title_fill">Täyttö</string>
     <string name="invert_color_keep_images">Pidä kuvat normaaleina</string>
     <string name="shortcut_open_as_web_app">Avaa verkkosovelluksena</string>
+    <string name="dashed_border">Katkoviivareuna</string>
+    <string name="vertical_line">Pystyviiva</string>
+    <string name="none">Ei mitään</string>
+    <string name="gray">Harmaa</string>
+    <string name="bold">Lihavoitu</string>
+    <string name="setting_title_translation_style">Käännöstekstilohkon tyyli</string>
+    <string name="setting_summary_translation_style">Valitse tyyli kappalekäännökselle</string>
+    <string name="translation_language">Käännöskieli</string>
 </resources>

@@ -1,5 +1,6 @@
 package info.plateaukao.einkbro.view
 
+import info.plateaukao.einkbro.preference.TranslationTextStyle
 import android.graphics.Point
 import android.util.Base64
 import android.webkit.ValueCallback
@@ -226,6 +227,29 @@ class WebViewJsBridge(private val webView: WebView) {
         webView.evaluateJavascript(loadAssetFile("disable_reader_mode.js"), null)
     }
 
+    /**
+     * Marks every paragraph and puts its translation under it, as each one comes near the screen.
+     * [token] goes inside the script: without it the page itself can't ask for translations.
+     */
+    fun translateByParagraph(style: TranslationTextStyle, token: String) {
+        updateCssSlot(
+            CSS_SLOT_TRANSLATION,
+            when (style) {
+                TranslationTextStyle.NONE -> TRANSLATED_P_CSS_NONE
+                TranslationTextStyle.DASHED_BORDER -> TRANSLATED_P_CSS_DASHED_BORDER
+                TranslationTextStyle.VERTICAL_LINE -> TRANSLATED_P_CSS_VERTICAL_LINE
+                TranslationTextStyle.GRAY -> TRANSLATED_P_CSS_GRAY
+                TranslationTextStyle.BOLD -> TRANSLATED_P_CSS_BOLD
+            },
+        )
+        evaluateJsFile("translate_by_paragraph.js") {
+            webView.evaluateJavascript(loadAssetFile("text_node_monitor.js").replace("__EINKBRO_TL_TOKEN__", token), null)
+        }
+    }
+
+    /** Empties the translations already on the page, to ask for them in another language. */
+    fun forgetTranslations() = webView.evaluateJavascript(FORGET_TRANSLATIONS_JS, null)
+
     fun replaceWithReaderModeBody(keepExtraContent: Boolean, callback: ValueCallback<String>?) {
         webView.evaluateJavascript(
             "(function() { ${replaceWithReaderModeBodyJs(keepExtraContent)} })();",
@@ -261,6 +285,7 @@ class WebViewJsBridge(private val webView: WebView) {
 
         // The main blob recomputed by WebViewReaderHelper.updateCssStyle()
         const val CSS_SLOT_MAIN = "main"
+        const val CSS_SLOT_TRANSLATION = "translation"
         const val CSS_SLOT_READER = "reader"
         const val CSS_SLOT_READER_SETTINGS = "readerSettings"
         const val CSS_SLOT_VERTICAL = "vertical"
@@ -332,6 +357,84 @@ class WebViewJsBridge(private val webView: WebView) {
         """
 
         //endregion
+
+        //region Translation CSS
+
+        // Every rule below is scoped to `p.translated`, never a bare `.translated`.
+        // translate_by_paragraph.js also puts a "translated" class on <body> as a state
+        // flag meaning "this page is set up for translation" — unrelated to the
+        // per-placeholder class. A bare `.translated` selector matched that flag, so the
+        // moment translation started the whole page picked up display:inline-block,
+        // padding, a forced line-height and max-width:100vw: the body grew 10px wider than
+        // the viewport and the content visibly shifted/rescaled.
+        //
+        // Padding is vertical-only for the same reason. These blocks are content-box, so
+        // any horizontal padding adds to `max-width: 100vw` and pushes a full-width
+        // translation past the viewport edge, making the page horizontally scrollable.
+        // Translated placeholders are always <p> (injectTranslateTag creates them), so
+        // the `p` prefix costs nothing and keeps the flag unstyled.
+        private const val TRANSLATED_P_CSS_NONE = """
+            .to-translate + p:not(.translated) {
+                display: none;
+            }
+            p.translated {
+                padding: 5px 0; display: inline-block; line-height: 1.5; max-width: 100vw;
+            }
+        """
+
+        private const val TRANSLATED_P_CSS_GRAY = """
+            .to-translate + p:not(.translated) {
+                display: none;
+            }
+            p.translated {
+                color: gray; padding: 5px 0; display: inline-block; max-width: 100vw; line-height: 1.5;
+            }
+        """
+
+        private const val TRANSLATED_P_CSS_BOLD = """
+            .to-translate + p:not(.translated) {
+                display: none;
+            }
+            p.translated {
+                font-weight: bold; padding: 5px 0; display: inline-block; max-width: 100vw; line-height: 1.5;
+            }
+        """
+
+        // The dashed border is the point of this style, so it keeps a horizontal inset —
+        // but as border-box, so the border and padding fit inside max-width instead of
+        // adding to it.
+        private const val TRANSLATED_P_CSS_DASHED_BORDER = """
+            .to-translate + p:not(.translated) {
+                display: none;
+            }
+            p.translated {
+                box-sizing: border-box; border: 1px dashed lightgray; padding: 5px; display: inline-block; position: relative; max-width: 100vw; line-height: 1.5;
+            }
+        """
+
+        // margin-left leaves room for the ::before bar, so max-width has to leave room for
+        // the margin too or a full-width translation overflows by exactly that 7px.
+        private const val TRANSLATED_P_CSS_VERTICAL_LINE = """
+            .to-translate + p:not(.translated) {
+                display: none;
+            }
+            p.translated {
+                padding: 2px 0; margin-left: 7px; display: inline-block; position: relative; max-width: calc(100vw - 7px); line-height: 1.5;
+            }
+            p.translated::before {
+                content: ''; display: inline-block; width: 2px; height: 90%; background-color: black; position: absolute; left: -7px;
+            }
+        """
+
+        //endregion
+
+        private const val FORGET_TRANSLATIONS_JS = """
+            (function() {
+                if (window._translateObserver) window._translateObserver.disconnect();
+                ['Observer', 'ObservedNodes', 'Requested', 'RetryQueue', 'TextCache'].forEach(function(name) { window['_translate' + name] = null; });
+                document.querySelectorAll('.to-translate + p.translated').forEach(function(p) { p.textContent = ''; p.classList.remove('translated'); });
+            })()
+        """
 
         //region CSS Constants
 

@@ -1,5 +1,6 @@
 package info.plateaukao.einkbro.util
 
+import java.util.Locale
 
 enum class TranslationLanguage(val value: String, val language: String) {
     ZH_TW("zh-TW", "Chinese (Traditional)"),
@@ -120,7 +121,21 @@ enum class TranslationLanguage(val value: String, val language: String) {
             }
             return ZH_TW
         }
+
+        /** The phone's language, or English if it isn't one that can be translated to. */
+        fun ofPhone(): TranslationLanguage = Locale.getDefault().let { phone ->
+            entries.firstOrNull { it.value.equals(phone.toLanguageTag(), true) } ?: entries.firstOrNull { it.isSameAs(phone.language) } ?: EN
+        }
     }
 
     val languageCode get() = if (value == "zh-TW") "zh-Hant" else if (value == "zh-CN") "zh-Hans" else value
+
+    /** [tag] is how a page or Google writes a language: "es", "es-EC", "pt_BR". */
+    fun isSameAs(tag: String): Boolean = tag.isNotBlank() && tag.substringBefore('-').substringBefore('_').equals(value.substringBefore('-'), true)
+
+    /** Its name in the phone's language. */
+    fun displayName(): String = Locale.forLanguageTag(value).displayName.replaceFirstChar { it.uppercase() }
+
+    /** «español», for Luna Web's own messages. */
+    fun enEspanol(): String = Locale.forLanguageTag(value).getDisplayName(Locale("es")).lowercase()
 }

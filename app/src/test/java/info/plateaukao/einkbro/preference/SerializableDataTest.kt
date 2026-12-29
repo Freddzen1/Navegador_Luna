@@ -23,7 +23,7 @@ class SerializableDataTest {
         val rule = lenientJson.decodeFromString<DomainConfigurationData>(
             """{"domain":"example.com","shouldTranslateSite":true,"translationMode":"GEMINI_IN_PLACE","fontSize":120}"""
         )
-        assertEquals(DomainConfigurationData("example.com", fontSize = 120), rule)
+        assertEquals(DomainConfigurationData("example.com", shouldTranslateSite = true, fontSize = 120), rule)
     }
 
     // ── SplitSearchItemInfo (kotlinx.serialization) ──────────────────────────

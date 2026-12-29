@@ -201,6 +201,7 @@ private fun overrideSummary(rule: DomainConfigurationData): String {
         if (rule.enableAdBlock != null) add(stringResource(R.string.setting_title_adblock))
         if (rule.enableCookies != null) add(stringResource(R.string.setting_title_cookie))
         if (rule.enableImages != null) add(stringResource(R.string.setting_title_images))
+        if (rule.shouldTranslateSite != null) add(stringResource(R.string.action_category_translation))
         if (!rule.customCss.isNullOrBlank()) {
             add(scriptPart(R.string.site_custom_css, rule.customCssEnabled))
         }

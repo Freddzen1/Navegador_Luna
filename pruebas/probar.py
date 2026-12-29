@@ -327,25 +327,25 @@ def enlaces():
         if any("google." in t and "/goto" in t for t in textos()): fallas.append("no averiguó a dónde lleva el enlace de Google")
         atras()
     wiki = "https://es.m.wikipedia.org/wiki/Vultur_gryphus"; ave = "a[href$='/wiki/Cathartidae'], p a[href*='/wiki/']:not([href*=':'])"
-    abrir(wiki); apretar_enlace(ave, "wikipedia"); ver("enlace", "wikipedia.org/wiki/", "Guardar para después", "Descargar", "Seleccionar su texto", "Abrir en otra app")
+    abrir(wiki); apretar_enlace(ave, "Vultur"); ver("enlace", "wikipedia.org/wiki/", "Guardar para después", "Descargar", "Seleccionar su texto", "Abrir en otra app")
     tocar("De fondo", 1.2); ver("enlace_de_fondo", "Se abrió de fondo", "Ver"); time.sleep(4)
-    apretar_enlace(ave, "wikipedia"); tocar("Vista previa", 7); ver("enlace_vista_previa", "Abrir en otra pestaña", "Cerrar"); tocar("Cerrar", 2)
-    apretar_enlace(ave, "wikipedia"); tocar("Que Luna te la resuma", 4); foto("enlace_luna_lee"); time.sleep(18); ver("enlace_luna", "Punto 1", "Resúmeme"); atras(); barra()
+    apretar_enlace(ave, "Vultur"); tocar("Vista previa", 7); ver("enlace_vista_previa", "Abrir en otra pestaña", "Cerrar"); tocar("Cerrar", 2)
+    apretar_enlace(ave, "Vultur"); tocar("Que Luna te la resuma", 4); foto("enlace_luna_lee"); time.sleep(18); ver("enlace_luna", "Punto 1", "Resúmeme"); atras(); barra()
     boton_de_luna(4); ver("enlace_luna_despues", "Leyendo esta página"); atras()
     if any("Punto 1" in t for t in textos()): fallas.append("la charla del enlace se quedó en la pestaña")
-    apretar_enlace(ave, "wikipedia"); tocar("Guardar para después", 2)
+    apretar_enlace(ave, "Vultur"); tocar("Guardar para después", 2)
     if espera_a("Guardada para después", 40): tocar("Ver", 2, obligado=False); ver("enlace_guardado"); atras()
-    apretar_enlace(ave, "wikipedia"); tocar("Compartir", 4); ver("enlace_compartir"); atras()
-    apretar_enlace(ave, "wikipedia"); tocar("Copiar su dirección", 2); foto("enlace_copiado")
-    apretar_enlace(ave, "wikipedia"); tocar("Seleccionar su texto", 2.5); ver("enlace_texto"); atras()
-    apretar_enlace(ave, "wikipedia"); tocar("Abrir en otra app", 3); ver("enlace_afuera"); atras()
-    if not any("Menú" in t for t in textos()): atras()
-    apretar_enlace(ave, "wikipedia"); tocar("Incógnito", 7); ver("enlace_incognito", "wikipedia")
+    apretar_enlace(ave, "Vultur"); tocar("Compartir", 4); ver("enlace_compartir"); atras()
+    apretar_enlace(ave, "Vultur"); tocar("Copiar su dirección", 2); foto("enlace_copiado")
+    apretar_enlace(ave, "Vultur"); tocar("Seleccionar su texto", 2.5); ver("enlace_texto"); atras()
+    apretar_enlace(ave, "Vultur"); tocar("Abrir en otra app", 3); ver("enlace_afuera"); atras()
+    if P not in sh("dumpsys activity activities | grep -E 'topResumedActivity|mResumedActivity'"): atras()
+    apretar_enlace(ave, "Vultur"); tocar("Incógnito", 7); ver("enlace_incognito", "wikipedia")
     abrir(sitio.CASA + "/", 5); apretar_enlace("#correo", "localhost"); ver("enlace_correo", "Copiar su dirección", "club@example.org")
     if any("Que Luna te la resuma" in t for t in textos()): fallas.append("ofrece resumir un correo")
     atras(); apretar_enlace("#guia", "localhost"); tocar("Descargar", 5); ver("enlace_descargar", "¿Descargar este archivo?", "guia-aves-del-paramo", "180 kB"); tocar("Ahora no", 1.5)
     apretar_enlace("#condor", "localhost"); tocar("Otra pestaña", 5); ver("enlace_otra_pestana", "localhost"); print("abierta:", pagina("location.href", "condor"))
-    sh("cmd uimode night no"); time.sleep(3); abrir(wiki); apretar_enlace(ave, "wikipedia"); foto("enlace_claro")
+    sh("cmd uimode night no"); time.sleep(3); abrir(wiki); apretar_enlace(ave, "Vultur"); foto("enlace_claro")
 
 
 def descargas():
@@ -386,15 +386,22 @@ def descargas():
 
 
 def traducir():
-    """Luna traduce la página y el pedazo elegido, sin nadie más."""
-    instalar(); con_sitio(); abrir(sitio.CASA + "/condor", 6); foto("ingles")
-    del_menu("Traducir", 3); time.sleep(16); ver("traducir_pagina", "Tradúceme esta página", "una de las aves voladoras más grandes", "cada nido cuenta"); atras()
-    r = json.loads(pagina("(() => { const b = document.querySelector('#uno').getClientRects()[0]; return JSON.stringify([b.left + 110, b.top + 14]) })()", "condor"))
-    x, y = int(r[0] * PUNTO), int(r[1] * PUNTO) + ARRIBA; sh(f"input swipe {x} {y} {x} {y} 1000"); time.sleep(2.5); ver("traducir_elegido"); print("elegido:", pagina("getSelection().toString()", "condor"))
-    if not tocar("Traducir", 4, obligado=False): tocar("Más opciones", 2, obligado=False); ver("traducir_mas"); tocar("Traducir", 4)
-    time.sleep(6); ver("traducir_trozo", "Tradúceme esto", "[en español]"); atras()
-    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); del_menu("Traducir", 3); time.sleep(1); foto("traduciendo"); espera_a("Todavía falta", 240); ver("traducir_largo")
-    campo(); sh("input text sigue"); time.sleep(1); tocar("Enviar", 8); ver("traducir_sigue"); tocar("Parar", 2, obligado=False); ver("traducir_parada")
+    """El traductor de Google en la página y en el texto elegido, y Luna si se lo piden en su panel."""
+    cuantas = """JSON.stringify({ traducidos: document.querySelectorAll('p.translated').length, dicen: [...document.querySelectorAll('p.translated')].map(p => p.textContent).filter(t => t.length > 60).slice(0, 3) })"""
+    instalar(); con_sitio(); abrir("https://en.m.wikipedia.org/wiki/Andean_condor", 10); foto("ingles")
+    del_menu("Traducir", 1.5); ver("traducir_aviso", "Traduciendo al español", "Cambiar"); time.sleep(9); foto("traducir_pagina")
+    d = str(pagina(cuantas, "Andean_condor")); print("traducción:", d)
+    if " de " not in d or '"traducidos":0' in d: fallas.append("no tradujo la página")
+    sh("input swipe 540 1700 540 500 300"); time.sleep(6); foto("traducir_pagina_abajo"); print("más abajo:", pagina("document.querySelectorAll('p.translated').length", "Andean_condor"))
+    barra(); del_menu("Traducir", 1.5); tocar("Cambiar", 2.5); ver("traducir_idioma", "Alemán"); tocar("Francés", 9, obligado=False) or (sh("input swipe 540 1600 540 900 300"), time.sleep(1), tocar("Francés", 9))
+    d = str(pagina(cuantas, "Andean_condor")); print("en francés:", d); foto("traducir_frances")
+    if " les " not in d and " des " not in d: fallas.append("no cambió de idioma")
+    abrir(sitio.CASA + "/condor", 6); r = json.loads(pagina("(() => { const b = document.querySelector('#uno').getClientRects()[0]; return JSON.stringify([b.left + 110, b.top + 14]) })()", "condor"))
+    x, y = int(r[0] * PUNTO), int(r[1] * PUNTO) + ARRIBA; sh(f"input swipe {x} {y} {x} {y} 1000"); time.sleep(2.5); ver("traducir_menu", "Traducir"); tocar("Seleccionar párrafo", 2, obligado=False); tocar("Traducir", 6); ver("traducir_elegido")
+    if not any("cóndor" in x.lower() or "condor des andes" in x.lower() for x in textos()): fallas.append("no tradujo el texto elegido")
+    atras(); atras(1); abrir(sitio.CASA + "/condor", 5); boton_de_luna(4); campo(); sh("input text 'traduceme%sesta%spagina'"); time.sleep(1); tocar("Enviar", 14); ver("traducir_luna", "una de las aves voladoras más grandes", "cada nido cuenta."); atras()
+    abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); boton_de_luna(4); campo(); sh("input text traduce"); time.sleep(1); tocar("Enviar", 3); espera_a("Todavía falta", 240)
+    campo(); sh("input text sigue"); time.sleep(1); tocar("Enviar", 8); tocar("Parar", 2, obligado=False); ver("traducir_luna_parada")
 
 
 def base(quien):
@@ -432,7 +439,7 @@ def actualizar():
     despues = base("después"); despues["pestañas"] = pestanas(); print("pestañas después:", despues["pestañas"])
     for k, v in antes.items():
         if k in ("version", "tablas", "ajustes", "otras bases"): continue
-        if k in ("chat_gpt_query", "translation_cache", "video_transcripts", "chat_sessions"):
+        if k in ("chat_gpt_query", "video_transcripts", "chat_sessions"):
             if k in despues["tablas"]: fallas.append(f"sigue la tabla {k}")
         elif int(despues.get(k, 0)) < int(v): fallas.append(f"{k}: había {v} y quedan {despues.get(k)}")
     if despues["version"] != ["15"]: fallas.append(f"la base quedó en la versión {despues['version']}")

@@ -1,5 +1,7 @@
 package info.plateaukao.einkbro.activity
 
+import info.plateaukao.einkbro.viewmodel.TranslationViewModel
+import info.plateaukao.einkbro.activity.delegates.TranslationDelegate
 import android.annotation.SuppressLint
 import android.app.DownloadManager.ACTION_DOWNLOAD_COMPLETE
 import android.app.PictureInPictureParams
@@ -135,6 +137,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     private val albumViewModel: AlbumViewModel by viewModels()
     private val bookmarkViewModel: BookmarkViewModel by viewModels { BookmarkViewModelFactory(bookmarkManager) }
     private val actionModeMenuViewModel: ActionModeMenuViewModel by koinViewModel()
+    private val translationViewModel: TranslationViewModel by koinViewModel()
 
     // Controllers
     private lateinit var twoPaneController: TwoPaneController
@@ -262,6 +265,17 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             bookmarkManager = bookmarkManager,
             getFocusedWebView = { getFocusedWebView() },
             toggleSplitScreen = { url -> toggleSplitScreen(url) },
+            translateSelection = { translationDelegate.translateSelection() },
+        )
+    }
+
+    private val translationDelegate: TranslationDelegate by lazy {
+        TranslationDelegate(
+            activity = this,
+            config = config,
+            state = browserState,
+            translationViewModel = translationViewModel,
+            actionModeMenuViewModel = actionModeMenuViewModel,
         )
     }
 
@@ -486,7 +500,8 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun sendLeftKey() { ebWebView.dispatchKeyEvent(KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_DPAD_LEFT)) }
     override fun sendRightKey() { ebWebView.dispatchKeyEvent(KeyEvent(ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT)) }
 
-    override fun showTranslation() { browserState.cara?.traducir() }
+    override fun showTranslation() = translationDelegate.translatePage(getFocusedWebView(), asked = true)
+    override fun translateSite(webView: EBWebView) = translationDelegate.translatePage(webView, asked = false)
 
     override fun toggleTouchPagination() = toggleTouchTurnPageFeature()
     override fun toggleTextSearch() { remoteConnViewModel.toggleTextSearch() }

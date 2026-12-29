@@ -1,5 +1,6 @@
 package info.plateaukao.einkbro.setting.screens
 
+import info.plateaukao.einkbro.preference.TranslationTextStyle
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.activity.SettingRoute.UserAgent
 import info.plateaukao.einkbro.preference.HighlightStyle
@@ -23,6 +24,13 @@ fun buildMiscSettingItems(deps: SettingScreenDeps): List<SettingItemInterface> {
             config = config.display::highlightStyle,
             options = HighlightStyle.entries
                 .map { it.stringResId },
+        ),
+        ListSettingWithEnumItem(
+            R.string.setting_title_translation_style,
+            0,
+            R.string.setting_summary_translation_style,
+            config = config.translation::textStyle,
+            options = TranslationTextStyle.entries.map { it.stringResId },
         ),
         NavigateSettingItem(
             R.string.setting_title_userAgent,

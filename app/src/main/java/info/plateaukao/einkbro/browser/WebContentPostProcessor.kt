@@ -70,6 +70,12 @@ class WebContentPostProcessor : KoinComponent {
             ebWebView.evaluateJsFile("fix_scrolling.js", withPrefix = false)
         }
 
+        // Sites set to be always translated. This fires several times while a page settles, and
+        // translate_by_paragraph.js is incremental: each time it only picks up what is new.
+        if (configManager.domain.shouldTranslateSite(url) && ebWebView.progress >= 100) {
+            ebWebView.translateBecauseOfSite()
+        }
+
         // DNS prefetch for links on the page; the re-fires of onPageFinished
         // would re-query every link and append duplicate <link> elements
         ebWebView.oncePerDocument("dns_prefetch") {

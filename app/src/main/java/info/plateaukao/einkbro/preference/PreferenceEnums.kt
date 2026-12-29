@@ -249,3 +249,14 @@ fun UiFill.isPattern(): Boolean = when (this) {
 // level scales them)
 const val GRADIENT_START_FRACTION = 0.02f
 const val GRADIENT_END_FRACTION = 0.28f
+
+// Persisted by ordinal; only append new entries.
+enum class TranslationTextStyle(
+    val stringResId: Int,
+) {
+    NONE(R.string.none),
+    DASHED_BORDER(R.string.dashed_border),
+    VERTICAL_LINE(R.string.vertical_line),
+    GRAY(R.string.gray),
+    BOLD(R.string.bold),
+}

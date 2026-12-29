@@ -2,6 +2,7 @@
 
 package info.plateaukao.einkbro
 
+import info.plateaukao.einkbro.viewmodel.TranslationViewModel
 import android.app.Application
 import android.content.SharedPreferences
 import android.preference.PreferenceManager
@@ -76,6 +77,7 @@ class EinkBroApplication : Application() {
         single { SearchSuggestionViewModel() }
         viewModel { TtsViewModel(get(), get(), get()) }
         viewModel { ActionModeMenuViewModel(get()) }
+        viewModel { TranslationViewModel(get()) }
         viewModel { ExternalSearchViewModel(get()) }
         viewModel { RemoteConnViewModel(get()) }
         viewModel { InstapaperViewModel(get()) }

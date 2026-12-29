@@ -467,4 +467,12 @@
     <string name="setting_title_fill">Preenchimento</string>
     <string name="invert_color_keep_images">Manter imagens normais</string>
     <string name="shortcut_open_as_web_app">Abrir como aplicativo da web</string>
+    <string name="dashed_border">Borda tracejada</string>
+    <string name="vertical_line">Linha vertical</string>
+    <string name="none">Nenhum</string>
+    <string name="gray">Cinzento</string>
+    <string name="bold">Negrito</string>
+    <string name="setting_title_translation_style">Estilo do bloco de texto traduzido</string>
+    <string name="setting_summary_translation_style">Escolha o estilo que prefere para a tradução de parágrafos</string>
+    <string name="translation_language">Idioma de tradução</string>
 </resources>

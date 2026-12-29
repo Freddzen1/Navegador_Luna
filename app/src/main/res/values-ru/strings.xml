@@ -532,4 +532,12 @@
     <string name="setting_title_fill">Заливка</string>
     <string name="invert_color_keep_images">Не инвертировать изображения</string>
     <string name="shortcut_open_as_web_app">Открыть как веб-приложение</string>
+    <string name="dashed_border">Пунктирная рамка</string>
+    <string name="vertical_line">Vertical line</string>
+    <string name="none">Нет</string>
+    <string name="gray">Gray</string>
+    <string name="bold">Bold</string>
+    <string name="setting_title_translation_style">Translation text block style</string>
+    <string name="setting_summary_translation_style">Choose the style you like for paragraph translation</string>
+    <string name="translation_language">Язык перевода</string>
 </resources>

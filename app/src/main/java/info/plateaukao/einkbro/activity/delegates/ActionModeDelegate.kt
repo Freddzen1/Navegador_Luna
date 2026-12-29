@@ -44,6 +44,7 @@ class ActionModeDelegate(
     private val bookmarkManager: BookmarkManager,
     private val getFocusedWebView: () -> EBWebView,
     private val toggleSplitScreen: (url: String?) -> Unit,
+    private val translateSelection: () -> Unit,
 ) {
     private var actionModeView: View? = null
 
@@ -62,8 +63,7 @@ class ActionModeDelegate(
                     }
 
                     Translate -> {
-                        // Luna does it, in her panel.
-                        browserState.cara?.traducir(actionModeMenuViewModel.selectedText.value.replace("\\n", "\n"))
+                        translateSelection()
                         getFocusedWebView().removeTextSelection()
                         actionModeMenuViewModel.finish()
                     }
@@ -204,7 +204,7 @@ class ActionModeDelegate(
     }
 
     private fun showActionModeView(clearSelectionAction: () -> Unit) {
-        actionModeMenuViewModel.updateMenuInfos(activity, withLuna = browserState.cara != null)
+        actionModeMenuViewModel.updateMenuInfos(activity)
         if (actionModeView == null) {
             actionModeView = ComposeView(activity).apply {
                 id = View.generateViewId()

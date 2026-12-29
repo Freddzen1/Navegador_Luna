@@ -469,4 +469,12 @@ Dies zu deaktivieren ist sicherer, schneller und spart Datenvolumen. Manche Inha
     <string name="setting_title_fill">Füllung</string>
     <string name="invert_color_keep_images">Bilder nicht invertieren</string>
     <string name="shortcut_open_as_web_app">Als Web-App öffnen</string>
+    <string name="dashed_border">Gestrichelter Rahmen</string>
+    <string name="vertical_line">Vertikale Linie</string>
+    <string name="none">Keine</string>
+    <string name="gray">Grau</string>
+    <string name="bold">Fett</string>
+    <string name="setting_title_translation_style">Übersetzungstextblock-Stil</string>
+    <string name="setting_summary_translation_style">Stil für die Absatzübersetzung wählen</string>
+    <string name="translation_language">Übersetzungssprache</string>
 </resources>

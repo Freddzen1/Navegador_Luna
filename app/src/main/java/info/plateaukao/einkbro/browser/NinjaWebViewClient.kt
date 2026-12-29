@@ -244,6 +244,7 @@ class EBWebViewClient(
                 // Invalidate the previous document's GM capability tokens; the new
                 // document's injections below mint fresh ones.
                 ebWebView.userScriptBridge?.clearTokens()
+                ebWebView.endTranslation()
                 ebWebView.endBlobDownloadSession()
                 ebWebView.resetPageUserInteraction()
                 lastUserScriptUrl = u

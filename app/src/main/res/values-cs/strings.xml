@@ -472,4 +472,12 @@
     <string name="setting_title_fill">Výplň</string>
     <string name="invert_color_keep_images">Ponechat obrázky normální</string>
     <string name="shortcut_open_as_web_app">Otevřít jako webovou aplikaci</string>
+    <string name="dashed_border">Čárkovaný rámeček</string>
+    <string name="vertical_line">Svislá čára</string>
+    <string name="none">Žádný</string>
+    <string name="gray">Šedá</string>
+    <string name="bold">Tučné</string>
+    <string name="setting_title_translation_style">Styl bloku překladu</string>
+    <string name="setting_summary_translation_style">Vyberte styl zobrazení překladu odstavců</string>
+    <string name="translation_language">Jazyk překladu</string>
 </resources>

@@ -1,5 +1,7 @@
 package info.plateaukao.einkbro.view.dialog.compose
 
+import info.plateaukao.einkbro.view.compose.icons.twotone.Translate
+import info.plateaukao.einkbro.view.compose.icons.outlined.Translate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.drawBehind
@@ -202,6 +204,7 @@ fun SiteSettingsContent(
     val hintJavascript = hintFor { it.enableJavascript }
     val hintAdBlock = hintFor { it.enableAdBlock }
     val hintCookies = hintFor { it.enableCookies }
+    val hintTranslateSite = hintFor { it.shouldTranslateSite }
     val hintImages = hintFor { it.enableImages }
     val hintPageReservedOffset = hintFor { it.pageReservedOffset?.takeIf { value -> value.isNotBlank() } }
 
@@ -222,6 +225,7 @@ fun SiteSettingsContent(
     var pageReservedOffset by remember(selectedKey) { mutableStateOf(rule.pageReservedOffset) }
     var customCss by remember(selectedKey) { mutableStateOf(rule.customCss.orEmpty()) }
     var customCssEnabled by remember(selectedKey) { mutableStateOf(rule.customCssEnabled) }
+    var translateSite by remember(selectedKey) { mutableStateOf(rule.shouldTranslateSite) }
     var postLoadJs by remember(selectedKey) { mutableStateOf(rule.postLoadJavascript.orEmpty()) }
     var postLoadJsEnabled by remember(selectedKey) { mutableStateOf(rule.postLoadJavascriptEnabled) }
 
@@ -240,6 +244,7 @@ fun SiteSettingsContent(
         enableAdBlock = adBlock,
         enableCookies = cookies,
         enableImages = images,
+        shouldTranslateSite = translateSite,
         pageReservedOffset = pageReservedOffset?.ifBlank { null },
         customCss = customCss.ifBlank { null },
         postLoadJavascript = postLoadJs.ifBlank { null },
@@ -264,6 +269,7 @@ fun SiteSettingsContent(
     val fbAdBlock = inherited.enableAdBlock ?: globalAdBlock
     val fbCookies = inherited.enableCookies ?: globalCookies
     val fbImages = inherited.enableImages ?: globalImages
+    val fbTranslateSite = inherited.shouldTranslateSite ?: false
     val fbPageReservedOffset = inherited.pageReservedOffset ?: globalPageReservedOffset
 
     Column(
@@ -468,6 +474,20 @@ fun SiteSettingsContent(
                 onValueChange = { images = it },
             )
 
+            SectionHeader(stringResource(R.string.action_category_translation))
+
+            // Google Translate by itself, every time a page of this site opens
+            NullableBooleanRow(
+                label = stringResource(R.string.action_category_translation),
+                value = translateSite,
+                globalValue = fbTranslateSite,
+                defaultOnActivate = true,
+                onIcon = Icons.TwoTone.Translate,
+                offIcon = Icons.Outlined.Translate,
+                fallbackHint = hintTranslateSite,
+                onValueChange = { translateSite = it },
+            )
+
             SectionHeader(stringResource(R.string.setting_section_advanced))
 
             val cssLabel = stringResource(R.string.site_custom_css)
@@ -529,7 +549,7 @@ fun SiteSettingsContent(
                         fontSize = null; fontType = null; boldFont = null; blackFont = null
                         fontBoldness = null; desktopMode = null; viewportWidth = null; javascript = null
                         adBlock = null; cookies = null
-                        whiteBackground = null; invertColor = null
+                        whiteBackground = null; invertColor = null; translateSite = null
                         pageReservedOffset = null
                         customCss = ""; postLoadJs = ""
                         customCssEnabled = true; postLoadJsEnabled = true

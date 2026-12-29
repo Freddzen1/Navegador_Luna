@@ -476,4 +476,12 @@
     <string name="setting_title_fill">Vulling</string>
     <string name="invert_color_keep_images">Afbeeldingen normaal houden</string>
     <string name="shortcut_open_as_web_app">Openen als webapp</string>
+    <string name="dashed_border">Stippelrand</string>
+    <string name="vertical_line">Verticale lijn</string>
+    <string name="none">Geen</string>
+    <string name="gray">Grijs</string>
+    <string name="bold">Vet</string>
+    <string name="setting_title_translation_style">Vertaaltekstblok-stijl</string>
+    <string name="setting_summary_translation_style">Kies de stijl die je wilt voor alineavertaling</string>
+    <string name="translation_language">Vertaaltaal</string>
 </resources>

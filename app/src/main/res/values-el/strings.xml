@@ -476,4 +476,12 @@
     <string name="setting_title_fill">Γέμισμα</string>
     <string name="invert_color_keep_images">Διατήρηση κανονικών εικόνων</string>
     <string name="shortcut_open_as_web_app">Άνοιγμα ως εφαρμογή ιστού</string>
+    <string name="dashed_border">Διακεκομμένο περίγραμμα</string>
+    <string name="vertical_line">Κάθετη γραμμή</string>
+    <string name="none">Κανένα</string>
+    <string name="gray">Γκρι</string>
+    <string name="bold">Έντονα</string>
+    <string name="setting_title_translation_style">Στυλ μπλοκ κειμένου μετάφρασης</string>
+    <string name="setting_summary_translation_style">Επιλέξτε το στυλ που προτιμάτε για μετάφραση παραγράφων</string>
+    <string name="translation_language">Γλώσσα Μετάφρασης</string>
 </resources>

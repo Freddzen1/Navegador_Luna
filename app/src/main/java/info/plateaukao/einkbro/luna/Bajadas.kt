@@ -14,6 +14,7 @@ import android.os.StatFs
 import android.provider.MediaStore
 import android.util.Size
 import android.webkit.MimeTypeMap
+import androidx.annotation.RequiresApi
 import androidx.core.content.FileProvider
 import info.plateaukao.einkbro.luna.ui.Clase
 import org.json.JSONArray
@@ -181,6 +182,8 @@ object Bajadas {
         val uri = f.uri ?: return false
         val limpio = nombre.replace(Regex("[/\\\\\\x00-\\x1f]"), "_").trim()
         if (limpio == f.nombre) return true
+        // En Android 10 lo que bajó Android no se puede renombrar: se guarda otra vez con el nombre nuevo.
+        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.Q && esDeAndroid(uri)) return guardarComo(context, f, uri, limpio)
         val nueva = runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !esDeAndroid(uri) && uri.scheme == "content") {
                 val r = context.contentResolver
@@ -195,6 +198,24 @@ object Bajadas {
         val suya = notas.firstOrNull { if (f.deAndroid) it.dm == f.id else -it.hora == f.id }
         val cambiada = Nota(suya?.dm ?: f.id, nueva.toString(), limpio, f.tipo, f.url, f.pagina.orEmpty(), suya?.hora ?: f.hora)
         guardar(context, notas.filter { it !== suya } + cambiada)
+        return true
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun guardarComo(context: Context, f: Ficha, uri: Uri, nombre: String): Boolean {
+        val r = context.contentResolver
+        val nueva = r.insert(
+            MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY),
+            ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, nombre)
+                put(MediaStore.MediaColumns.MIME_TYPE, f.tipo)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+            },
+        ) ?: return false
+        val copiado = runCatching { r.openInputStream(uri)!!.use { de -> r.openOutputStream(nueva)!!.use { a -> de.copyTo(a) } } }.getOrDefault(-1L)
+        if (copiado < 0 || copiado < f.peso) { r.delete(nueva, null, null); return false }
+        runCatching { android(context).remove(f.id) }
+        guardar(context, notas(context).filter { it.dm != f.id } + Nota(-1, nueva.toString(), nombre, f.tipo, f.url, f.pagina.orEmpty(), f.hora))
         return true
     }
 

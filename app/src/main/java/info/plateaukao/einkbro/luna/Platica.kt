@@ -9,6 +9,7 @@ import info.plateaukao.einkbro.luna.ui.Mensaje
 import info.plateaukao.einkbro.luna.ui.sitioDe
 import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.view.EBWebView
+import java.text.Normalizer
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -45,19 +46,20 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
     fun enviar(texto: String, vista: EBWebView?) {
         if (ocupada || texto.isBlank()) return
         mensajes = mensajes + Mensaje(false, texto) + Mensaje(true, "", escribiendo = true)
-        if (porTraducir.isNotEmpty() && SIGUE.matches(texto.trim())) trabajo = scope.launch { traducirTanda() }
-        else { porTraducir = emptyList(); tanda = emptyList(); responder(vista) }
+        val traducirA = if (vista != null && aparte == null) pideTraducir(texto) else null
+        when {
+            porTraducir.isNotEmpty() && SIGUE.matches(texto.trim()) -> trabajo = scope.launch { traducirTanda() }
+            vista != null && traducirA != null -> traducir(vista, traducirA)
+            else -> { porTraducir = emptyList(); tanda = emptyList(); responder(vista) }
+        }
     }
 
-    /** Traduce la página de [vista], o solo [trozo] si se eligió un pedazo. Va por partes, para que no se salte nada. */
-    fun traducir(vista: EBWebView?, trozo: String? = null) {
-        if (ocupada) return
-        val pedido = if (trozo == null) "Tradúceme esta página" else "Tradúceme esto: «${trozo.trim().let { if (it.length > 400) it.take(400) + "…" else it }}»"
-        mensajes = mensajes + Mensaje(false, pedido) + Mensaje(true, "", escribiendo = true)
+    /** Traduce toda la página, si se lo piden. Va por partes, para que no se salte nada. */
+    private fun traducir(vista: EBWebView, a: String) {
         trabajo = scope.launch {
-            if (trozo == null && vista != null) leer(vista)
-            porTraducir = enPartes(trozo ?: textoLeido, ((puente.contexto - 500) / 2 * 5 / 2).coerceIn(700, 2_400))
-            idioma = if (enEspanol(porTraducir.take(3).joinToString(" "))) "inglés" else "español"
+            leer(vista)
+            porTraducir = enPartes(textoLeido, ((puente.contexto - 500) / 2 * 5 / 2).coerceIn(700, 2_400))
+            idioma = a.ifEmpty { if (enEspanol(porTraducir.take(3).joinToString(" "))) "inglés" else "español" }
             if (porTraducir.isEmpty()) ultimo { copy(texto = "Aquí casi no hay texto que pueda traducir.", escribiendo = false) }
             else traducirTanda()
         }
@@ -221,6 +223,22 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
         private const val PARTES = 6
         private val SIGUE = Regex("(sí|si|sip|dale|ya|ok)?[ ,.]*(sigue|continúa|continua|dale|más|mas)?[ ,.!]*", RegexOption.IGNORE_CASE)
         private val DE_ESPANOL = setOf("de", "la", "que", "el", "en", "y", "los", "del", "las", "un", "una", "por", "con", "para", "es", "se", "al", "lo", "como", "su", "más", "no")
+
+        private val IDIOMAS = listOf("español", "inglés", "francés", "portugués", "italiano", "alemán", "japonés", "chino", "coreano", "ruso", "kichwa").associateBy(::sinTildes)
+        private val DE_PEDIR = (
+            "luna oye porfa por favor me puedes podrias quiero que ahora si sip ya esta la esa toda todo pagina web sitio articulo texto " +
+                "esto el lo dice completa completo entera entero aqui a al en y"
+            ).split(' ').toSet()
+
+        private fun sinTildes(t: String) = Normalizer.normalize(t.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+        /** «Luna, tradúceme esta página al inglés»: el idioma que quiere, vacío si no dijo cuál, y nulo si pide otra cosa. */
+        fun pideTraducir(t: String): String? {
+            val palabras = sinTildes(t).split(Regex("[^a-z]+")).filter { it.isNotEmpty() && !it.matches(Regex("(j[aei])+j?")) }
+            val otras = palabras.filterNot { it.startsWith("traduc") || it.startsWith("traduzc") }
+            if (otras.size == palabras.size || otras.any { it !in DE_PEDIR && it !in IDIOMAS }) return null
+            return otras.firstNotNullOfOrNull { IDIOMAS[it] }.orEmpty()
+        }
 
         /** El español se reconoce por sus palabritas. En portugués salen menos de la mitad. */
         fun enEspanol(t: String): Boolean {

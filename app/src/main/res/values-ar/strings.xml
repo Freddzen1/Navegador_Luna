@@ -476,4 +476,12 @@
     <string name="setting_title_fill">التعبئة</string>
     <string name="invert_color_keep_images">إبقاء الصور بألوانها الأصلية</string>
     <string name="shortcut_open_as_web_app">الفتح كتطبيق ويب</string>
+    <string name="dashed_border">حدود متقطعة</string>
+    <string name="vertical_line">خط رأسي</string>
+    <string name="none">لا شيء</string>
+    <string name="gray">رمادي</string>
+    <string name="bold">عريض</string>
+    <string name="setting_title_translation_style">نمط كتلة نص الترجمة</string>
+    <string name="setting_summary_translation_style">اختر النمط الذي تفضله لترجمة الفقرات</string>
+    <string name="translation_language">لغة الترجمة</string>
 </resources>

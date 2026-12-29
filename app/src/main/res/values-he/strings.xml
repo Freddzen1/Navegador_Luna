@@ -476,4 +476,12 @@
     <string name="setting_title_fill">מילוי</string>
     <string name="invert_color_keep_images">שמור תמונות בצבעים רגילים</string>
     <string name="shortcut_open_as_web_app">פתח כאפליקציית אינטרנט</string>
+    <string name="dashed_border">גבול מקווקו</string>
+    <string name="vertical_line">קו אנכי</string>
+    <string name="none">ללא</string>
+    <string name="gray">אפור</string>
+    <string name="bold">מודגש</string>
+    <string name="setting_title_translation_style">סגנון בלוק טקסט תרגום</string>
+    <string name="setting_summary_translation_style">בחר את הסגנון שאתה מעדיף לתרגום פסקאות</string>
+    <string name="translation_language">שפת תרגום</string>
 </resources>

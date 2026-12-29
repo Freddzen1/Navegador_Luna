@@ -42,7 +42,15 @@ class ContextMenuDelegate(
             val cara = state.cara
             if (cara != null && imagen.isNotBlank()) return cara.verImagen(imagen, enlace)
         }
-        if (url.isNotBlank()) showLink(ebWebView, url)
+        val extra = ebWebView.hitTestResult.extra.orEmpty()
+        val otro = when (tipo) {
+            WebView.HitTestResult.EMAIL_TYPE -> "mailto:$extra"
+            WebView.HitTestResult.PHONE_TYPE -> "tel:$extra"
+            WebView.HitTestResult.GEO_TYPE -> "geo:0,0?q=$extra"
+            else -> ""
+        }
+        if (extra.isNotBlank() && otro.isNotEmpty()) showLink(ebWebView, otro)
+        else if (url.isNotBlank()) showLink(ebWebView, url)
         else if (config.touch.isEbookModeActive) ebWebView.clickLinkElement(longPressPoint)
     }
 

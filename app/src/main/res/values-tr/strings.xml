@@ -476,4 +476,12 @@
     <string name="setting_title_fill">Dolgu</string>
     <string name="invert_color_keep_images">Görselleri normal tut</string>
     <string name="shortcut_open_as_web_app">Web uygulaması olarak aç</string>
+    <string name="dashed_border">Kesikli kenarlık</string>
+    <string name="vertical_line">Dikey çizgi</string>
+    <string name="none">Yok</string>
+    <string name="gray">Gri</string>
+    <string name="bold">Kalın</string>
+    <string name="setting_title_translation_style">Çeviri metin bloğu stili</string>
+    <string name="setting_summary_translation_style">Paragraf çevirisi için beğendiğiniz stili seçin</string>
+    <string name="translation_language">Çeviri Dili</string>
 </resources>

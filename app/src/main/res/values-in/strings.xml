@@ -529,4 +529,12 @@
     <string name="setting_title_fill">Isian</string>
     <string name="invert_color_keep_images">Biarkan gambar tetap normal</string>
     <string name="shortcut_open_as_web_app">Buka sebagai aplikasi web</string>
+    <string name="dashed_border">Garis putus-putus</string>
+    <string name="vertical_line">Garis vertikal</string>
+    <string name="none">Tidak ada</string>
+    <string name="gray">Abu-abu</string>
+    <string name="bold">Tebal</string>
+    <string name="setting_title_translation_style">Gaya blok teks terjemahan</string>
+    <string name="setting_summary_translation_style">Pilih gaya yang Anda suka untuk terjemahan paragraf</string>
+    <string name="translation_language">Bahasa Terjemahan</string>
 </resources>

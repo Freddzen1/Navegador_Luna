@@ -23,6 +23,7 @@ data class DomainConfiguration(
 data class DomainConfigurationData(
     val domain: String,
     var shouldFixScroll: Boolean? = null,
+    var shouldTranslateSite: Boolean? = null,
     var shouldUseWhiteBackground: Boolean? = null,
     var shouldInvertColor: Boolean? = null,
     var webViewDarkMode: Boolean? = null,
@@ -62,7 +63,7 @@ data class DomainConfigurationData(
     /** Number of fields this rule sets explicitly. */
     val overrideCount: Int
         get() = listOf(
-            shouldFixScroll, shouldUseWhiteBackground, shouldInvertColor,
+            shouldFixScroll, shouldTranslateSite, shouldUseWhiteBackground, shouldInvertColor,
             webViewDarkMode,
             fontSize, fontType, boldFontStyle, blackFontStyle, fontBoldness,
             desktopMode, desktopViewportWidth, enableJavascript, enableAdBlock, enableCookies,
@@ -80,6 +81,7 @@ data class DomainConfigurationData(
      */
     fun mergedWith(fallback: DomainConfigurationData): DomainConfigurationData = copy(
         shouldFixScroll = shouldFixScroll ?: fallback.shouldFixScroll,
+        shouldTranslateSite = shouldTranslateSite ?: fallback.shouldTranslateSite,
         shouldUseWhiteBackground = shouldUseWhiteBackground ?: fallback.shouldUseWhiteBackground,
         shouldInvertColor = shouldInvertColor ?: fallback.shouldInvertColor,
         webViewDarkMode = webViewDarkMode ?: fallback.webViewDarkMode,
@@ -113,6 +115,7 @@ data class DomainConfigurationData(
         if (!isHostRule) return this
         return copy(
             shouldFixScroll = shouldFixScroll?.takeIf { it },
+            shouldTranslateSite = shouldTranslateSite?.takeIf { it },
             shouldUseWhiteBackground = shouldUseWhiteBackground?.takeIf { it },
             shouldInvertColor = shouldInvertColor?.takeIf { it },
         )

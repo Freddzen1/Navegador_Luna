@@ -55,14 +55,10 @@ class ActionModeMenuViewModel(
         }
     }
 
-    fun updateMenuInfos(
-        context: Context,
-        withLuna: Boolean,
-    ) {
+    fun updateMenuInfos(context: Context) {
         menuInfos.value = getAllProcessTextMenuInfos(
             context,
             context.packageManager,
-            withLuna,
         )
     }
 
@@ -92,7 +88,6 @@ class ActionModeMenuViewModel(
     private fun getAllProcessTextMenuInfos(
         context: Context,
         packageManager: PackageManager,
-        withLuna: Boolean,
     ): List<MenuInfo> {
         val intent = Intent(Intent.ACTION_PROCESS_TEXT).apply {
             type = "text/plain"
@@ -110,16 +105,14 @@ class ActionModeMenuViewModel(
                 action = { _actionModeMenuState.value = ActionModeMenuState.ReadFromHere }
             )
         )
-        if (withLuna) {
-            menuInfos.add(
-                0,
-                MenuInfo(
-                    context.getString(R.string.translate),
-                    drawable = ContextCompat.getDrawable(context, R.drawable.ic_translate),
-                    action = { _actionModeMenuState.value = ActionModeMenuState.Translate }
-                )
+        menuInfos.add(
+            0,
+            MenuInfo(
+                context.getString(R.string.translate),
+                drawable = ContextCompat.getDrawable(context, R.drawable.ic_translate_google),
+                action = { _actionModeMenuState.value = ActionModeMenuState.Translate }
             )
-        }
+        )
         menuInfos.add(
             0,
             MenuInfo(

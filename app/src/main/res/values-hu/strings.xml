@@ -645,4 +645,12 @@
     <string name="setting_title_fill">Kitöltés</string>
     <string name="invert_color_keep_images">Képek eredeti színének megtartása</string>
     <string name="shortcut_open_as_web_app">Megnyitás webalkalmazásként</string>
+    <string name="dashed_border">Szaggatott keret</string>
+    <string name="vertical_line">Függőleges vonal</string>
+    <string name="none">Nincs</string>
+    <string name="gray">Szürke</string>
+    <string name="bold">Félkövér</string>
+    <string name="setting_title_translation_style">Fordítási szövegblokk stílusa</string>
+    <string name="setting_summary_translation_style">Válassza ki a bekezdésfordítás stílusát</string>
+    <string name="translation_language">Fordítási nyelv</string>
 </resources>

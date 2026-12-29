@@ -1,5 +1,6 @@
 package info.plateaukao.einkbro.database
 
+import java.util.concurrent.TimeUnit
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
@@ -46,6 +47,7 @@ import java.util.concurrent.ConcurrentHashMap
         CookieDomain::class,
         UserScript::class,
         UserScriptValue::class,
+        TranslationCache::class,
     ],
     version = 15,
     exportSchema = true
@@ -61,6 +63,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun domainListDao(): DomainListDao
     abstract fun userScriptDao(): UserScriptDao
     abstract fun userScriptValueDao(): UserScriptValueDao
+    abstract fun translationCacheDao(): TranslationCacheDao
 }
 
 @Dao
@@ -292,11 +295,12 @@ class BookmarkManager(private val context: Context) : KoinComponent {
         }
     }
 
-    // The outside AIs, their translations and their chats are gone: Luna is the only one.
+    // The outside AIs, their chats and their translations are gone: Luna is the only one.
+    // What Google already translated stays.
     private val migration14To15: Migration = object : Migration(14, 15) {
         override fun migrate(database: SupportSQLiteDatabase) {
             database.execSQL("DROP TABLE IF EXISTS `chat_gpt_query`")
-            database.execSQL("DROP TABLE IF EXISTS `translation_cache`")
+            database.execSQL("DELETE FROM `translation_cache` WHERE `translateApi` != '$TRANSLATION_BY_GOOGLE'")
             database.execSQL("DROP TABLE IF EXISTS `video_transcripts`")
             database.execSQL("DROP TABLE IF EXISTS `chat_sessions`")
         }
@@ -322,6 +326,7 @@ class BookmarkManager(private val context: Context) : KoinComponent {
     val bookmarkDao = database.bookmarkDao()
     val userScriptDao = database.userScriptDao()
     val userScriptValueDao = database.userScriptValueDao()
+    private val translationCacheDao = database.translationCacheDao()
 
     private val faviconDao = database.faviconDao()
     // Only the domain keys stay resident; icon blobs are read from Room one row
@@ -346,8 +351,15 @@ class BookmarkManager(private val context: Context) : KoinComponent {
             migrateNinja4DbIfNeeded()
             faviconDomains.addAll(faviconDao.getAllDomains())
             config.putAllDomainRules(getAllDomainConfigurations())
+            translationCacheDao.deleteOldCache(System.currentTimeMillis() - TimeUnit.DAYS.toMillis(TRANSLATION_CACHE_EXPIRATION_DAYS))
+            translationCacheDao.trimToMaxEntries(TRANSLATION_CACHE_MAX_ENTRIES)
         }
     }
+
+    suspend fun getTranslation(textHash: String, language: String): TranslationCache? =
+        translationCacheDao.getTranslation(textHash, language, TRANSLATION_BY_GOOGLE)
+
+    suspend fun saveTranslation(translation: TranslationCache) = translationCacheDao.insert(translation)
 
     /**
      * One-time migration: copies data from the old Ninja4.db (raw SQLite)

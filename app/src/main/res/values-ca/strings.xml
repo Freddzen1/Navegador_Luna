@@ -467,4 +467,12 @@
     <string name="setting_title_fill">Farciment</string>
     <string name="invert_color_keep_images">Mantenir les imatges normals</string>
     <string name="shortcut_open_as_web_app">Obre com a aplicació web</string>
+    <string name="dashed_border">Vora discontínua</string>
+    <string name="vertical_line">Línia vertical</string>
+    <string name="none">Cap</string>
+    <string name="gray">Gris</string>
+    <string name="bold">Negreta</string>
+    <string name="setting_title_translation_style">Estil del bloc de text traduït</string>
+    <string name="setting_summary_translation_style">Trieu l\'estil que preferiu per a la traducció de paràgrafs</string>
+    <string name="translation_language">Idioma de traducció</string>
 </resources>

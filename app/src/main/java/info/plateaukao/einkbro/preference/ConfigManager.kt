@@ -296,7 +296,7 @@ class ConfigManager(
             "sp_image_api_key", "K_IMAGE_TRANSLATE_INTERVAL", "sp_remote_query_action_name",
             "sp_external_search_with_gpt", "sp_external_search_with_pop", "sp_external_search_method",
             "K_TTS_TYPE", "K_TTS_SHOW_TEXT_TRANSLATION", "K_ETTS_VOICE", "sp_recent_used_tts_voices",
-            "sp_translate_language", "sp_source_language", "sp_translation_mode", "K_TRANSLATION_TEXT_STYLE",
+            "sp_source_language", "sp_translation_mode",
             "sp_show_translated_image_to_second_panel", "sp_enable_in_place_paragraph_translate",
             "sp_translated_langs", "sp_translate_site_list", "sp_drive_auth_state", "sp_drive_pending_auth",
         )

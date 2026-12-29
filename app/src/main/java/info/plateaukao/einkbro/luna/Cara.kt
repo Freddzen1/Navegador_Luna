@@ -464,17 +464,26 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         decir("Toca la cámara para buscar con una imagen")
     }
 
-    /** Al dejar apretada una imagen de la página. */
+    /** Al dejar apretada una imagen de la página. Un iconito dentro de un enlace, como los de Google, es el enlace. */
     fun verImagen(url: String, enlace: String?) {
         val v = vista ?: return
+        if (enlace == null) return verImagenGrande(v, url, null)
+        v.evaluateJavascript(ES_GRANDE.replace("DIRECCION", JSONObject.quote(url))) { r ->
+            if (v === vista) if (r == "false") verEnlace(enlace) else verImagenGrande(v, url, enlace)
+        }
+    }
+
+    private fun verImagenGrande(v: EBWebView, url: String, enlace: String?) {
         val pagina = this.url
-        imagen = DatosDeImagen(null, titulo.ifBlank { "Imagen" }, sitioDe(pagina), enlace?.let { sitioDe(it) + (Uri.parse(it).path.orEmpty().trimEnd('/')) })
+        val rodeo = enlace != null && enlaces.directo(enlace) == null && enlaces.esRodeo(enlace)
+        imagen = DatosDeImagen(null, titulo.ifBlank { "Imagen" }, sitioDe(pagina), enlace?.let { if (rodeo) "Viendo a dónde lleva…" else enCorto(enlaces.directo(it) ?: it) })
         val esta = Abierta.DeImagen(url, enlace)
         hoja = esta
         v.evaluateJavascript(QUE_ES.replace("DIRECCION", JSONObject.quote(url))) { r ->
             val dice = runCatching { JSONTokener(r).nextValue() as? String }.getOrNull()
             if (hoja === esta && !dice.isNullOrBlank()) imagen = imagen.copy(titulo = dice)
         }
+        if (rodeo) scope.launch { val u = enlaces.averiguar(enlace.orEmpty()); if (hoja === esta) imagen = imagen.copy(enlace = u?.let(::enCorto) ?: "google.com") }
         val navegador = v.settings.userAgentString.orEmpty()
         traida = scope.async { imagenes.traer(url, pagina, navegador) }.also { t ->
             scope.launch {
@@ -815,12 +824,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         if (!pregunta.isNullOrBlank()) p.enviar(pregunta, v.takeIf { !enInicio })
     }
 
-    /** Luna traduce la página, o el pedazo que se eligió. */
-    fun traducir(trozo: String? = null) {
-        if (enInicio && trozo == null) return
-        abrirLuna()
-        panel?.traducir(vista?.takeIf { !enInicio }, trozo)
-    }
+    /** Lo que dice el traductor de Google, con cómo cambiar el idioma. */
+    fun avisarTraduccion(que: String, alCambiar: () -> Unit) = decir(que, "Cambiar", alCambiar)
 
     private fun cerrarPanel() {
         esconderTeclado()
@@ -952,7 +957,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 v.initPreferences()
                 v.reload()
             }
-            Orden.Traducir -> traducir()
+            Orden.Traducir -> activity.showTranslation()
             Orden.Pdf -> activity.dispatch(BrowserAction.SavePdf)
             Orden.AgregarAlInicio -> hoja = Abierta.DeAcceso(null, titulo.take(14).trim().ifBlank { sitioDe(url) }, url)
             Orden.AbrirAfuera -> lanzar(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Abrir con"))
@@ -1362,6 +1367,12 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
               if (!i) return '';
               var f = i.closest('figure'), p = f && f.querySelector('figcaption');
               return (i.alt || i.title || (p ? p.innerText : '')).trim().replace(/\s+/g, ' ').slice(0, 140);
+            })(DIRECCION)
+        """.trimIndent()
+        private val ES_GRANDE = """
+            (function (u) {
+              var i = Array.from(document.images).filter(function (e) { return e.currentSrc === u || e.src === u; });
+              return !i.length || i.some(function (e) { return Math.min(e.offsetWidth, e.offsetHeight) >= 56; });
             })(DIRECCION)
         """.trimIndent()
         /** El título de un enlace: su encabezado si trae uno, o su línea más larga (las otras suelen ser el sitio o la fecha). */

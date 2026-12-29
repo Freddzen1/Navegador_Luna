@@ -468,4 +468,12 @@
     <string name="setting_title_fill">Wypełnienie</string>
     <string name="invert_color_keep_images">Zachowaj normalne obrazy</string>
     <string name="shortcut_open_as_web_app">Otwórz jako aplikację internetową</string>
+    <string name="dashed_border">Obramowanie kreskowane</string>
+    <string name="vertical_line">Linia pionowa</string>
+    <string name="none">Brak</string>
+    <string name="gray">Szary</string>
+    <string name="bold">Pogrubiony</string>
+    <string name="setting_title_translation_style">Styl bloku tłumaczenia</string>
+    <string name="setting_summary_translation_style">Wybierz styl wyświetlania tłumaczenia akapitów</string>
+    <string name="translation_language">Język tłumaczenia</string>
 </resources>

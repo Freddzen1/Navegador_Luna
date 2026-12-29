@@ -477,4 +477,12 @@
     <string name="setting_title_fill">Vul</string>
     <string name="invert_color_keep_images">Hou prente normaal</string>
     <string name="shortcut_open_as_web_app">Maak oop as webtoepassing</string>
+    <string name="dashed_border">Stippelrand</string>
+    <string name="vertical_line">Vertikale lyn</string>
+    <string name="none">Geen</string>
+    <string name="gray">Grys</string>
+    <string name="bold">Vetdruk</string>
+    <string name="setting_title_translation_style">Vertalingsteksblokstyl</string>
+    <string name="setting_summary_translation_style">Kies die styl wat jy verkies vir paragraafvertaling</string>
+    <string name="translation_language">Vertaaltaal</string>
 </resources>

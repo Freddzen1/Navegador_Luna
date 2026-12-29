@@ -93,6 +93,7 @@ class DomainConfigManager(
         return DomainConfigurationData(
             domain = chain.first().domain,
             shouldFixScroll = chain.firstNotNullOfOrNull { it.shouldFixScroll },
+            shouldTranslateSite = chain.firstNotNullOfOrNull { it.shouldTranslateSite },
             shouldUseWhiteBackground = chain.firstNotNullOfOrNull { it.shouldUseWhiteBackground },
             shouldInvertColor = chain.firstNotNullOfOrNull { it.shouldInvertColor },
             webViewDarkMode = chain.firstNotNullOfOrNull { it.webViewDarkMode },
@@ -182,6 +183,8 @@ class DomainConfigManager(
         save(target)
         return shouldFixScroll(url)
     }
+
+    fun shouldTranslateSite(url: String): Boolean = resolve(url) { it.shouldTranslateSite } ?: false
 
     fun whiteBackground(url: String): Boolean = resolve(url) { it.shouldUseWhiteBackground } ?: false
 

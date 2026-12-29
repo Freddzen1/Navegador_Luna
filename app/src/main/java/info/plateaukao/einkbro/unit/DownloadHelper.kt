@@ -292,7 +292,8 @@ object DownloadHelper {
 
             val effectiveMimeType = dataMimeType.ifEmpty { fallbackMimeType }
             val ext = android.webkit.MimeTypeMap.getSingleton()
-                .getExtensionFromMimeType(effectiveMimeType) ?: "bin"
+                .getExtensionFromMimeType(effectiveMimeType)
+                ?: effectiveMimeType.substringAfter('/').removePrefix("x-").takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "bin"
             val filename = "download_${System.currentTimeMillis()}.$ext"
 
             val bytes = if (isBase64) {

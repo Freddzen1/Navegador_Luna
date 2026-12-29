@@ -477,4 +477,12 @@
     <string name="setting_title_fill">Umplere</string>
     <string name="invert_color_keep_images">Păstrează imaginile normale</string>
     <string name="shortcut_open_as_web_app">Deschide ca aplicație web</string>
+    <string name="dashed_border">Bordură punctată</string>
+    <string name="vertical_line">Linie verticală</string>
+    <string name="none">Niciunul</string>
+    <string name="gray">Gri</string>
+    <string name="bold">Îngroșat</string>
+    <string name="setting_title_translation_style">Stil bloc traducere</string>
+    <string name="setting_summary_translation_style">Alegeți stilul pentru traducerea pe paragraf</string>
+    <string name="translation_language">Limba de traducere</string>
 </resources>

@@ -477,4 +477,12 @@
     <string name="setting_title_fill">Tô màu</string>
     <string name="invert_color_keep_images">Giữ nguyên màu hình ảnh</string>
     <string name="shortcut_open_as_web_app">Mở dưới dạng ứng dụng web</string>
+    <string name="dashed_border">Viền nét đứt</string>
+    <string name="vertical_line">Đường dọc</string>
+    <string name="none">Không</string>
+    <string name="gray">Xám</string>
+    <string name="bold">Đậm</string>
+    <string name="setting_title_translation_style">Kiểu khối văn bản dịch</string>
+    <string name="setting_summary_translation_style">Chọn kiểu bạn thích cho bản dịch đoạn văn</string>
+    <string name="translation_language">Ngôn ngữ dịch</string>
 </resources>

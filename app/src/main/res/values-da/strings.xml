@@ -476,4 +476,12 @@
     <string name="setting_title_fill">Fyld</string>
     <string name="invert_color_keep_images">Behold normale billeder</string>
     <string name="shortcut_open_as_web_app">Åbn som webapp</string>
+    <string name="dashed_border">Stiplet ramme</string>
+    <string name="vertical_line">Lodret linje</string>
+    <string name="none">Ingen</string>
+    <string name="gray">Grå</string>
+    <string name="bold">Fed</string>
+    <string name="setting_title_translation_style">Oversættelsestekstblokstil</string>
+    <string name="setting_summary_translation_style">Vælg stil for afsnitsoversættelse</string>
+    <string name="translation_language">Oversættelsessprog</string>
 </resources>

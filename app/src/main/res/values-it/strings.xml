@@ -468,4 +468,12 @@
     <string name="setting_title_fill">Riempimento</string>
     <string name="invert_color_keep_images">Mantieni immagini normali</string>
     <string name="shortcut_open_as_web_app">Apri come app web</string>
+    <string name="dashed_border">Bordo tratteggiato</string>
+    <string name="vertical_line">Linea verticale</string>
+    <string name="none">Nessuno</string>
+    <string name="gray">Grigio</string>
+    <string name="bold">Grassetto</string>
+    <string name="setting_title_translation_style">Stile blocco traduzione</string>
+    <string name="setting_summary_translation_style">Scegli lo stile per la traduzione per paragrafo</string>
+    <string name="translation_language">Lingua di traduzione</string>
 </resources>

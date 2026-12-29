@@ -517,4 +517,12 @@
     <string name="page_crashed_reloading">ᱥᱟᱦᱴᱟ ᱨᱟᱹᱯᱩᱫ ᱮᱱᱟ᱾ ᱫᱚᱦᱲᱟ ᱞᱟᱫᱮ ᱠᱟᱱᱟ…</string>
     <string name="invert_color_keep_images">ᱪᱤᱛᱟᱹᱨ ᱠᱚ ᱥᱟᱫᱷᱟᱨᱚᱱ ᱫᱚᱦᱚᱭ ᱢᱮ</string>
     <string name="shortcut_open_as_web_app">Open as web app</string>
+    <string name="dashed_border">ᱰᱮᱥ ᱵᱚᱰᱚᱨ</string>
+    <string name="vertical_line">ᱥᱤᱫᱷ ᱜᱟᱨ</string>
+    <string name="none">ᱡᱟᱦᱟᱸᱱ ᱵᱟᱝ</string>
+    <string name="gray">ᱜᱽᱨᱮ</string>
+    <string name="bold">ᱵᱚᱞᱰ</string>
+    <string name="setting_title_translation_style">ᱛᱚᱨᱡᱚᱢᱟ ᱚᱞ ᱵᱞᱚᱠ ᱥᱴᱟᱭᱤᱞ</string>
+    <string name="setting_summary_translation_style">ᱯᱮᱨᱟ ᱛᱚᱨᱡᱚᱢᱟ ᱞᱟᱹᱜᱤᱫ ᱟᱢᱟᱜ ᱠᱩᱥᱤ ᱥᱴᱟᱭᱤᱞ ᱵᱟᱪᱷᱟᱣ ᱢᱮ</string>
+    <string name="translation_language">ᱯᱟᱹᱨᱥᱤ ᱛᱚᱨᱡᱚᱢᱟ</string>
 </resources>

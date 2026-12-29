@@ -519,4 +519,12 @@
     <string name="setting_title_fill">填充</string>
     <string name="invert_color_keep_images">保持图片原色</string>
     <string name="shortcut_open_as_web_app">以网页应用打开</string>
+    <string name="dashed_border">虚线边框</string>
+    <string name="vertical_line">垂直线</string>
+    <string name="none">无</string>
+    <string name="gray">灰色</string>
+    <string name="bold">粗体</string>
+    <string name="setting_title_translation_style">翻译文本块样式</string>
+    <string name="setting_summary_translation_style">选择您喜欢的段落翻译样式</string>
+    <string name="translation_language">翻译语言</string>
 </resources>

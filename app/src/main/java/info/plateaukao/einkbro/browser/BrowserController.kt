@@ -69,8 +69,11 @@ interface ViewStateController {
 
 //region Sub-interface: TranslationController
 interface TranslationController {
-    /** Luna translates the page, in her panel. */
+    /** Google Translate puts each paragraph's translation under it. */
     fun showTranslation()
+
+    /** The same, by itself, on a site set to be always translated. */
+    fun translateSite(webView: EBWebView)
 }
 //endregion
 

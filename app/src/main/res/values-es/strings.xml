@@ -545,4 +545,13 @@
     <string name="action_fast_toggle">Cambios rápidos</string>
     <string name="action_save_web_archive">Guardar la página entera</string>
     <string name="action_selected_label">Acción elegida</string>
+    <string name="dashed_border">Borde discontinuo</string>
+    <string name="vertical_line">Línea vertical</string>
+    <string name="none">Ninguno</string>
+    <string name="gray">Gris</string>
+    <string name="bold">Negrita</string>
+    <string name="setting_title_translation_style">Estilo de bloque de texto traducido</string>
+    <string name="setting_summary_translation_style">Elige el estilo que te guste para la traducción de párrafos</string>
+    <string name="translation_language">Idioma de traducción</string>
+    <string name="translation_failed">No se pudo traducir. Revisa la conexión e inténtalo otra vez.</string>
 </resources>

@@ -515,4 +515,12 @@
     <string name="setting_title_fill">填充</string>
     <string name="invert_color_keep_images">保持圖片原色</string>
     <string name="shortcut_open_as_web_app">以網頁應用程式開啟</string>
+    <string name="dashed_border">虛線邊框</string>
+    <string name="vertical_line">引用格式</string>
+    <string name="none">無</string>
+    <string name="gray">灰色字體</string>
+    <string name="bold">粗體字</string>
+    <string name="setting_title_translation_style">沉浸式翻譯文字外觀</string>
+    <string name="setting_summary_translation_style">選擇想要的文字區塊外觀</string>
+    <string name="translation_language">翻譯的語言</string>
 </resources>

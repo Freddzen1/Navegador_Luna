@@ -606,4 +606,13 @@
     <string name="setting_title_fill">Fill</string>
     <string name="invert_color_keep_images">Keep images normal</string>
     <string name="shortcut_open_as_web_app">Open as web app</string>
+    <string name="dashed_border">Dashed border</string>
+    <string name="vertical_line">Vertical line</string>
+    <string name="none">None</string>
+    <string name="gray">Gray</string>
+    <string name="bold">Bold</string>
+    <string name="setting_title_translation_style">Translation text block style</string>
+    <string name="setting_summary_translation_style">Choose the style you like for paragraph translation</string>
+    <string name="translation_language">Translation Language</string>
+    <string name="translation_failed">Couldn\'t translate. Check the connection and try again.</string>
 </resources>
