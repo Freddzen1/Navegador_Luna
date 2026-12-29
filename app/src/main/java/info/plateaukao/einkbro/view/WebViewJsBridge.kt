@@ -75,15 +75,16 @@ class WebViewJsBridge(private val webView: WebView) {
         }
     }
 
-    fun selectSentence(point: Point) =
-        evaluateJsFile("select_sentence.js") {
-            webView.postDelayed({ simulateClickAction?.invoke(point) }, 100)
-        }
+    fun selectSentence(point: Point) = selectWhole("false", point)
 
-    fun selectParagraph(point: Point) =
-        evaluateJsFile("select_paragraph.js") {
-            webView.postDelayed({ simulateClickAction?.invoke(point) }, 100)
+    fun selectParagraph(point: Point) = selectWhole("true", point)
+
+    private fun selectWhole(paragraph: String, point: Point) {
+        val script = loadAssetFile("select_whole.js").replace("__PARAGRAPH__", paragraph)
+        webView.evaluateJavascript(script.wrapJsFunction()) { canTap ->
+            if (canTap == "true") webView.postDelayed({ simulateClickAction?.invoke(point) }, 100)
         }
+    }
 
     var simulateClickAction: ((Point) -> Unit)? = null
 

@@ -1,5 +1,6 @@
 package info.plateaukao.einkbro.luna.ui
 
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -407,6 +408,16 @@ fun Segmentos(opciones: List<Pair<String, String?>>, elegido: Int, modifier: Mod
                 Texto(nombre, 15.0, color, peso = 600, lineas = 1)
             }
         }
+    }
+}
+
+/** Un grupo de filas, con su nombre arriba. */
+@Composable
+fun Caja(titulo: String?, contenido: @Composable ColumnScope.() -> Unit) {
+    val c = LocalColores.current
+    Column {
+        if (titulo != null) Texto(titulo, 14.0, c.pri, Modifier.padding(start = 14.dp, bottom = 6.dp, top = 6.dp), 600)
+        Column(Modifier.fillMaxWidth().background(c.bajo, RoundedCornerShape(28.dp)).padding(6.dp), content = contenido)
     }
 }
 

@@ -182,17 +182,8 @@ class FileHandlingDelegate(
         BrowserUnit.createFilePicker(createWebArchivePickerLauncher, fileName)
     }
 
-    // Mirrors showEpubDialog: pick a previously used PDF to append into, or open the
-    // system picker for a new file (or an existing one, which also appends).
-    fun showPdfDialog() = dialogManager.showPdfDialog { uri ->
-        if (uri == null) {
-            showPdfFilePicker()
-        } else {
-            savePdfToUri(uri)
-        }
-    }
-
-    private fun showPdfFilePicker() {
+    /** The system picker: a new file, or an existing one, which gets the page appended. */
+    fun showPdfFilePicker() {
         val fileName = "${HelperUnit.fileName(state.ebWebView.url)}.pdf"
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -212,7 +203,7 @@ class FileHandlingDelegate(
         savePdfToUri(uri)
     }
 
-    private fun savePdfToUri(uri: Uri) {
+    fun savePdfToUri(uri: Uri) {
         // Like the EPUB flow, a target that already has content gets the rendered pages
         // appended (with a TOC entry); an empty/new target gets a fresh PDF.
         val append = (runCatching {
@@ -230,10 +221,8 @@ class FileHandlingDelegate(
                     android.os.ParcelFileDescriptor.MODE_READ_WRITE
             )
         }.getOrNull()
-        if (pfd == null) {
-            EBToast.show(activity, R.string.toast_error)
-            return
-        }
+        if (pfd == null) return pdfFailed()
+        state.cara?.empezoPdf()
 
         val ebWebView = state.ebWebView
         // WebView getters are main-thread only; capture the title here for the IO stage
@@ -320,7 +309,7 @@ class FileHandlingDelegate(
                 cleanupPdfPrintStyle()
                 // only a freshly created (empty) document is safe to remove
                 if (!append) runCatching { activity.contentResolver.delete(uri, null, null) }
-                EBToast.show(activity, R.string.toast_error)
+                pdfFailed()
             }
             return
         }
@@ -338,19 +327,23 @@ class FileHandlingDelegate(
             withContext(Dispatchers.Main) {
                 cleanupPdfPrintStyle()
                 if (ok) {
-                    dialogManager.showOkCancelDialog(
-                        messageResId = R.string.toast_downloadComplete,
-                        okAction = { HelperUnit.openFile(activity, uri) },
-                    )
+                    val open = { HelperUnit.openFile(activity, uri) }
+                    val name = DocumentFile.fromSingleUri(activity, uri)?.name ?: "PDF"
+                    state.cara?.terminoPdf(name, append, open)
+                        ?: dialogManager.showOkCancelDialog(messageResId = R.string.toast_downloadComplete, okAction = open)
                 } else {
                     if (!append) runCatching { activity.contentResolver.delete(uri, null, null) }
-                    EBToast.show(activity, R.string.toast_error)
+                    pdfFailed()
                 }
             }
         }
     }
 
-    // Keep access to the document across restarts and list it in showPdfDialog, so the
+    private fun pdfFailed() {
+        state.cara?.falloPdf() ?: EBToast.show(activity, R.string.toast_error)
+    }
+
+    // Keep access to the document across restarts and list it in the sheet, so the
     // next "Save as PDF" can append to it directly (same pattern as saved EPUB files).
     private fun rememberPdfTarget(uri: Uri) {
         runCatching {

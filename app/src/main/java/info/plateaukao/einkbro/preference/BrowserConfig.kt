@@ -27,7 +27,7 @@ class BrowserConfig(private val sp: SharedPreferences) {
     var autoUpdateAdblock by BooleanPreference(sp, K_AUTO_UPDATE_ADBLOCK, true)
     var enableCertificateErrorDialog by BooleanPreference(sp, CERTIFICATE_ERROR_DIALOG, true)
     var enableCustomUserAgent by BooleanPreference(sp, K_ENABLE_CUSTOM_USER_AGENT, false)
-    var showBookmarksInInputBar by BooleanPreference(sp, K_SHOW_BOOKMARKS_IN_INPUTBAR, false)
+    var showBookmarksInInputBar by BooleanPreference(sp, K_SHOW_BOOKMARKS_IN_INPUTBAR, true)
     var enableSaveData by BooleanPreference(sp, K_ENABLE_SAVE_DATA, false)
     var blockAnalytics by BooleanPreference(sp, K_BLOCK_ANALYTICS, true)
     var enableSearchSuggestion by BooleanPreference(sp, "sp_enable_search_suggestion", true)

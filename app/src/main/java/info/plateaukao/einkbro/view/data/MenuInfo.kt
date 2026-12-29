@@ -4,25 +4,17 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.drawable.Drawable
-import androidx.compose.ui.graphics.vector.ImageVector
 
+/** One thing to do with a selected text: another app's [intent], or a [splitSearch] pattern. */
 data class MenuInfo(
     val title: String,
-    val drawable: Drawable? = null, // for data from resolveInfo
-    val imageVector: ImageVector? = null, // for other locally created data
+    val drawable: Drawable? = null,
     val intent: Intent? = null,
-    val closeMenu: Boolean = true,
-    val action: (() -> Unit)? = null,
-    val longClickAction: (() -> Unit)? = null,
-    val cornerDrawable: Drawable? = null, // optional small icon at bottom-right corner (e.g. GPT type)
+    val splitSearch: String? = null,
 )
 
-fun ResolveInfo.toMenuInfo(pm: PackageManager): MenuInfo {
-    val title = loadLabel(pm).toString()
-    val icon = loadIcon(pm)
-    val intent = Intent(Intent.ACTION_PROCESS_TEXT).apply {
-        type = "text/plain"
-        setClassName(activityInfo.packageName, activityInfo.name)
-    }
-    return MenuInfo(title, icon, null, intent)
-}
+fun ResolveInfo.toMenuInfo(pm: PackageManager) = MenuInfo(
+    loadLabel(pm).toString(),
+    loadIcon(pm),
+    Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain").setClassName(activityInfo.packageName, activityInfo.name),
+)

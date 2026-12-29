@@ -21,18 +21,22 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -44,7 +48,10 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -166,6 +173,33 @@ fun Modifier.salePorAbajo(): Modifier = composed {
     }
 }
 
+/** El dedo que sigue puesto después de dejar apretado un enlace: al soltarlo se elige lo que tenga debajo. */
+class Arrastre {
+    var punto by mutableStateOf<Offset?>(null)
+    internal val zonas = HashMap<Any, Pair<() -> Rect, () -> Unit>>()
+
+    fun soltar() {
+        val p = punto ?: return
+        punto = null
+        zonas.values.firstOrNull { p in it.first() }?.second?.invoke()
+    }
+}
+
+val LocalArrastre = staticCompositionLocalOf<Arrastre?> { null }
+
+/** Lo mismo que tocarlo, pero llegando con el dedo que ya estaba puesto. */
+private fun Modifier.alcanzable(pri: Color, alTocar: () -> Unit): Modifier = composed {
+    val arrastre = LocalArrastre.current ?: return@composed this
+    val yo = remember { Any() }
+    var sitio by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val toca by rememberUpdatedState(alTocar)
+    val zona = { sitio?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero }
+    val encima by remember { derivedStateOf { arrastre.punto?.let { it in zona() } == true } }
+    DisposableEffect(arrastre) { arrastre.zonas[yo] = zona to { toca() }; onDispose { arrastre.zonas.remove(yo) } }
+    onGloballyPositioned { sitio = it }
+        .drawWithContent { drawContent(); if (encima) drawRect(pri.copy(alpha = .22f)) }
+}
+
 /** Se hunde un poquito bajo el dedo y rebota al soltarlo, con su fondo y todo. */
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.toque(forma: Shape, fondo: Color = Color.Transparent, largo: (() -> Unit)? = null, alTocar: () -> Unit): Modifier = composed {
@@ -187,7 +221,7 @@ fun Modifier.toque(forma: Shape, fondo: Color = Color.Transparent, largo: (() ->
     graphicsLayer {
         val k = 1 - hundido.value * (9.dp.toPx() / maxOf(size.width, size.height, 1f)).coerceAtMost(.14f)
         scaleX = k; scaleY = k
-    }.clip(forma).background(fondo).then(
+    }.clip(forma).background(fondo).alcanzable(LocalColores.current.pri) { if (!e.seVa) alTocar() }.then(
         // Lo que ya se está yendo no vuelve a contestar.
         if (largo == null) Modifier.clickable(i, LocalIndication.current, role = Role.Button) { if (!e.seVa) alTocar() }
         else Modifier.combinedClickable(i, LocalIndication.current, role = Role.Button, onLongClick = largo) { if (!e.seVa) alTocar() },

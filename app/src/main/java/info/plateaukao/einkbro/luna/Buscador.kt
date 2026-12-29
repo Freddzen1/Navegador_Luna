@@ -1,5 +1,6 @@
 package info.plateaukao.einkbro.luna
 
+import info.plateaukao.einkbro.preference.BrowserConfig
 import android.content.Context
 import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.database.Record
@@ -17,6 +18,7 @@ import kotlinx.coroutines.withContext
 /** Arma la lista que sale al escribir: ir, pestañas abiertas, guardadas, historial y sugerencias. */
 class Buscador(
     private val context: Context,
+    private val config: BrowserConfig,
     private val sugeridor: SearchSuggestionViewModel,
     private val marcadores: BookmarkManager,
 ) {
@@ -39,7 +41,7 @@ class Buscador(
         salida += abiertas.filter { it !== actual && it.getUrl().isNotBlank() && (coincide(it.albumTitle, q) || coincide(it.getUrl(), q)) }
             .take(2).map { Sugerencia(Tipo.Abierta, it.albumTitle, "Ya la tienes abierta, ir a esa pestaña", "${it.id}") }
 
-        val guardadas = withContext(Dispatchers.IO) { marcadores.getAllBookmarksOnly() }
+        val guardadas = if (!config.showBookmarksInInputBar) emptyList() else withContext(Dispatchers.IO) { marcadores.getAllBookmarksOnly() }
             .filter { coincide(it.title, q) || coincide(it.url, q) }.take(2)
         salida += guardadas.map { Sugerencia(Tipo.Guardada, it.title, "Guardada · ${sitioDe(it.url)}", it.url) }
 

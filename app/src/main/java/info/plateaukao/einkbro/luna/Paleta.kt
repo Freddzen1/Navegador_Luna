@@ -1,5 +1,7 @@
 package info.plateaukao.einkbro.luna
 
+import androidx.core.content.edit
+import android.content.SharedPreferences
 import android.content.Context
 import android.os.Build
 import androidx.annotation.ColorRes
@@ -31,6 +33,10 @@ import info.plateaukao.einkbro.view.compose.isAppInDarkTheme
 object Paleta {
     /** Tomar los colores del fondo de pantalla (Android 12 o más); si no, el lila de Luna. */
     val delFondo = mutableStateOf(true)
+    private const val K_DEL_FONDO = "luna_colores_del_fondo"
+    fun leer(sp: SharedPreferences) { delFondo.value = sp.getBoolean(K_DEL_FONDO, true) }
+    fun anotar(sp: SharedPreferences) = sp.edit { putBoolean(K_DEL_FONDO, delFondo.value) }
+
     val puedeDelFondo get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     val letra = FontFamily(

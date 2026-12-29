@@ -1,5 +1,12 @@
 package info.plateaukao.einkbro.luna
 
+import androidx.compose.ui.geometry.Offset
+import info.plateaukao.einkbro.viewmodel.TtsReadingState
+import info.plateaukao.einkbro.preference.PaperSize
+import info.plateaukao.einkbro.preference.NewTabBehavior
+import androidx.documentfile.provider.DocumentFile
+import androidx.compose.runtime.CompositionLocalProvider
+import android.view.MotionEvent
 import androidx.compose.ui.draw.drawWithContent
 import android.app.Activity
 import android.app.role.RoleManager
@@ -126,7 +133,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private val logos = Logos(activity.applicationContext, red)
     private val imagenes = Imagenes(activity.applicationContext, red)
     private val enlaces = Enlaces(activity, red)
-    private val buscador = Buscador(activity, sugeridor, marcadores)
+    private val buscador = Buscador(activity, config.browser, sugeridor, marcadores)
     private val puente = PuenteConLuna(activity.applicationContext)
 
     // ── Lo que se ve ─────────────────────────────────────────────────────
@@ -143,6 +150,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         data class DeArchivo(val d: Descarga) : Abierta
         data class DeNombre(val d: Descarga) : Abierta
         data object DeDescargas : Abierta
+        data object Pdf : Abierta
         data class Pregunta(val que: String, val detalle: String, val si: String, val hacer: () -> Unit) : Abierta
     }
 
@@ -153,6 +161,13 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private var lensDesde = 0L
     private var enlace by mutableStateOf(DatosDeEnlace("", ""))
     private var destino: Deferred<String>? = null
+    private val arrastre = Arrastre()
+    /** Dónde está el dedo, mientras toque la pantalla. */
+    private var dedo: Offset? = null
+    /** Dónde estaba al salir el menú del enlace: de ahí se cuenta si lo está arrastrando. */
+    private var apretoEn: Offset? = null
+    private var pdfs by mutableStateOf(emptyList<PdfHecho>())
+    private var fotoDelPdf: ImageBitmap? = null
 
     /** La página tal como se veía al abrir las pestañas, para que se encoja hasta su tarjeta. */
     private var vuelo: ImageBitmap? = null
@@ -165,6 +180,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private var cual by mutableIntStateOf(0)
     private var cuantos by mutableIntStateOf(0)
     private var aviso by mutableStateOf<Aviso?>(null)
+
+    private var leyendo by mutableStateOf(false)
 
     private class Aviso(val texto: String, val boton: String?, val hacer: () -> Unit)
 
@@ -204,7 +221,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     private val capa = ComposeView(activity)
 
     fun poner() {
-        Paleta.delFondo.value = sp.getBoolean(K_DEL_FONDO, true)
+        Paleta.leer(sp)
         activity.findViewById<ViewGroup>(android.R.id.content).addView(
             capa, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
@@ -214,18 +231,10 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         refrescar()
         if (estado.isWebViewInitialized) activity.engancharDeslizar()
         cargarInicio()
+        scope.launch { activity.ttsViewModel.readingState.collect { leyendo = it != TtsReadingState.IDLE } }
     }
 
-    /** La ventana llega hasta los bordes; cada pantalla deja su espacio. */
-    fun bordes() {
-        WindowCompat.setDecorFitsSystemWindows(activity.window, false)
-        @Suppress("DEPRECATION")
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            activity.window.statusBarColor = ColorAndroid.TRANSPARENT
-            activity.window.navigationBarColor = ColorAndroid.TRANSPARENT
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) activity.window.isNavigationBarContrastEnforced = false
-        }
-    }
+    fun bordes() = activity.hastaLosBordes()
 
     /** La página empieza debajo de la hora; esa franja toma su color. */
     fun acomodar(insets: WindowInsetsCompat?) {
@@ -434,10 +443,14 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         refrescar()
     }
 
-    private fun nuevaPestana(incognito: Boolean = false) {
+    fun nuevaPestana(incognito: Boolean = false) {
         cerrarPantalla()
-        activity.tabManager.addAlbum("", Constants.START_PAGE_URL, incognito = incognito)
+        val con = config.tab.newTabBehavior
+        val suya = config.favoriteUrl.takeIf { con == NewTabBehavior.SHOW_HOME && it.startsWith("http") }
+        activity.tabManager.addAlbum("", suya ?: Constants.START_PAGE_URL, incognito = incognito)
         refrescar()
+        if (con == NewTabBehavior.START_INPUT) buscar()
+        if (con == NewTabBehavior.SHOW_RECENT_BOOKMARKS) verGuardado(1)
     }
 
     private fun decir(que: String, boton: String? = null, hacer: () -> Unit = {}) {
@@ -531,6 +544,23 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     // ── Los enlaces ──────────────────────────────────────────────────────
 
+    /** Todo toque pasa por aquí antes de llegar a la página. Cierto si se lo queda el menú del enlace. */
+    fun toque(ev: MotionEvent): Boolean {
+        val aqui = Offset(ev.x, ev.y)
+        val sigue = ev.actionMasked != MotionEvent.ACTION_UP && ev.actionMasked != MotionEvent.ACTION_CANCEL
+        dedo = aqui.takeIf { sigue }
+        val desde = apretoEn ?: return false
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN || hoja !is Abierta.DeEnlace) { apretoEn = null; arrastre.punto = null; return false }
+        // Un temblor no es arrastrar: mientras no se aleje, soltarlo solo deja el menú abierto.
+        if (arrastre.punto == null && (aqui - desde).getDistance() < 32 * activity.resources.displayMetrics.density) return false
+        if (sigue) arrastre.punto = aqui
+        else {
+            apretoEn = null
+            if (ev.actionMasked == MotionEvent.ACTION_UP) arrastre.soltar() else arrastre.punto = null
+        }
+        return true
+    }
+
     /** Al dejar apretado un enlace de la página. */
     fun verEnlace(url: String, elegirTexto: (() -> Unit)? = null) {
         val v = vista ?: return
@@ -545,6 +575,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         )
         val esta = Abierta.DeEnlace(url, elegirTexto)
         hoja = esta
+        apretoEn = dedo.takeIf { config.touch.enableDragUrlToAction }
         v.evaluateJavascript(QUE_DICE.replace("DIRECCION", JSONObject.quote(url))) { r ->
             val dice = runCatching { JSONTokener(r).nextValue() as? String }.getOrNull()
             if (hoja === esta && !dice.isNullOrBlank()) enlace = enlace.copy(titulo = dice)
@@ -963,10 +994,10 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 v.reload()
             }
             Orden.Traducir -> activity.showTranslation()
-            Orden.Pdf -> activity.dispatch(BrowserAction.SavePdf)
+            Orden.Pdf -> verPdf()
             Orden.AgregarAlInicio -> hoja = Abierta.DeAcceso(null, titulo.take(14).trim().ifBlank { sitioDe(url) }, url)
             Orden.AbrirAfuera -> lanzar(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "Abrir con"))
-            Orden.Sitio -> activity.dispatch(BrowserAction.ShowSiteSettingsDialog)
+            Orden.Sitio -> if (SiteRuleKey.hostOfUrl(url) != null) activity.dispatch(BrowserAction.ShowSiteSettingsDialog) else decir("Esta página no es de ningún sitio")
             Orden.Descargas -> verDescargas()
             Orden.Ajustes -> pantalla = Pantalla.Ajustes
         }
@@ -982,6 +1013,41 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         cargarInicio()
         decir("Listo, quedó limpio")
     }
+
+    // ── Guardar como PDF ─────────────────────────────────────────────────
+
+    fun verPdf() {
+        val v = vista ?: return
+        esconderTeclado()
+        fotoDelPdf = if (enInicio) null else recuerdos.capturar(v, 240)?.asImageBitmap()
+        hoja = Abierta.Pdf
+        verPdfs()
+    }
+
+    private fun verPdfs() = scope.launch {
+        pdfs = withContext(Dispatchers.IO) {
+            config.savedPdfFileInfos.reversed().map {
+                val f = runCatching { DocumentFile.fromSingleUri(activity, Uri.parse(it.uri)) }.getOrNull()
+                PdfHecho(it.title, if (f?.exists() == true) Bajadas.peso(f.length()) else "Ya no está en tu celular", it.uri)
+            }
+        }
+    }
+
+    private val dePdf = object : AccionesDePdf {
+        override fun medida(cual: Int) { config.display.pdfPaperSize = HOJAS[cual].second; version++ }
+        override fun nuevo() { hoja = null; activity.fileHandlingDelegate.showPdfFilePicker() }
+        override fun sumar(a: PdfHecho) { hoja = null; activity.fileHandlingDelegate.savePdfToUri(Uri.parse(a.uri)) }
+        override fun quitar(cual: PdfHecho) {
+            config.savedPdfFileInfos.firstOrNull { it.uri == cual.uri }?.let(config::removeSavedPdfFile)
+            pdfs = pdfs - cual
+        }
+    }
+
+    fun empezoPdf() = decir("Haciendo tu PDF…")
+
+    fun terminoPdf(nombre: String, sumada: Boolean, abrir: () -> Unit) = decir(if (sumada) "Sumada a $nombre" else "$nombre ya está", "Abrir", abrir)
+
+    fun falloPdf() = decir("No pude hacer el PDF")
 
     // ── Dibujar ──────────────────────────────────────────────────────────
 
@@ -1050,7 +1116,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             }
             Escena(panel, clave = { 1 }) { PanelDeLuna(datosDelPanel(it), dePanel, alto, arriba, conTeclado, dictado) }
             Escena(hoja, clave = { it::class }) { Hojas(it, alto, conTeclado) }
-            Escena(aviso, clave = { 1 }) {
+            val dice = aviso ?: ESCUCHANDO.takeIf { leyendo && enPagina && barraVisible }
+            Escena(dice, clave = { 1 }) {
                 Row(
                     Modifier.align(Alignment.BottomCenter).padding(24.dp, 0.dp, 24.dp, conTeclado + 110.dp)
                         .despide().entra(0, 20.dp, .8f).background(c.texto, CircleShape).padding(20.dp, 0.dp, if (it.boton == null) 20.dp else 6.dp, 0.dp),
@@ -1058,7 +1125,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 ) {
                     Texto(it.texto, 15.0, c.fondo, Modifier.weight(1f, false).padding(vertical = 12.dp), 500, 2, alinea = TextAlign.Center)
                     if (it.boton != null) Texto(
-                        it.boton, 15.0, c.priCaja, Modifier.toque(CircleShape) { aviso = null; it.hacer() }.padding(14.dp, 12.dp), 700, 1,
+                        it.boton, 15.0, c.priCaja, Modifier.toque(CircleShape) { if (it === ESCUCHANDO) activity.ttsViewModel.reset() else { aviso = null; it.hacer() } }.padding(14.dp, 12.dp), 700, 1,
                     )
                 }
             }
@@ -1077,7 +1144,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                         titulo, sitioDe(url).ifBlank { "Página del celular" }, v.canGoBack(), v.canGoForward(), carga != null, esFavorita,
                         bloqueaAqui, v.bloqueados.value, config.getDesktopMode(url), v.isReaderModeOn, config.getWebViewDarkMode(url) == true,
                     ),
-                    alto, abajo, alCerrar = cerrar, alPedir = ::pedir,
+                    alto, abajo, cerrar, { hoja = null; activity.handleShareLongPress() }, ::pedir,
                 )
             }
             is Abierta.DeAcceso -> HojaDeAcceso(
@@ -1096,7 +1163,9 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 if (h.indice == null && !enInicio) decir("Ya está en tu inicio")
             }
             is Abierta.DeImagen -> HojaDeImagen(imagen, alto, abajo, alCerrar = cerrar) { pedirDeImagen(h, it) }
-            is Abierta.DeEnlace -> HojaDeEnlace(enlace, alto, abajo, alCerrar = cerrar) { pedirDeEnlace(h, it) }
+            is Abierta.DeEnlace -> CompositionLocalProvider(LocalArrastre provides arrastre) {
+                HojaDeEnlace(enlace, alto, abajo, alCerrar = cerrar) { pedirDeEnlace(h, it) }
+            }
             is Abierta.VistaPrevia -> HojaDeVistaPrevia(h.titulo, sitioDe(h.url), alto, abajo, cerrar, { hoja = null; otraPestana(h.url) }) { donde ->
                 val incognito = remember { vista?.incognito == true }
                 AndroidView({ enlaces.aparte(incognito).apply { loadUrl(h.url) } }, donde, onRelease = { it.destroy() })
@@ -1109,6 +1178,13 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 { preguntarAntes = !preguntarAntes; sp.edit { putBoolean(K_PREGUNTAR, preguntarAntes) } },
                 { soloConWifi = !soloConWifi; sp.edit { putBoolean(K_SOLO_WIFI, soloConWifi) } },
             )
+            Abierta.Pdf -> {
+                version
+                HojaDePdf(
+                    fotoDelPdf, titulo.ifBlank { sitioDe(url) }, HOJAS.map { it.first },
+                    HOJAS.indexOfFirst { it.second == config.display.pdfPaperSize }, pdfs, dePdf, alto, abajo, cerrar,
+                )
+            }
             is Abierta.Pregunta -> HojaDePregunta(h.que, h.detalle, h.si, alto, abajo, cerrar) { cerrar(); h.hacer() }
         }
     }
@@ -1336,7 +1412,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         }
         override fun delFondo() {
             Paleta.delFondo.value = !Paleta.delFondo.value
-            sp.edit { putBoolean(K_DEL_FONDO, Paleta.delFondo.value) }
+            Paleta.anotar(sp)
         }
         override fun luna() {
             puente.conectar()
@@ -1362,7 +1438,12 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         private val DIA get() = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es"))
         private const val K_PREGUNTAR = "luna_descargas_preguntar"
         private const val K_SOLO_WIFI = "luna_descargas_solo_wifi"
-        private const val K_DEL_FONDO = "luna_colores_del_fondo"
+
+        private val HOJAS = listOf("A4" to PaperSize.ISO_13, "A5" to PaperSize.SIZE_10, "C6" to PaperSize.SIZE_8, "6,7″" to PaperSize.ISO_67)
+
+        /** Se queda mientras el celular lee la página en voz alta. */
+        private val ESCUCHANDO = Aviso("Leyendo en voz alta", "Parar") {}
+
         private const val GOOGLE = "com.google.android.googlequicksearchbox"
 
         /** Cómo llama la página a una imagen: su descripción o su pie de foto. */

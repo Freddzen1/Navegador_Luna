@@ -78,7 +78,6 @@ import info.plateaukao.einkbro.view.dialog.DialogManager
 import info.plateaukao.einkbro.view.dialog.ReceiveDataDialog
 import info.plateaukao.einkbro.view.dialog.SendLinkDialog
 import info.plateaukao.einkbro.view.dialog.compose.FastToggleDialogFragment
-import info.plateaukao.einkbro.view.dialog.compose.SiteSettingsDialogFragment
 import info.plateaukao.einkbro.view.dialog.compose.MenuDialogFragment
 import info.plateaukao.einkbro.view.dialog.compose.TouchAreaDialogFragment
 import info.plateaukao.einkbro.util.Constants
@@ -129,7 +128,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     private val searchSuggestionViewModel: SearchSuggestionViewModel by inject()
 
     // ViewModels
-    private val ttsViewModel: TtsViewModel by koinViewModel()
+    val ttsViewModel: TtsViewModel by koinViewModel()
     private val splitSearchViewModel: SplitSearchViewModel by viewModels()
     private val remoteConnViewModel: RemoteConnViewModel by koinViewModel()
     private val externalSearchViewModel: ExternalSearchViewModel by koinViewModel()
@@ -476,7 +475,24 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     // ── BrowserController implementation ──────────────────────────────────
 
-    override fun newATab() = tabManager.newATab(searchOnSite, { hideSearchPanel() }, { focusOnInput() })
+    override fun newATab() = browserState.cara?.nuevaPestana()
+        ?: tabManager.newATab(searchOnSite, { hideSearchPanel() }, { focusOnInput() })
+
+    private var touchIsForLinkSheet = false
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val wasForLinkSheet = touchIsForLinkSheet
+        touchIsForLinkSheet = browserState.cara?.toque(event) == true
+        if (!touchIsForLinkSheet) return super.dispatchTouchEvent(event)
+        // The page forgets the finger that is now choosing on the link's sheet.
+        if (!wasForLinkSheet) MotionEvent.obtain(event).let {
+            it.action = MotionEvent.ACTION_CANCEL
+            super.dispatchTouchEvent(it)
+            it.recycle()
+        }
+        return true
+    }
+
     override fun duplicateTab() = tabManager.duplicateTab()
     override fun refreshAction() {
         if (ebWebView.isLoadFinish && ebWebView.url?.isNotEmpty() == true) ebWebView.reload()
@@ -535,7 +551,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
     override fun showFileChooser(filePathCallback: ValueCallback<Array<Uri>>) = fileHandlingDelegate.showFileChooser(filePathCallback)
     override fun showEpubDialog() = fileHandlingDelegate.showEpubDialog()
     override fun showWebArchiveFilePicker() = fileHandlingDelegate.showWebArchiveFilePicker()
-    override fun showPdfDialog() = fileHandlingDelegate.showPdfDialog()
+    override fun showPdfDialog() = browserState.cara?.verPdf() ?: fileHandlingDelegate.showPdfFilePicker()
     override fun showOpenEpubFilePicker() = fileHandlingDelegate.showOpenEpubFilePicker()
     override fun savePageForLater() = fileHandlingDelegate.savePageForLater()
     override fun showSavedPages() = fileHandlingDelegate.showSavedPages()
@@ -619,7 +635,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         IntentUnit.shareToLastTarget(this, webView.title, webView.url)
     }
 
-    private fun handleShareLongPress() {
+    fun handleShareLongPress() {
         when (config.browser.shareLongPressAction) {
             ShareLongPressAction.COPY_LINK -> ShareUtil.copyToClipboard(
                 this,
@@ -724,17 +740,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     private fun showSiteSettingsDialog() {
         if (!browserState.isWebViewInitialized) return
-        if (ViewUnit.isTablet(this)) {
-            SiteSettingsDialogFragment(
-                url = ebWebView.url.orEmpty(),
-                onDismissAction = { ebWebView.initPreferences(); ebWebView.reload() },
-            ).show(supportFragmentManager, "site_settings_dialog")
-        } else {
-            // on phones the dialog is too cramped; use the whole screen
-            siteSettingsLauncher.launch(
-                SiteSettingsActivity.createIntent(this, ebWebView.url.orEmpty())
-            )
-        }
+        siteSettingsLauncher.launch(SiteSettingsActivity.createIntent(this, ebWebView.url.orEmpty()))
     }
 
     private fun showUserScriptCommands() {

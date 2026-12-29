@@ -96,7 +96,7 @@ enum class Orden {
 }
 
 @Composable
-fun HojaDelMenu(d: DatosDelMenu, altoPantalla: Dp, abajo: Dp, alCerrar: () -> Unit, alPedir: (Orden) -> Unit) =
+fun HojaDelMenu(d: DatosDelMenu, altoPantalla: Dp, abajo: Dp, alCerrar: () -> Unit, alCompartirLargo: () -> Unit, alPedir: (Orden) -> Unit) =
     Hoja(altoPantalla, abajo, alCerrar) {
         val c = LocalColores.current
         Column(Modifier.fillMaxWidth().padding(8.dp, 12.dp, 8.dp, 12.dp)) {
@@ -110,7 +110,7 @@ fun HojaDelMenu(d: DatosDelMenu, altoPantalla: Dp, abajo: Dp, alCerrar: () -> Un
                 val fondo by animateColorAsState(if (marcado) c.pri else c.tarjeta)
                 Box(
                     Modifier.weight(1f).height(56.dp)
-                        .then(if (puede) Modifier.toque(forma, fondo) { alPedir(orden) } else Modifier.background(fondo, forma)),
+                        .then(if (puede) Modifier.toque(forma, fondo, alCompartirLargo.takeIf { orden == Orden.Compartir }) { alPedir(orden) } else Modifier.background(fondo, forma)),
                     Alignment.Center,
                 ) { Icono(icono, 24.dp, if (marcado) c.sobrePri else c.texto.copy(alpha = if (puede) 1f else .3f), dice = dice) }
             }
@@ -256,7 +256,7 @@ fun BotonAncho(texto: String, fondo: Color, color: Color, modifier: Modifier, ac
 ) { Texto(texto, 16.5, color, peso = 600, lineas = 1) }
 
 @Composable
-private fun Campo(nombre: String, valor: String, teclado: KeyboardType = KeyboardType.Text, alCambiar: (String) -> Unit) {
+internal fun Campo(nombre: String, valor: String, teclado: KeyboardType = KeyboardType.Text, alCambiar: (String) -> Unit) {
     val c = LocalColores.current
     val foco = remember { FocusRequester() }
     Column(
@@ -337,14 +337,5 @@ fun PantallaDeAjustes(d: DatosDeAjustes, a: AccionesDeAjustes, arriba: Dp, abajo
                 Fila(Iconos.codigo, "Luna Web ${d.version}", "Hecho sobre EinkBro, código libre GPL-3.0", alTocar = a::acerca)
             }
         }
-    }
-}
-
-@Composable
-private fun Caja(titulo: String, contenido: @Composable ColumnScope.() -> Unit) {
-    val c = LocalColores.current
-    Column {
-        Texto(titulo, 14.0, c.pri, Modifier.padding(start = 14.dp, bottom = 6.dp, top = 6.dp), 600)
-        Column(Modifier.fillMaxWidth().background(c.bajo, RoundedCornerShape(28.dp)).padding(6.dp), content = contenido)
     }
 }

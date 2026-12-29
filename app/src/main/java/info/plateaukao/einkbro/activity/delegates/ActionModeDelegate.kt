@@ -1,5 +1,16 @@
 package info.plateaukao.einkbro.activity.delegates
 
+import info.plateaukao.einkbro.unit.ShareUtil
+import info.plateaukao.einkbro.luna.ui.MenuDelTexto
+import info.plateaukao.einkbro.luna.ui.DelTexto
+import info.plateaukao.einkbro.luna.ui.DeOtraApp
+import info.plateaukao.einkbro.luna.ui.AIRE_DEL_TEXTO
+import info.plateaukao.einkbro.luna.TemaDeLuna
+import info.plateaukao.einkbro.activity.DictActivity
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.Composable
 import android.content.Intent
 import android.graphics.Point
 import android.view.ActionMode
@@ -20,8 +31,6 @@ import info.plateaukao.einkbro.unit.IntentUnit
 import info.plateaukao.einkbro.unit.ViewUnit
 import info.plateaukao.einkbro.view.EBWebView
 import info.plateaukao.einkbro.view.MainActivityLayout
-import info.plateaukao.einkbro.view.compose.MyTheme
-import info.plateaukao.einkbro.view.dialog.compose.ActionModeMenu
 import info.plateaukao.einkbro.viewmodel.ActionModeMenuState
 import info.plateaukao.einkbro.viewmodel.ActionModeMenuState.*
 import info.plateaukao.einkbro.viewmodel.ActionModeMenuViewModel
@@ -62,19 +71,29 @@ class ActionModeDelegate(
                         }
                     }
 
-                    Translate -> {
-                        translateSelection()
-                        getFocusedWebView().removeTextSelection()
-                        actionModeMenuViewModel.finish()
+                    Copy -> {
+                        ShareUtil.copyToClipboard(activity, actionModeMenuViewModel.selectedText.value)
+                        clearSelection()
                     }
 
-                    is ActionModeMenuState.ReadFromHere -> readFromThisSentence()
+                    Search -> openWith(Intent(Intent.ACTION_PROCESS_TEXT).setClass(activity, DictActivity::class.java))
+                    is OpenWith -> openWith(state.intent)
+
+                    Translate -> {
+                        translateSelection()
+                        clearSelection()
+                    }
+
+                    is ActionModeMenuState.ReadFromHere -> {
+                        readFromThisSentence()
+                        actionModeMenuViewModel.finish()
+                    }
 
                     is SplitSearch -> {
                         splitSearchViewModel.state = state
                         val selectedText = actionModeMenuViewModel.selectedText.value
                         toggleSplitScreen(splitSearchViewModel.getUrl(selectedText))
-                        actionModeMenuViewModel.finish()
+                        clearSelection()
                     }
 
                     is Tts -> {
@@ -82,8 +101,17 @@ class ActionModeDelegate(
                         actionModeMenuViewModel.finish()
                     }
 
-                    is SelectSentence -> getFocusedWebView().selectSentence(browserState.longPressPoint)
-                    is SelectParagraph -> getFocusedWebView().selectParagraph(browserState.longPressPoint)
+                    // The menu stays, so the same one can be asked for again.
+                    is SelectSentence -> {
+                        getFocusedWebView().selectSentence(browserState.longPressPoint)
+                        actionModeMenuViewModel.perform(Idle)
+                    }
+
+                    is SelectParagraph -> {
+                        getFocusedWebView().selectParagraph(browserState.longPressPoint)
+                        actionModeMenuViewModel.perform(Idle)
+                    }
+
                     Idle -> Unit
                 }
             }
@@ -120,11 +148,26 @@ class ActionModeDelegate(
     private fun readFromThisSentence() {
         activity.lifecycleScope.launch {
             val ebWebView = browserState.ebWebView
-            val selectedSentence = ebWebView.getSelectedText()
+            val selected = HelperUnit.unescapeJava(ebWebView.getSelectedText())
+            ebWebView.removeTextSelection()
             val fullText = ebWebView.getRawText()
-            val startIndex = fullText.indexOf(selectedSentence)
-            ttsViewModel.readArticle(fullText.substring(startIndex), ebWebView.title.orEmpty())
+            val startIndex = fullText.indexOf(selected.lineSequence().first().trim())
+            // What is outside the article (a menu, a caption) is read by itself.
+            ttsViewModel.readArticle(if (startIndex < 0) selected else fullText.substring(startIndex), ebWebView.title.orEmpty())
         }
+    }
+
+    private fun openWith(intent: Intent) {
+        activity.startActivity(
+            intent.putExtra(Intent.EXTRA_PROCESS_TEXT, actionModeMenuViewModel.selectedText.value)
+                .putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
+        )
+        clearSelection()
+    }
+
+    private fun clearSelection() {
+        getFocusedWebView().removeTextSelection()
+        actionModeMenuViewModel.finish()
     }
 
     private suspend fun highlightText(highlightStyle: HighlightStyle) {
@@ -190,7 +233,7 @@ class ActionModeDelegate(
             toggleSplitScreen(splitSearchViewModel.getUrl(selectedText))
         } else {
             actionModeMenuViewModel.updateSelectedText(HelperUnit.unescapeJava(selectedText))
-            showActionModeView { getFocusedWebView().removeTextSelection() }
+            showActionModeView()
         }
     }
 
@@ -203,28 +246,15 @@ class ActionModeDelegate(
         isTwoPaneSecondPaneDisplayed = checker
     }
 
-    private fun showActionModeView(clearSelectionAction: () -> Unit) {
-        actionModeMenuViewModel.updateMenuInfos(activity)
+    private fun showActionModeView() {
+        actionModeMenuViewModel.updateOtherActions(activity)
         if (actionModeView == null) {
             actionModeView = ComposeView(activity).apply {
                 id = View.generateViewId()
-                setContent {
-                    val text by actionModeMenuViewModel.selectedText.collectAsState()
-                    MyTheme {
-                        ActionModeMenu(
-                            actionModeMenuViewModel.menuInfos,
-                            actionModeMenuViewModel.showIcons,
-                        ) { intent ->
-                            if (intent != null) {
-                                context.startActivity(intent.apply {
-                                    putExtra(Intent.EXTRA_PROCESS_TEXT, text)
-                                    putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
-                                })
-                            }
-                            clearSelectionAction()
-                            actionModeMenuViewModel.updateActionMode(null)
-                        }
-                    }
+                setContent { TemaDeLuna(null, null) { SelectionMenu() } }
+                // It grows and shrinks with the list of other apps.
+                addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                    if (bottom - top != oldBottom - oldTop) view.post { placeActionModeView(view, actionModeMenuViewModel.clickedPoint.value) }
                 }
             }
             actionModeView?.layoutParams = ViewGroup.LayoutParams(
@@ -238,18 +268,56 @@ class ActionModeDelegate(
         actionModeMenuViewModel.show()
     }
 
+    @Composable
+    private fun SelectionMenu() {
+        val visible by actionModeMenuViewModel.shouldShow.collectAsState()
+        val others by actionModeMenuViewModel.otherActions.collectAsState()
+        MenuDelTexto(
+            visible,
+            remember(visible) { config.display.highlightStyle.ordinal },
+            remember(visible) { config.ui.showActionMenuIcons },
+            remember(others) {
+                others.map { other ->
+                    DeOtraApp(other.title, other.drawable?.toBitmap(96, 96)?.asImageBitmap()) {
+                        actionModeMenuViewModel.perform(if (other.splitSearch != null) SplitSearch(other.splitSearch) else OpenWith(other.intent ?: return@DeOtraApp))
+                    }
+                }
+            },
+            alResaltar = {
+                config.display.highlightStyle = HighlightStyle.entries[it]
+                actionModeMenuViewModel.perform(HighlightText(config.display.highlightStyle))
+            },
+        ) {
+            actionModeMenuViewModel.perform(
+                when (it) {
+                    DelTexto.Copiar -> Copy
+                    DelTexto.Traducir -> Translate
+                    DelTexto.Buscar -> Search
+                    DelTexto.Escuchar -> ReadFromHere
+                    DelTexto.Oracion -> SelectSentence
+                    DelTexto.Parrafo -> SelectParagraph
+                }
+            )
+        }
+    }
+
     /**
      * Puts the selection menu above the selected text, where the hand dragging
      * the selection handles is not in the way; [belowPoint] (under the
-     * selection) is the fallback when there is no room above.
+     * selection) is the fallback when there is no room above. The page starts
+     * below the clock, and the menu brings some air around it for its shadow.
      */
     private fun placeActionModeView(view: View, belowPoint: Point) {
-        // updateViewPosition offsets the view by 10dp, so subtract it here to
-        // end up SELECTION_GAP_DP above the selection, mirroring the gap below.
-        val aboveY = selectionTopPx - view.height -
-            ViewUnit.dpToPixel(SELECTION_GAP_DP + 10).toInt()
-        val point = if (view.height > 0 && aboveY >= 0) Point(belowPoint.x, aboveY) else belowPoint
-        ViewUnit.updateViewPosition(view, point)
+        val root = browserState.binding.root
+        val air = view.resources.displayMetrics.density * AIRE_DEL_TEXTO.value
+        val pageTop = IntArray(2).also { getFocusedWebView().getLocationInWindow(it) }[1] -
+            IntArray(2).also { root.getLocationInWindow(it) }[1]
+        val above = pageTop + selectionTopPx - ViewUnit.dpToPixel(SELECTION_GAP_DP) - view.height + air
+        val below = pageTop + belowPoint.y + ViewUnit.dpToPixel(HANDLE_DP) - air
+        // The bar floats over the last stretch of the page.
+        val lowest = root.height - root.paddingBottom - ViewUnit.dpToPixel(BAR_DP) - view.height + air
+        view.x = (root.width - view.width) / 2f
+        view.y = if (above + air >= root.paddingTop) above else minOf(below, lowest).coerceAtLeast(root.paddingTop - air)
     }
 
     fun updateSelectionRect(left: Float, top: Float, right: Float, bottom: Float) {
@@ -264,6 +332,11 @@ class ActionModeDelegate(
             actionModeView?.visibility = INVISIBLE
         }
         actionModeMenuViewModel.updateClickedPoint(newPoint)
+        // The handles, or a whole sentence, changed what is selected.
+        if (actionModeMenuViewModel.shouldShow.value) activity.lifecycleScope.launch {
+            val text = HelperUnit.unescapeJava(getFocusedWebView().getSelectedText())
+            if (text.isNotBlank()) actionModeMenuViewModel.updateSelectedText(text)
+        }
 
         browserState.longPressPoint = Point(
             ViewUnit.dpToPixel(left.toInt() - 1).toInt(),
@@ -293,5 +366,10 @@ class ActionModeDelegate(
     companion object {
         /** Space between the selection and the menu, above or below it. */
         private const val SELECTION_GAP_DP = 16
+
+        /** What the selection handles take under the text. */
+        private const val HANDLE_DP = 16
+
+        private const val BAR_DP = 96
     }
 }
