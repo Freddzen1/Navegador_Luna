@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.app.SearchManager
 import android.content.Intent
 import android.content.Intent.ACTION_VIEW
+import android.net.Uri
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import info.plateaukao.einkbro.activity.BrowserState
@@ -20,6 +21,7 @@ import info.plateaukao.einkbro.viewmodel.RemoteConnViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 class IntentDispatchDelegate(
     private val activity: FragmentActivity,
@@ -66,7 +68,7 @@ class IntentDispatchDelegate(
 
             ACTION_VIEW -> {
                 initSavedTabs()
-                val viewUri = intent.data?.toNormalScheme() ?: return
+                val viewUri = intent.data?.toNormalScheme()?.takeIf(::isWelcome) ?: return turnAway()
                 if (viewUri.scheme == "content") {
                     activity.lifecycleScope.launch {
                         val (filename, mimeType) = withContext(Dispatchers.IO) {
@@ -117,7 +119,7 @@ class IntentDispatchDelegate(
 
             Intent.ACTION_WEB_SEARCH -> {
                 initSavedTabs()
-                val searchedKeyword = intent.getStringExtra(SearchManager.QUERY).orEmpty()
+                val searchedKeyword = addressOrSearch(intent.getStringExtra(SearchManager.QUERY).orEmpty())
                 if (state.currentAlbumController != null && config.browser.isExternalSearchInSameTab) {
                     updateAlbum(searchedKeyword)
                 } else {
@@ -138,6 +140,8 @@ class IntentDispatchDelegate(
             }
 
             "sc_disable_adblock" -> {
+                // Only our own shortcut comes in through that door, which other apps can't open.
+                if (intent.component?.className?.endsWith(".Atajos") != true) return turnAway()
                 config.browser.adBlock = false
                 BrowserUnit.restartApp(activity)
             }
@@ -145,10 +149,7 @@ class IntentDispatchDelegate(
             Intent.ACTION_SEND -> {
                 initSavedTabs()
                 val sentKeyword = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-                val url =
-                    if (BrowserUnit.isURL(sentKeyword)) sentKeyword else externalSearchViewModel.generateSearchUrl(
-                        sentKeyword
-                    )
+                val url = addressOrSearch(sentKeyword)
                 if (state.currentAlbumController != null && config.browser.isExternalSearchInSameTab) {
                     updateAlbum(url)
                 } else {
@@ -168,8 +169,7 @@ class IntentDispatchDelegate(
                     return
                 }
 
-                val url =
-                    if (BrowserUnit.isURL(text)) text else externalSearchViewModel.generateSearchUrl(text)
+                val url = addressOrSearch(text)
                 if (state.currentAlbumController != null && config.browser.isExternalSearchInSameTab) {
                     updateAlbum(url)
                 } else {
@@ -212,6 +212,33 @@ class IntentDispatchDelegate(
         activity.intent.action = ""
     }
 
+    /**
+     * Any app can send an address here. This app's own files stay out (a page could have
+     * planted a script in its cookies), and so does "javascript:", which would run inside
+     * the page that is open.
+     */
+    private fun isWelcome(uri: Uri): Boolean = when (uri.scheme?.lowercase()) {
+        "http", "https", "content" -> true
+        "file" -> runCatching {
+            val path = File(uri.path.orEmpty()).canonicalPath
+            val own = File(activity.applicationInfo.dataDir).canonicalPath
+            !path.startsWith("$own/") || path.startsWith("$own/files/saved_pages/")
+        }.getOrDefault(false)
+        else -> false
+    }
+
+    /** Nothing to open: the browser as it was. */
+    private fun turnAway() {
+        initSavedTabs { addAlbum("", config.favoriteUrl, true) }
+        activity.intent.action = ""
+    }
+
+    private fun addressOrSearch(text: String): String {
+        val scheme = text.trim().substringBefore(':', "").lowercase()
+        val isAddress = scheme !in NOT_ADDRESSES && BrowserUnit.isURL(text)
+        return if (isAddress) text else externalSearchViewModel.generateSearchUrl(text)
+    }
+
     fun initSavedTabs(whenNoSavedTabs: (() -> Unit)? = null) {
         if (state.currentAlbumController == null) {
             // read once: the getter decodes the whole list from JSON per access
@@ -241,4 +268,7 @@ class IntentDispatchDelegate(
 
     var shouldLoadTabState: Boolean = false
 
+    private companion object {
+        val NOT_ADDRESSES = setOf("javascript", "file", "content", "data", "intent", "about")
+    }
 }

@@ -101,7 +101,7 @@ class EpubReaderActivity: BrowserActivity() {
         // don't need it, since it's not normal web page
     }
 
-    override fun createebWebView(): EBWebView {
+    override fun createebWebView(incognito: Boolean): EBWebView {
         epubReader = EpubReaderView(this, this)
         ebWebView = epubReader
 

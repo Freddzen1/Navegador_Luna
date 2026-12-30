@@ -101,7 +101,7 @@ fun HojaDelMenu(d: DatosDelMenu, altoPantalla: Dp, abajo: Dp, alCerrar: () -> Un
         val c = LocalColores.current
         Column(Modifier.fillMaxWidth().padding(8.dp, 12.dp, 8.dp, 12.dp)) {
             Texto(d.titulo.ifBlank { d.sitio }, 18.0, c.texto, peso = 600, lineas = 1)
-            Texto(d.sitio, 13.5, c.tenue, lineas = 1)
+            TextoDeSitio(d.sitio, 13.5, c.tenue)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
             val boton: @Composable (String, String, Orden, Boolean, Boolean) -> Unit = { icono, dice, orden, puede, marcado ->
@@ -207,7 +207,7 @@ fun HojaDeImagen(d: DatosDeImagen, altoPantalla: Dp, abajo: Dp, alCerrar: () -> 
             }
             Column(Modifier.weight(1f)) {
                 Texto(d.titulo, 18.0, c.texto, peso = 600, lineas = 2, alto = 1.2)
-                Texto(d.sitio, 13.5, c.tenue, lineas = 1)
+                TextoDeSitio(d.sitio, 13.5, c.tenue)
             }
         }
         val forma = RoundedCornerShape(26.dp)

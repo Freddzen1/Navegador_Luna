@@ -425,13 +425,14 @@ class EBWebViewClient(
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
         if (request.isForMainFrame) sitioPedido = request.url.host
-        return handleUri(view, request.url, request.isForMainFrame)
+        return handleUri(view, request.url, request.isForMainFrame, request.hasGesture())
     }
 
     private fun handleUri(
         webView: WebView,
         uri: Uri,
         isForMainFrame: Boolean = true,
+        hasGesture: Boolean = true,
     ): Boolean {
         val url = uri.toString()
         Log.d("ebWebViewClient", "handleUri: $url")
@@ -490,8 +491,13 @@ class EBWebViewClient(
             return false
         }
 
+        // From here on the link leaves for another app. A frame inside the page (an ad) needs a
+        // touch for that, and nobody gets to hand out this phone's files.
+        if (!isForMainFrame && !hasGesture) return true
+        if (uri.scheme?.lowercase() == "content") return true
+
         val packageManager = context.packageManager
-        val browseIntent = Intent(Intent.ACTION_VIEW).setData(uri)
+        val browseIntent = Intent(Intent.ACTION_VIEW).setData(uri).addCategory(Intent.CATEGORY_BROWSABLE)
         if (browseIntent.resolveActivity(packageManager) != null) {
             try {
                 context.startActivity(browseIntent)
@@ -546,6 +552,7 @@ class EBWebViewClient(
         addCategory(Intent.CATEGORY_BROWSABLE)
         component = null
         selector = null
+        flags = flags and SAFE_INTENT_FLAGS
     }
 
     private fun maybeHandleFallbackUrl(webView: WebView, intent: Intent): Boolean {
@@ -560,6 +567,9 @@ class EBWebViewClient(
             return true
         }
 
+        // It loads in the page itself: a "javascript:" here would run as that site.
+        val fallback = Uri.parse(fallbackUrl)
+        if (fallback.scheme != "http" && fallback.scheme != "https") return false
         webView.loadUrl(fallbackUrl)
         return true
     }
@@ -669,13 +679,14 @@ class EBWebViewClient(
         val pageUrl = if (isMainFrame) url else ebWebView.currentPageUrl ?: url
         val acceptCookies = config.getEffectiveConfig(pageUrl).enableCookies
             ?: (config.browser.cookies || cookie.isWhite(url))
+                && (!ebWebView.incognito || ebWebView.hasOwnProfile)
         if (lastAcceptCookies != acceptCookies) {
             lastAcceptCookies = acceptCookies
             CookieManager.getInstance().setAcceptCookie(acceptCookies)
         }
 
         processCustomFontRequest(uri)?.let { return it }
-        dualCaptionProcessor.processUrl(url, requestHeaders)?.let {
+        if (!ebWebView.incognito) dualCaptionProcessor.processUrl(url, requestHeaders)?.let {
             ebWebView.dualCaption = it
             return WebResourceResponse(
                 "application/json",
@@ -796,6 +807,10 @@ class EBWebViewClient(
         // Schemes that WebView must load natively (including inside subframes,
         // e.g. sandboxed blob: iframes) rather than forwarding to ACTION_VIEW.
         private val WEBVIEW_INTERNAL_SCHEMES = setOf("blob", "data", "about")
+
+        // What a page may ask of the app it opens: where its window goes, nothing else.
+        private const val SAFE_INTENT_FLAGS = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or
+            Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT
 
         internal fun isWebViewInternalUrl(url: String): Boolean {
             val scheme = url.substringBefore(':', missingDelimiterValue = "").lowercase()

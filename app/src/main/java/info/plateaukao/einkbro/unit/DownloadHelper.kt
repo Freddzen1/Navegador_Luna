@@ -21,6 +21,7 @@ import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.activity.BrowserActivity
 import info.plateaukao.einkbro.luna.Bajadas
 import info.plateaukao.einkbro.luna.Cara
+import info.plateaukao.einkbro.luna.conectarConGalletas
 import info.plateaukao.einkbro.unit.HelperUnit.needGrantStoragePermission
 import info.plateaukao.einkbro.view.EBWebView
 import info.plateaukao.einkbro.view.EBToast.showShort
@@ -32,7 +33,6 @@ import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLDecoder
 import java.lang.ref.WeakReference
 import java.util.Base64
@@ -225,7 +225,7 @@ object DownloadHelper {
             return
         }
 
-        val filename = Uri.decode(guessFilename(url, contentDisposition, mimeType, webView?.url))
+        val filename = sanitizeFilename(Uri.decode(guessFilename(url, contentDisposition, mimeType, webView?.url)))
 
         if (url.startsWith("blob:")) {
             if (webView == null) {
@@ -429,14 +429,13 @@ object DownloadHelper {
             notifyStarted(activity, filename)
         } catch (e: Exception) {
             Log.w("browser", "DownloadManager failed, falling back to direct download: $e")
-            directDownload(activity, url, cookie, userAgent, filename, mimeType)
+            directDownload(activity, url, userAgent, filename, mimeType)
         }
     }
 
     private fun directDownload(
         activity: Activity,
         url: String,
-        cookie: String?,
         userAgent: String,
         filename: String,
         mimeType: String
@@ -444,13 +443,11 @@ object DownloadHelper {
         notifyStarted(activity, filename)
         (activity as LifecycleOwner).lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val connection = URL(url).openConnection() as HttpURLConnection
-                connection.instanceFollowRedirects = true
-                connection.addRequestProperty("User-Agent", userAgent)
-                if (cookie != null) connection.addRequestProperty("Cookie", cookie)
-                connection.connectTimeout = 15000
-                connection.readTimeout = 30000
-                connection.connect()
+                val connection = conectarConGalletas(url) {
+                    setRequestProperty("User-Agent", userAgent)
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                }
 
                 if (connection.responseCode != HttpURLConnection.HTTP_OK) {
                     withContext(Dispatchers.Main) {
@@ -555,6 +552,8 @@ object DownloadHelper {
         return filename
             .replace(Regex("[/\\\\]"), "_")
             .replace(Regex("[\\x00-\\x1f]"), "")
+            // Invisible marks that flip the reading order: "foto<mark>gpj.apk" would read as a .jpg.
+            .replace(Regex("[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]"), "")
             .trim()
             .ifBlank { "download" }
     }

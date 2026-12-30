@@ -1,6 +1,5 @@
 package info.plateaukao.einkbro.browser
 
-import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import info.plateaukao.einkbro.preference.ConfigManager
@@ -9,6 +8,7 @@ import info.plateaukao.einkbro.preference.EinkImageMode
 import info.plateaukao.einkbro.unit.EinkImageCache
 import info.plateaukao.einkbro.unit.EinkImageProcessor
 import info.plateaukao.einkbro.data.remote.SharedHttpClient
+import info.plateaukao.einkbro.luna.conGalletas
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayInputStream
@@ -48,12 +48,6 @@ class EinkImageInterceptor(
                 }
             }
             requestBuilder.header("Accept-Encoding", "identity")
-            // Add cookies from WebView's CookieManager (CDNs like Instagram require auth cookies)
-            val cookies = CookieManager.getInstance().getCookie(url)
-            if (!cookies.isNullOrEmpty()) {
-                requestBuilder.header("Cookie", cookies)
-            }
-
             httpClient.newCall(requestBuilder.build()).execute().use { response ->
                 if (response.code !in 200..299) return null
 
@@ -150,6 +144,8 @@ class EinkImageInterceptor(
             SharedHttpClient.default.newBuilder()
                 .connectTimeout(10, TimeUnit.SECONDS)
                 .readTimeout(10, TimeUnit.SECONDS)
+                // CDNs like Instagram require auth cookies
+                .conGalletas()
                 .build()
         }
 

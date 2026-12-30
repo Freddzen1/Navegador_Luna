@@ -285,7 +285,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
             albumViewModel = albumViewModel,
             bookmarkManager = bookmarkManager,
             externalSearchViewModel = externalSearchViewModel,
-            createWebView = { createebWebView() },
+            createWebView = ::createebWebView,
             createTouchListener = { chromeSetupDelegate.createMultiTouchTouchListener(it) },
             keyHandlerSetWebView = { keyHandler.setWebView(it) },
             addHistoryAction = { title, url -> addHistory(title, url) },
@@ -1076,7 +1076,7 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         lazyLoad: Boolean = false,
     ) = tabManager.addAlbum(title, url, foreground, incognito, enablePreloadWebView, lazyLoad)
 
-    open fun createebWebView(): EBWebView = EBWebView(this, this).apply { overScrollMode = View.OVER_SCROLL_NEVER }
+    open fun createebWebView(incognito: Boolean): EBWebView = EBWebView(this, this, incognito).apply { overScrollMode = View.OVER_SCROLL_NEVER }
 
     @SuppressLint("InlinedApi")
     open fun dispatchIntent(intent: Intent) = intentDispatchDelegate.dispatchIntent(intent)

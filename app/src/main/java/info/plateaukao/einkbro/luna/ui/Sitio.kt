@@ -90,7 +90,7 @@ fun PantallaDelSitio(d: DatosDelSitio, a: AccionesDelSitio, arriba: Dp, abajo: D
             Row(Modifier.fillMaxWidth().background(c.priCaja, RoundedCornerShape(28.dp)).padding(14.dp, 13.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 Box(Modifier.size(50.dp).background(c.pri, Galleta(8, .07f)), Alignment.Center) { Icono(Iconos.mundo, 26.dp, c.sobrePri) }
                 Column(Modifier.weight(1f)) {
-                    Texto(d.sitio, 18.0, c.sobrePriCaja, peso = 600, lineas = 1)
+                    TextoDeSitio(d.sitio, 18.0, c.sobrePriCaja, peso = 600)
                     val solo = if (d.alcance == 0) "solo para este sitio" else "solo para ${d.alcances[d.alcance].replaceFirstChar { it.lowercase() }}"
                     Texto(
                         when (d.cambios) { 0 -> "Igual que los demás sitios"; 1 -> "1 cambio $solo"; else -> "${d.cambios} cambios $solo" },

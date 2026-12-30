@@ -122,11 +122,18 @@ class EBWebChromeClient(
     }
 
     private fun isGoogleLoginUrl(url: String): Boolean {
-        return url.contains("accounts.google.com");
+        return isFrom(url, "accounts.google.com")
     }
 
     private fun isFacebookLoginUrl(url: String): Boolean {
-        return url.contains("facebook") && !url.contains("story") && !url.contains("l.php")
+        return isFrom(url, "facebook.com") && !url.contains("story") && !url.contains("l.php")
+    }
+
+    // The popup shows no address: only the real site may open there, never one that just carries the name.
+    private fun isFrom(url: String, site: String): Boolean {
+        val uri = Uri.parse(url)
+        val host = uri.host.orEmpty().lowercase()
+        return uri.scheme == "https" && (host == site || host.endsWith(".$site"))
     }
 
     @Suppress("DEPRECATION")
@@ -147,7 +154,7 @@ class EBWebChromeClient(
         webSettings.databaseEnabled = true
         webSettings.javaScriptEnabled = true
         webSettings.javaScriptCanOpenWindowsAutomatically = true
-        webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        webSettings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         val manager = CookieManager.getInstance()
         manager.setAcceptThirdPartyCookies(webView, true)
 
@@ -193,9 +200,11 @@ class EBWebChromeClient(
     }
 
     override fun onPermissionRequest(request: PermissionRequest?) {
-        if (request?.resources?.contains("android.webkit.resource.AUDIO_CAPTURE") == true) {
+        val microphone = PermissionRequest.RESOURCE_AUDIO_CAPTURE
+        // Only the page on screen, only after a touch on it, and only the microphone.
+        if (request?.resources?.contains(microphone) == true && ebWebView.isForeground && ebWebView.hasUserInteractionOnCurrentPage) {
             HelperUnit.grantPermissionsMicrophone(ebWebView.context as Activity)
-            request.grant(request.resources)
+            request.grant(arrayOf(microphone))
         } else {
             super.onPermissionRequest(request)
         }

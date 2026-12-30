@@ -98,7 +98,8 @@ class WebViewConfigApplier(
             javaScriptCanOpenWindowsAutomatically = config.browser.enableJavascript
             setSupportMultipleWindows(config.browser.enableJavascript)
             setGeolocationEnabled(config.browser.shareLocation)
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            // Like Chrome: a page with a padlock may still show pictures without one, never run scripts without it.
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             mediaPlaybackRequiresUserGesture = !config.browser.enableVideoAutoplay
             setRenderPriority(WebSettings.RenderPriority.HIGH)
 

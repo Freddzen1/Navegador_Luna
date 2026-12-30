@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -47,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -209,6 +211,22 @@ fun Texto(
     overflow = TextOverflow.Ellipsis,
     style = estilo(tam, color, peso, alto, espacio, alinea),
 )
+
+/** De quién es la página. Si no cabe se corta por delante, porque el dueño se lee al final. */
+@Composable
+fun TextoDeSitio(sitio: String, tam: Double, color: Color, modifier: Modifier = Modifier, peso: Int = 400) {
+    val forma = estilo(tam, color, peso)
+    val medidor = rememberTextMeasurer()
+    BoxWithConstraints(modifier) {
+        val ancho = constraints.maxWidth
+        val visto = remember(sitio, ancho, forma) {
+            fun cabe(t: String) = medidor.measure(t, forma, softWrap = false, maxLines = 1).size.width <= ancho
+            if (cabe(sitio)) sitio
+            else "…" + sitio.drop((1..sitio.length).toList().binarySearch { if (cabe("…" + sitio.drop(it))) 1 else -1 }.let { -it })
+        }
+        BasicText(visto, maxLines = 1, softWrap = false, style = forma)
+    }
+}
 
 @Composable
 fun estilo(

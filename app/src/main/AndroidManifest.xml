@@ -227,6 +227,11 @@
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcuts" />
         </activity>
+        <!-- Por aquí entran los atajos del ícono; otras apps no pueden usarla. -->
+        <activity-alias
+            android:name=".activity.Atajos"
+            android:exported="false"
+            android:targetActivity=".activity.BrowserActivity" />
         <activity
             android:name=".activity.EpubReaderActivity"
             android:exported="true"

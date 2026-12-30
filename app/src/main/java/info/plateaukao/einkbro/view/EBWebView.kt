@@ -34,6 +34,7 @@ import info.plateaukao.einkbro.browser.JsWebInterface
 import info.plateaukao.einkbro.caption.DualCaptionProcessor
 import info.plateaukao.einkbro.caption.YouTubeCaptionFetcher
 import info.plateaukao.einkbro.database.BookmarkManager
+import info.plateaukao.einkbro.luna.Incognito
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.HighlightStyle
 import info.plateaukao.einkbro.unit.BookmarkRenderer
@@ -62,6 +63,7 @@ import kotlin.coroutines.resume
 open class EBWebView(
     context: Context,
     var webViewCallback: WebViewCallback?,
+    startsIncognito: Boolean = false,
 ) : WebView(context), AlbumController, KoinComponent {
     private var onScrollChangeListener: OnScrollChangeListener? = null
     // var: a lazily restored tab hands its Album over so the tab keeps its
@@ -131,7 +133,11 @@ open class EBWebView(
     val isTwoColumnReaderOn: Boolean
         get() = readerHelper.isTwoColumnActive()
 
-    var incognito: Boolean = false
+    /** This tab keeps its cookies and storage apart from the rest, and they are wiped with it. */
+    var hasOwnProfile = false
+        private set
+
+    var incognito: Boolean = startsIncognito
         set(value) {
             field = value
             toggleCookieSupport(!value)
@@ -427,6 +433,8 @@ open class EBWebView(
     }
 
     init {
+        // Before anything else touches the WebView: later it is too late to move it.
+        if (startsIncognito) hasOwnProfile = Incognito.apartar(this)
         isForeground = false
         webViewClient =
             EBWebViewClient(this) { title, url -> webViewCallback?.addHistory(title, url) }
@@ -793,7 +801,8 @@ open class EBWebView(
      * from — the association WebView's onReceivedIcon cannot provide.
      */
     fun probeFavicon(pageUrl: String) {
-        if (!pageUrl.startsWith("http") || errorPageUrl != null) return
+        // Icons are kept per site: in incognito that would be a trace of the visit.
+        if (incognito || !pageUrl.startsWith("http") || errorPageUrl != null) return
         val host = Uri.parse(pageUrl).host ?: return
         val aliasHost = redirectedFromHost?.takeIf { !faviconFetcher.isHandled(it) }
         if (faviconFetcher.isHandled(host) && aliasHost == null) return
@@ -908,6 +917,8 @@ open class EBWebView(
         stopLoading()
         onPause()
         clearHistory()
+        if (hasOwnProfile) Incognito.soltar(this)
+        hasOwnProfile = false
         visibility = GONE
         removeAllViews()
         super.destroy()

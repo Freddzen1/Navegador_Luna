@@ -80,7 +80,7 @@ fun BarraFlotante(d: DatosDeBarra, a: AccionesDeBarra, modifier: Modifier = Modi
                 if (d.incognito) 18.dp else 15.dp, c.tenue,
                 dice = if (d.segura) "Conexión segura" else "Conexión no segura",
             )
-            Texto(d.sitio, 15.5, c.texto, Modifier.weight(1f, false), 500, 1)
+            TextoDeSitio(d.sitio, 15.5, c.texto, Modifier.weight(1f, false), 500)
         }
         CaritaDeLuna(54.dp, Modifier.toque(CircleShape, alTocar = a::luna), saluda = true)
         Box(Modifier.size(42.dp).salta(d.pestanas).toque(CircleShape, largo = a::nuevaPestana, alTocar = a::pestanas).semantics { contentDescription = "Pestañas abiertas" }, Alignment.Center) {

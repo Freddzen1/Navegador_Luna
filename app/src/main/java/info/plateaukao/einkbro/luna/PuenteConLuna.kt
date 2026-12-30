@@ -99,6 +99,16 @@ class PuenteConLuna(private val context: Context) {
         if (!atado) estado = if (abrirApp() == null) Estado.SinApp else Estado.AppVieja
     }
 
+    /** Si está su app y si sabe hablar con el navegador, sin despertarla. */
+    fun mirar() {
+        if (atado) return
+        val hay = context.packageManager.resolveService(Intent(ACCION).setPackage(APP), 0) != null
+        estado = if (hay) Estado.Despertando else if (abrirApp() == null) Estado.SinApp else Estado.AppVieja
+    }
+
+    /** Su carita también puede llegar antes de hablarle por primera vez. */
+    fun releerCarita() { imagen(CARITA)?.let { carita = it } }
+
     /** Espera a que la app de Luna conteste; la primera vez tarda en abrirse. */
     suspend fun conectado(): Boolean {
         if (!atado) conectar()

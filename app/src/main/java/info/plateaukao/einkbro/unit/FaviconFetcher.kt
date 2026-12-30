@@ -5,13 +5,13 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
 import android.util.Log
-import android.webkit.CookieManager
 import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.database.FaviconInfo
 import info.plateaukao.einkbro.unit.FaviconCandidates.Candidate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import info.plateaukao.einkbro.data.remote.SharedHttpClient
+import info.plateaukao.einkbro.luna.conGalletas
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
@@ -37,6 +37,8 @@ class FaviconFetcher(
     private val client = baseClient.newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
+        // Icons on private sites (intranets, logged-in dashboards) need the session.
+        .conGalletas()
         .build()
 
     // Hosts already fetched this process; one icon request per host per session is
@@ -158,13 +160,10 @@ class FaviconFetcher(
         }
 
     private fun request(url: String, accept: String): Request {
-        val builder = Request.Builder().url(url)
+        return Request.Builder().url(url)
             .header("Accept", accept)
             .header("User-Agent", USER_AGENT)
-        // Icons on private sites (intranets, logged-in dashboards) need the session.
-        runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
-            ?.takeIf { it.isNotBlank() }?.let { builder.header("Cookie", it) }
-        return builder.build()
+            .build()
     }
 
     private fun decodeDataUri(uri: String): ByteArray? {

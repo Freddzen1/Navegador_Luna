@@ -31,18 +31,18 @@ import java.util.concurrent.TimeUnit
 /** Las imágenes de una página: traerlas, guardarlas en la galería y pasárselas a otra app. */
 class Imagenes(private val context: Context, red: OkHttpClient) {
     private val red = red.newBuilder().callTimeout(40, TimeUnit.SECONDS).build()
+    private val conSesion = this.red.newBuilder().conGalletas().build()
 
     class Imagen(val datos: ByteArray, val tipo: String, val nombre: String)
 
-    /** Se pide como la pide la página: con sus cookies y diciendo desde dónde. */
-    suspend fun traer(url: String, pagina: String, navegador: String): Imagen? = withContext(Dispatchers.IO) {
+    /** Se pide como la pide la página: con sus cookies y diciendo desde dónde. En incógnito, sin ellas. */
+    suspend fun traer(url: String, pagina: String, navegador: String, incognito: Boolean): Imagen? = withContext(Dispatchers.IO) {
         runCatching {
             if (url.startsWith("data:")) return@runCatching deDatos(url)
             if (!url.startsWith("http")) return@runCatching null
             val pedido = Request.Builder().url(url).header("User-Agent", navegador).header("Accept", "image/*")
             if (pagina.startsWith("https") || url.startsWith("http:")) pedido.header("Referer", pagina)
-            CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }?.let { pedido.header("Cookie", it) }
-            red.newCall(pedido.build()).execute().use { r ->
+            (if (incognito) red else conSesion).newCall(pedido.build()).execute().use { r ->
                 val cuerpo = r.body ?: return@use null
                 if (!r.isSuccessful || cuerpo.contentLength() > LIMITE) return@use null
                 val fuente = cuerpo.source()

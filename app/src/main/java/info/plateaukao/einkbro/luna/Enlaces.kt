@@ -3,7 +3,6 @@ package info.plateaukao.einkbro.luna
 import android.net.Uri
 import android.util.Base64
 import android.view.View.MeasureSpec
-import android.webkit.CookieManager
 import info.plateaukao.einkbro.activity.BrowserActivity
 import info.plateaukao.einkbro.view.EBWebView
 import io.github.edsuns.adfilter.AdFilter
@@ -20,6 +19,7 @@ import kotlin.coroutines.resume
 /** Los enlaces de una página sin abrirlos: a dónde llevan de verdad, qué archivo son y qué dicen. */
 class Enlaces(private val activity: BrowserActivity, red: OkHttpClient) {
     private val red = red.newBuilder().callTimeout(8, TimeUnit.SECONDS).build()
+    private val conSesion = this.red.newBuilder().conGalletas().build()
     private val sinSeguir = this.red.newBuilder().callTimeout(5, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
 
     class Archivo(val url: String, val tipo: String, val disposicion: String, val largo: Long)
@@ -61,12 +61,11 @@ class Enlaces(private val activity: BrowserActivity, red: OkHttpClient) {
     }
 
     /** Qué hay al otro lado, sin bajarlo. */
-    suspend fun queEs(url: String, pagina: String, navegador: String): Archivo = withContext(Dispatchers.IO) {
+    suspend fun queEs(url: String, pagina: String, navegador: String, incognito: Boolean): Archivo = withContext(Dispatchers.IO) {
         runCatching {
             val pedido = Request.Builder().url(url).head().header("User-Agent", navegador)
             if (pagina.startsWith("https") || url.startsWith("http:")) pedido.header("Referer", pagina)
-            CookieManager.getInstance().getCookie(url)?.takeIf { it.isNotBlank() }?.let { pedido.header("Cookie", it) }
-            red.newCall(pedido.build()).execute().use { r ->
+            (if (incognito) red else conSesion).newCall(pedido.build()).execute().use { r ->
                 if (!r.isSuccessful) return@use null
                 Archivo(r.request.url.toString(), r.header("Content-Type").orEmpty().substringBefore(';').trim(), r.header("Content-Disposition").orEmpty(), r.header("Content-Length")?.toLongOrNull() ?: -1)
             }
@@ -74,8 +73,7 @@ class Enlaces(private val activity: BrowserActivity, red: OkHttpClient) {
     }
 
     /** Una pestaña que no está en la lista: con su bloqueador, pero sin historial ni avisos. */
-    fun aparte(incognito: Boolean) = EBWebView(activity, null).also {
-        if (incognito) it.incognito = true
+    fun aparte(incognito: Boolean) = EBWebView(activity, null, incognito).also {
         AdFilter.get().setupWebView(it)
     }
 

@@ -1,6 +1,6 @@
 package info.plateaukao.einkbro.caption
 
-import android.webkit.CookieManager
+import info.plateaukao.einkbro.luna.conectarConGalletas
 import info.plateaukao.einkbro.preference.ConfigManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -9,7 +9,6 @@ import kotlinx.serialization.json.Json
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import java.net.HttpURLConnection
-import java.net.URL
 
 class DualCaptionProcessor : KoinComponent {
     private val config: ConfigManager by inject()
@@ -21,6 +20,9 @@ class DualCaptionProcessor : KoinComponent {
 
     fun processUrl(url: String, requestHeaders: Map<String, String>? = null): String? {
         if (!url.contains(urlWithCaption)) return null
+        // Any page can ask for an address with that word in it; only the video sites get it fetched here.
+        val host = android.net.Uri.parse(url).host.orEmpty()
+        if (VIDEO_SITES.none { host == it || host.endsWith(".$it") }) return null
 
         val rawCaption: ByteArray = runBlocking { fetchWithCookies(url, requestHeaders) }
         if (rawCaption.isEmpty()) return null
@@ -85,9 +87,9 @@ class DualCaptionProcessor : KoinComponent {
     ): ByteArray {
         return withContext(Dispatchers.IO) {
             try {
-                val connection = URL(url).openConnection() as HttpURLConnection
+                val connection = conectarConGalletas(url) {
                 if (requestHeaders.isNullOrEmpty()) {
-                    connection.addRequestProperty(
+                    addRequestProperty(
                         "User-Agent",
                         "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
                     )
@@ -112,16 +114,13 @@ class DualCaptionProcessor : KoinComponent {
                             // need the full body, never a 304.
                             "if-none-match", "if-modified-since",
                             "if-match", "if-unmodified-since" -> Unit
-                            else -> connection.addRequestProperty(name, value)
+                            else -> addRequestProperty(name, value)
                         }
                     }
                 }
-                CookieManager.getInstance().getCookie(url)?.let {
-                    connection.addRequestProperty("Cookie", it)
+                connectTimeout = 10000
+                readTimeout = 10000
                 }
-                connection.connectTimeout = 10000
-                connection.readTimeout = 10000
-                connection.connect()
                 if (connection.responseCode == HttpURLConnection.HTTP_OK) {
                     connection.inputStream.use { it.readBytes() }
                 } else ByteArray(0)
@@ -133,5 +132,6 @@ class DualCaptionProcessor : KoinComponent {
 
     companion object {
         const val urlWithCaption = "timedtext"
+        private val VIDEO_SITES = listOf("youtube.com", "youtube-nocookie.com")
     }
 }

@@ -43,7 +43,7 @@ class TabManager(
     private val albumViewModel: AlbumViewModel,
     private val bookmarkManager: BookmarkManager,
     private val externalSearchViewModel: ExternalSearchViewModel,
-    private val createWebView: () -> EBWebView,
+    private val createWebView: (incognito: Boolean) -> EBWebView,
     private val createTouchListener: (EBWebView) -> View.OnTouchListener,
     private val keyHandlerSetWebView: (EBWebView) -> Unit,
     private val addHistoryAction: (String, String) -> Unit,
@@ -113,14 +113,13 @@ class TabManager(
     ) {
         // the preloaded webview snapshots settings at creation time; desktop
         // mode may have been toggled since, so refresh the user agent
-        val newWebView = (preloadedWebView?.also { it.updateUserAgentString() }
-            ?: createWebView()).apply {
+        val newWebView = takeWebView(incognito).apply {
             this.albumTitle = title
             this.incognito = incognito
             setOnTouchListener(createTouchListener(this))
         }
 
-        maybeCreateNewPreloadWebView(enablePreloadWebView, newWebView)
+        if (!incognito) maybeCreateNewPreloadWebView(enablePreloadWebView, newWebView)
 
         updateTabPreview(newWebView, url)
         updateWebViewCount()
@@ -132,6 +131,11 @@ class TabManager(
         adFilterProvider().setupWebView(newWebView)
     }
 
+    /** An incognito tab is born apart; the one kept ready already belongs to the normal side. */
+    private fun takeWebView(incognito: Boolean): EBWebView =
+        if (incognito) createWebView(true)
+        else preloadedWebView?.also { it.updateUserAgentString() } ?: createWebView(false)
+
     private fun maybeCreateNewPreloadWebView(
         enablePreloadWebView: Boolean,
         newWebView: EBWebView,
@@ -140,7 +144,7 @@ class TabManager(
         if (enablePreloadWebView) {
             newWebView.postDelayed({
                 if (preloadedWebView == null) {
-                    preloadedWebView = createWebView()
+                    preloadedWebView = createWebView(false)
                 }
             }, 500)
         }
@@ -211,12 +215,11 @@ class TabManager(
     /** Swaps a [LazyAlbumController] for a real EBWebView, keeping its Album. */
     private fun materializeIfNeeded(controller: AlbumController): AlbumController {
         val lazy = controller as? LazyAlbumController ?: return controller
-        val webView = (preloadedWebView?.also { it.updateUserAgentString() }
-            ?: createWebView()).apply {
+        val webView = takeWebView(lazy.incognito).apply {
             if (lazy.incognito) incognito = true
             setOnTouchListener(createTouchListener(this))
         }
-        maybeCreateNewPreloadWebView(true, webView)
+        if (!lazy.incognito) maybeCreateNewPreloadWebView(true, webView)
 
         lazy.album.attachController(webView)
         webView.album = lazy.album
@@ -389,12 +392,11 @@ class TabManager(
         val reloadUrl = if (now - lastRecovery > CRASH_LOOP_WINDOW_MS) savedUrl else ""
         crashRecoveryTimes[album.id] = now
 
-        val replacement = (preloadedWebView?.also { it.updateUserAgentString() }
-            ?: createWebView()).apply {
+        val replacement = takeWebView(crashed.incognito).apply {
             incognito = crashed.incognito
             setOnTouchListener(createTouchListener(this))
         }
-        maybeCreateNewPreloadWebView(true, replacement)
+        if (!crashed.incognito) maybeCreateNewPreloadWebView(true, replacement)
 
         album.attachController(replacement)
         replacement.album = album
@@ -475,12 +477,15 @@ class TabManager(
         // mid-load doesn't replace a resolved title with the "..." placeholder
         val previousTitles = config.tab.savedAlbumInfoList.associate { it.url to it.title }
         val albumControllers = browserContainer.list()
-        val albumInfoList = albumControllers
+        // Incognito tabs are never written down: they would come back as normal ones.
+        val savedControllers = albumControllers
+            .filter { !it.isIncognito() }
             .filter { !it.albumUrl.startsWith("data") }
             .filter {
                 (it.albumUrl.isNotBlank() && it.albumUrl != BrowserUnit.URL_ABOUT_BLANK) ||
                         it.initAlbumUrl.isNotBlank()
             }
+        val albumInfoList = savedControllers
             .map { controller ->
                 val url = controller.albumUrl.ifBlank { controller.initAlbumUrl }
                 val title = controller.albumTitle
@@ -489,11 +494,21 @@ class TabManager(
                 AlbumInfo(title, url)
             }
         config.tab.savedAlbumInfoList = albumInfoList
-        config.tab.currentAlbumIndex = browserContainer.indexOf(state.currentAlbumController)
+        val current = state.currentAlbumController
+        config.tab.currentAlbumIndex =
+            if (current?.isIncognito() == true) {
+                // The closest one to its left that is written down.
+                albumControllers.take(browserContainer.indexOf(current).coerceAtLeast(0)).count { it in savedControllers }.minus(1).coerceAtLeast(0)
+            } else {
+                savedControllers.indexOf(current)
+            }
         if (albumInfoList.isNotEmpty() && config.tab.currentAlbumIndex >= albumInfoList.size) {
             config.tab.currentAlbumIndex = albumInfoList.size - 1
         }
     }
+
+    private fun AlbumController.isIncognito(): Boolean =
+        (this as? EBWebView)?.incognito ?: (this as? LazyAlbumController)?.incognito ?: false
 
     fun updateWebViewCount() {
         val subScript = browserContainer.size()

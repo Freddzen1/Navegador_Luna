@@ -232,6 +232,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         if (estado.isWebViewInitialized) activity.engancharDeslizar()
         cargarInicio()
         scope.launch { activity.ttsViewModel.readingState.collect { leyendo = it != TtsReadingState.IDLE } }
+        scope.launch { delay(3_000); Incognito.barrer() }
     }
 
     fun bordes() = activity.hastaLosBordes()
@@ -342,7 +343,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         version++
         scope.launch { logos.traer(elegido()) }
         if (enInicio) cargarInicio()
-        if (panel != null) puente.conectar() else Estampas.traer(activity)
+        if (panel != null) puente.conectar() else Estampas.traer(activity) { if (it == Estampas.CARITA) puente.releerCarita() }
     }
 
     fun alSalir() {
@@ -506,7 +507,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         }
         if (rodeo) scope.launch { val u = enlaces.averiguar(enlace.orEmpty()); if (hoja === esta) imagen = imagen.copy(enlace = u?.let(::enCorto) ?: "google.com") }
         val navegador = v.settings.userAgentString.orEmpty()
-        traida = scope.async { imagenes.traer(url, pagina, navegador) }.also { t ->
+        traida = scope.async { imagenes.traer(url, pagina, navegador, v.incognito) }.also { t ->
             scope.launch {
                 val foto = t.await()?.let { imagenes.miniatura(it) } ?: return@launch
                 if (hoja === esta) imagen = imagen.copy(foto = foto.asImageBitmap())
@@ -627,7 +628,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 }
                 DeEnlace.Descargar -> {
                     val v = vista
-                    val a = enlaces.queEs(u, url, v?.settings?.userAgentString.orEmpty())
+                    val a = enlaces.queEs(u, url, v?.settings?.userAgentString.orEmpty(), incognito)
                     DownloadHelper.download(activity, a.url, a.disposicion, a.tipo, null, a.largo)
                 }
                 DeEnlace.AbrirAfuera -> lanzar(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(u)), "Abrir con"))
@@ -1233,7 +1234,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     @Composable
     private fun Ajustes(arriba: Dp, abajo: Dp) {
         version
-        LaunchedEffect(Unit) { BUSCADORES.keys.forEach { launch { logos.traer(it) } } }
+        LaunchedEffect(Unit) { puente.mirar(); BUSCADORES.keys.forEach { launch { logos.traer(it) } } }
         val filtros = AdFilter.get().viewModel.filters.value.values.filter { it.isEnabled }
         val fecha = filtros.maxOfOrNull { it.updateTime } ?: 0L
         PantallaDeAjustes(
@@ -1246,7 +1247,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 else "%,d reglas, del %s".format(Locale("es"), filtros.sumOf { it.filtersCount }, SimpleDateFormat("d 'de' MMMM", Locale("es")).format(Date(fecha))),
                 when (config.display.darkMode) { DarkMode.SYSTEM -> 0; DarkMode.DISABLED -> 1; DarkMode.FORCE_ON -> 2 },
                 Paleta.delFondo.value, Paleta.puedeDelFondo,
-                when (puente.estado) {
+                if (puente.estado in SE_HABLAN && Estampas.noLasTiene(activity)) "Le faltan sus dibujos nuevos, compílala otra vez"
+                else when (puente.estado) {
                     PuenteConLuna.Estado.Lista -> "Conectada, con ${puente.modelo}"
                     PuenteConLuna.Estado.Dormida -> "Conectada, despierta cuando le hablas"
                     PuenteConLuna.Estado.Cargando -> "Conectada, cargando su modelo"
@@ -1484,6 +1486,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
               return dice.replace(/\s+/g, ' ').slice(0, 140);
             })(DIRECCION)
         """.trimIndent()
+        private val SE_HABLAN = PuenteConLuna.Estado.entries - setOf(PuenteConLuna.Estado.SinApp, PuenteConLuna.Estado.AppVieja)
         private val BUSCADORES = linkedMapOf(
             "Google" to SearchEngine.GOOGLE, "DuckDuckGo" to SearchEngine.DUCKDUCKGO, "Bing" to SearchEngine.BING,
             "Startpage" to SearchEngine.STARTPAGE, "Ecosia" to SearchEngine.ECOSIA,
@@ -1502,7 +1505,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
               }
               for (var e = document.elementFromPoint(innerWidth / 2, 3); e; e = e.parentElement) {
                 var f = getComputedStyle(e).backgroundColor;
-                if (f && !/, 0\)$|transparent/.test(f)) return f;
+                if (f && !/^rgba\(.*, 0\)$|^transparent$/.test(f)) return f;
               }
               return 'rgb(255, 255, 255)';
             })()

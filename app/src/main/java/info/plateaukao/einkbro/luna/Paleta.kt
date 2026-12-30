@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.Font
@@ -60,13 +61,15 @@ object Paleta {
         val n30 = c(android.R.color.system_neutral1_700)
         val n20 = c(android.R.color.system_neutral1_800)
         val n10 = c(android.R.color.system_neutral1_900)
+        // Con el tema negro de algunos Android los primeros tonos son casi iguales, y las tarjetas se perdían en el fondo.
+        val negro = n10.luminance() < .002f
         return Colores(
             oscuro = true,
             fondo = n10,
-            bajo = lerp(n10, n20, .3f),
-            tarjeta = lerp(n10, n20, .7f),
-            alto = lerp(n20, n30, .2f),
-            tope = lerp(n20, n30, .8f),
+            bajo = if (negro) lerp(n10, n30, .3f) else lerp(n10, n20, .3f),
+            tarjeta = if (negro) lerp(n10, n30, .48f) else lerp(n10, n20, .7f),
+            alto = if (negro) lerp(n10, n30, .68f) else lerp(n20, n30, .2f),
+            tope = if (negro) lerp(n10, n30, .93f) else lerp(n20, n30, .8f),
             texto = c(android.R.color.system_neutral1_100),
             tenue = lerp(c(android.R.color.system_neutral2_200), c(android.R.color.system_neutral2_300), .4f),
             apagado = c(android.R.color.system_neutral2_400),

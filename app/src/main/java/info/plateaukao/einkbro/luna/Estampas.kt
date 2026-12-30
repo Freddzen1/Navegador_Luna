@@ -15,13 +15,14 @@ import java.io.File
 import kotlin.concurrent.thread
 
 /**
- * Las dos imágenes de Luna para cuando una página no abre. Vienen de su app, como su carita, y se guardan aquí:
- * así salen también sin internet. Se piden una sola vez por cada versión de su app; mientras no estén, la página
+ * Las dos imágenes de Luna para cuando una página no abre, y su carita para la barra. Vienen de su app y se
+ * guardan aquí: así salen también sin internet y sin haber hablado antes con ella. Se piden una sola vez por cada versión de su app; mientras no estén, la página
  * de error lleva la galleta con la luna.
  */
 object Estampas {
     const val SIN_INTERNET = "sin_internet"
     const val NO_ABRE = "no_abre"
+    const val CARITA = "carita"
 
     private const val PEDIDAS = "estampas_de_luna"
     private const val PIDE = 5
@@ -35,16 +36,22 @@ object Estampas {
         archivo(context, cual).takeIf { it.length() > 0 }?.let { "data:image/webp;base64," + Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) }
     }.getOrNull()
 
+    private fun version(context: Context) = runCatching { context.packageManager.getPackageInfo(PuenteConLuna.APP, 0).lastUpdateTime }.getOrNull()
+
+    /** Ya se le pidieron a la app de Luna que está instalada, y no las trae: es de antes de los dibujos. */
+    fun noLasTiene(context: Context) =
+        version(context).let { it != null && it == context.getSharedPreferences(PEDIDAS, Context.MODE_PRIVATE).getLong(PEDIDAS, 0) } && !archivo(context, SIN_INTERNET).exists()
+
     /** Las pide si faltan o si la app de Luna es otra. [alLlegar] corre en el hilo principal con cada una. */
     fun traer(context: Context, alLlegar: (String) -> Unit = {}) {
         val app = context.applicationContext
-        val version = runCatching { app.packageManager.getPackageInfo(PuenteConLuna.APP, 0).lastUpdateTime }.getOrNull() ?: return
+        val version = version(app) ?: return
         val notas = app.getSharedPreferences(PEDIDAS, Context.MODE_PRIVATE)
         if (notas.getLong(PEDIDAS, 0) == version) return
         if (enCamino) { esperan += alLlegar; return }
 
         val principal = Handler(Looper.getMainLooper())
-        val faltan = mutableSetOf(SIN_INTERNET, NO_ABRE)
+        val faltan = mutableSetOf(SIN_INTERNET, NO_ABRE, CARITA)
         var conexion: ServiceConnection? = null
         var conectada = false
         fun terminar(preguntada: Boolean) {
