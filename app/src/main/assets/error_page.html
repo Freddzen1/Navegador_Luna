@@ -31,10 +31,9 @@
   button[disabled] { opacity: .6; }
   @media (orientation: landscape) and (max-height: 560px) {
     /* Con el celular acostado no caben una debajo de otra: la imagen va a la izquierda y el texto a la derecha. */
-    body { position: relative; align-items: flex-start; text-align: left; padding: 0 32px 84px 52vw; }
-    #luna, #galleta { position: absolute; right: 52vw; top: 50%; }
-    #luna { width: 250px; margin: -154px 0 0; }
-    #galleta { margin: -108px 0 0; }
+    body { position: relative; align-items: flex-start; text-align: left; padding: 0 32px 20px 52vw; }
+    #luna, #galleta { position: absolute; right: 52vw; top: calc(50% - 10px); margin: 0; transform: translateY(-50%); }
+    #luna { width: 84vh; max-width: 250px; }
     button { margin-top: 20px; }
   }
 </style>
