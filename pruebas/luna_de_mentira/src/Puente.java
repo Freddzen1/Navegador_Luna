@@ -62,13 +62,15 @@ public class Puente extends Service {
     }
 
     /** Para grabar las animaciones despacio: adb shell setprop debug.luna.lenta 4. */
-    private static int lenta() {
-        try (Scanner l = new Scanner(Runtime.getRuntime().exec("getprop debug.luna.lenta").getInputStream())) { return l.hasNextInt() ? l.nextInt() : 1; }
-        catch (Exception e) { return 1; }
+    private static int lenta() { return puesto("lenta", 1); }
+
+    private static int puesto(String cual, int si_no) {
+        try (Scanner l = new Scanner(Runtime.getRuntime().exec("getprop debug.luna." + cual).getInputStream())) { return l.hasNextInt() ? l.nextInt() : si_no; }
+        catch (Exception e) { return si_no; }
     }
 
     private void estado() {
-        Bundle b = new Bundle(); b.putString("estado", estado); b.putString("modelo", "Luna E4B"); b.putInt("contexto", 8192);
+        Bundle b = new Bundle(); b.putString("estado", estado); b.putString("modelo", "Luna E4B"); b.putInt("contexto", puesto("contexto", 8192));
         mandar(101, b);
     }
 
@@ -78,7 +80,7 @@ public class Puente extends Service {
                 JSONArray a = new JSONArray(crudo);
                 String sistema = "";
                 for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).getString("role").equals("system")) sistema += a.getJSONObject(i).getString("content");
-                Log.i("prueba", "mensajes " + a.length() + ", página " + sistema.length() + " letras: " + sistema.substring(0, Math.min(220, sistema.length())).replace("\n", " / "));
+                Log.i("prueba", "mensajes " + a.length() + ", página " + sistema.length() + " letras, charla " + charla(a) + ": " + sistema.substring(0, Math.min(220, sistema.length())).replace("\n", " / "));
                 Log.i("prueba", "comillas " + (sistema.split("\"\"\"", -1).length - 1) + ", renglones antes " + sistema.split("\"\"\"", -1)[0].split("\n").length);
                 Log.i("prueba", "al final: " + (sistema.contains("\"\"\"") ? sistema.substring(sistema.lastIndexOf("\"\"\"") + 3).trim() : "").replace("\n", " / "));
                 StringBuilder r = new StringBuilder();
@@ -88,6 +90,12 @@ public class Puente extends Service {
                 else if (p >= 0 && sistema.contains("Cometa Quinde")) {
                     for (String l : sistema.substring(p + 3).split("\n")) if (l.length() < 90) Log.i("prueba", "renglón: " + l);
                     r.append(a.getJSONObject(a.length() - 1).getString("content").contains("max") ? COMO_LUNA_MAX : COMO_LUNA);
+                }
+                else if (p >= 0 && a.getJSONObject(a.length() - 1).getString("content").contains("alimenta")) {
+                    // Solo sabe lo que le llegó: si el párrafo se pierde por el camino, no lo encuentra.
+                    String dice = "La página no lo dice.";
+                    for (String l : sistema.substring(p + 3).split("\n")) if (l.contains("escarabajos")) dice = l;
+                    Log.i("prueba", "comida: " + dice); r.append(dice);
                 }
                 else if (p >= 0 && sistema.contains("Tororoí de las quebradas")) {
                     for (String l : sistema.substring(p + 3).split("\n")) Log.i("prueba", "renglón: " + l);
@@ -104,6 +112,8 @@ public class Puente extends Service {
                         r.append(++n).append(". **Punto ").append(n).append(":** ").append(linea, 0, 80).append("… [[").append(cita).append("]]\n");
                     }
                 }
+                // Para llenar la charla: contesta largo.
+                if (a.getJSONObject(a.length() - 1).getString("content").contains("que mas")) for (int i = 0; i < 28; i++) r.append(" Y todavía hay más cosas que contar de esta página.");
                 List<String> trozos = new ArrayList<>();
                 for (int i = 0; i < r.length(); i += 7) trozos.add(r.substring(i, Math.min(r.length(), i + 7)));
                 long pausa = (crudo.contains("vive\"}") ? 900 : 60) * lenta();
@@ -111,6 +121,8 @@ public class Puente extends Service {
             } catch (JSONException e) { Log.e("prueba", "mal", e); }
         });
     }
+
+    private static int charla(JSONArray a) throws JSONException { int n = 0; for (int i = 0; i < a.length(); i++) if (!a.getJSONObject(i).getString("role").equals("system")) n += a.getJSONObject(i).getString("content").length(); return n; }
 
     /** De la página de ejemplo se sabe la traducción; de lo demás devuelve las mismas líneas, para ver que no falte ninguna. */
     private static final String[][] SABE = {

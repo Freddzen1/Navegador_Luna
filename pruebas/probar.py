@@ -1412,7 +1412,7 @@ def vinetas():
         time.sleep(1)
     for t in vistos:
         for x in t:
-            if "[[" in x or "]]" in x or "Avilista" in x or x.strip() in ("*", "-", "•"): falla(f"se ve «{x}»")
+            if "[[" in x or "]]" in x or "Avilista" in x and "Consultado" not in x or x.strip() in ("*", "-", "•"): falla(f"se ve «{x}»")
     time.sleep(5); foto("listo"); t = textos(); print("vueltas:", len(vistos), t)
     for d in ("Es un ave chica que camina por el suelo del bosque.", "1", "2", "3", "Come insectos, larvas y lombrices."):
         if d not in t: falla(f"falta «{d}»")
@@ -1422,7 +1422,38 @@ def vinetas():
     r = [l.split("renglón: ")[1].strip() for l in sh("logcat -d -s prueba:I").splitlines() if "renglón: " in l]; print("lo que leyó:", r)
     if not any("lombrices" in x for x in r): falla("no le llegó lo que come")
     if any("Avilista" in x or x == "Notas" for x in r): falla("le llegaron las notas al pie")
-    cierres("vinetas")
+    cierres("vinetas"); print("al seguir la charla:", pregunta_por_la_comida("sigue"))
+
+
+def pregunta_por_la_comida(nombre):
+    """Lo segundo que él preguntó, en la misma charla: Luna tiene que encontrarlo en lo que le llegó."""
+    sh("logcat -c"); sh("setprop debug.luna.lenta 1"); campo(); sh("input text 'dime%sde%sque%sse%salimenta?'"); time.sleep(1); tocar("Enviar", 9); foto(nombre)
+    hay = sh("logcat -d -s prueba:I"); van = re.findall(r"mensajes (\d+), página (\d+)", hay); dice = re.findall(r"comida: (.*)", hay)
+    print("  mensajes y letras:", van, "| contesta:", dice)
+    if not dice or "lombrices" not in dice[-1]: falla(f"{nombre}: no supo de qué se alimenta")
+    if not van or int(van[-1][0]) < 4: falla(f"{nombre}: no le llegó la charla de antes")
+    return dice[-1:] or None
+
+
+def jocotoco():
+    """La página que él mandó, en el Wikipedia del celular: un resumen y después «de qué se alimenta», con la sección cerrada y abierta."""
+    instalar(); COMO = """(()=>{const h=[...document.querySelectorAll('h2')].find(e=>/^Alimentaci/.test(e.textContent.trim()));if(!h)return 'no está el título';const e=[...document.querySelectorAll('p')].find(p=>/escarabajos/.test(p.textContent));return JSON.stringify({sitio:location.host,seVe:!!(e&&e.offsetHeight)})})()"""
+    for vez, abierta in (("cerrada", False), ("abierta", True)):
+        abrir("https://es.wikipedia.org/wiki/Grallaria_ridgelyi", 14)
+        if ('"seVe":true' in str(pagina(COMO, "Grallaria"))) != abierta: pagina("""(()=>{const h=[...document.querySelectorAll('h2')].find(e=>/^Alimentaci/.test(e.textContent.trim()));(h.closest('.mw-heading,.section-heading')||h).click()})()""", "Grallaria"); time.sleep(2)
+        print(vez, pagina(COMO, "Grallaria")); boton_de_luna(6); tocar("Resúmemela en cortito", 12); foto(f"{vez}_resumen"); print(vez, pregunta_por_la_comida(f"{vez}_sigue")); cierres(vez); tocar("Cerrar", 2, obligado=False)
+
+
+def larga():
+    """Una página que no cabe y una charla larga: lo que se suelta es lo más viejo que se dijo, nunca la página."""
+    sh("setprop debug.luna.contexto 4096"); instalar(); abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus", 12); boton_de_luna(6); tocar("Resúmemela en cortito", 12)
+    for i in range(5): sh("setprop debug.luna.lenta 1"); campo(); sh("input text 'y%sque%smas?'"); time.sleep(1); tocar("Enviar", 22)
+    van = [tuple(map(int, x)) for x in re.findall(r"mensajes (\d+), página (\d+) letras, charla (\d+)", sh("logcat -d -s prueba:I"))]; print("mensajes, página, charla:", van); foto("larga")
+    if len(van) < 6: falla("no contestó las seis")
+    for m, p, c in van:
+        if p < 7000 or p + c > (4096 - 1400) * 3 + 3000 + 1600: falla(f"no cabe: {m} mensajes, página {p}, charla {c}")
+    if van and van[-1][0] >= 10: falla("no soltó nada de la charla, y no probé lo que quería")
+    cierres("larga")
 
 
 def halley():
