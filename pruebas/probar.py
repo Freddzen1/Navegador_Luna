@@ -1427,7 +1427,13 @@ def vinetas():
 
 def pregunta_por_la_comida(nombre):
     """Lo segundo que él preguntó, en la misma charla: Luna tiene que encontrarlo en lo que le llegó."""
-    sh("logcat -c"); sh("setprop debug.luna.lenta 1"); campo(); sh("input text 'dime%sde%sque%sse%salimenta?'"); time.sleep(1); tocar("Enviar", 9); foto(nombre)
+    sh("logcat -c"); sh("setprop debug.luna.lenta 1"); campo(); sh("input text 'dime%sde%sque%sse%salimenta?'"); time.sleep(1)
+    # Un emulador lento sigue escribiendo un rato: se manda cuando ya está todo.
+    for _ in range(12):
+        escrito = [t for t in textos() if t.endswith("alimenta?")]
+        if escrito: break
+        time.sleep(1)
+    print("  escrito:", escrito or textos()[:30]); tocar("Enviar", 9); foto(nombre)
     hay = sh("logcat -d -s prueba:I"); van = re.findall(r"mensajes (\d+), página (\d+)", hay); dice = re.findall(r"comida: (.*)", hay)
     print("  mensajes y letras:", van, "| contesta:", dice)
     if not dice or "lombrices" not in dice[-1]: falla(f"{nombre}: no supo de qué se alimenta")
@@ -1437,9 +1443,9 @@ def pregunta_por_la_comida(nombre):
 
 def jocotoco():
     """La página que él mandó, en el Wikipedia del celular: un resumen y después «de qué se alimenta», con la sección cerrada y abierta."""
-    instalar(); COMO = """(()=>{const h=[...document.querySelectorAll('h2')].find(e=>/^Alimentaci/.test(e.textContent.trim()));if(!h)return 'no está el título';const e=[...document.querySelectorAll('p')].find(p=>/escarabajos/.test(p.textContent));return JSON.stringify({sitio:location.host,seVe:!!(e&&e.offsetHeight)})})()"""
+    COMO = """(()=>{const h=[...document.querySelectorAll('h2')].find(e=>/^Alimentaci/.test(e.textContent.trim()));if(!h)return 'no está el título';const e=[...document.querySelectorAll('p')].find(p=>/escarabajos/.test(p.textContent));return JSON.stringify({sitio:location.host,seVe:!!(e&&e.offsetHeight)})})()"""
     for vez, abierta in (("cerrada", False), ("abierta", True)):
-        abrir("https://es.wikipedia.org/wiki/Grallaria_ridgelyi", 14)
+        instalar(); abrir("https://es.wikipedia.org/wiki/Grallaria_ridgelyi", 14)
         if ('"seVe":true' in str(pagina(COMO, "Grallaria"))) != abierta: pagina("""(()=>{const h=[...document.querySelectorAll('h2')].find(e=>/^Alimentaci/.test(e.textContent.trim()));(h.closest('.mw-heading,.section-heading')||h).click()})()""", "Grallaria"); time.sleep(2)
         print(vez, pagina(COMO, "Grallaria")); boton_de_luna(6); tocar("Resúmemela en cortito", 12); foto(f"{vez}_resumen"); print(vez, pregunta_por_la_comida(f"{vez}_sigue")); cierres(vez); tocar("Cerrar", 2, obligado=False)
 
