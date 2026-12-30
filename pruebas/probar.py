@@ -1112,12 +1112,13 @@ def laboratorio(url, nombre, seg=30):
             if str(r).startswith("false"): break
             time.sleep(4)
         time.sleep(3)
+    sh("locksettings set-disabled false")  # con pantalla de bloqueo, como un celular de verdad
     abre(fondo=True); toca_play(); foto(nombre + "_pagina"); print("  ve:", pagina("JSON.stringify(__lunaSuena.estado())"))
     sh("input keyevent HOME"); time.sleep(2); suena("al salir", seg); caidas()
     sh("cmd statusbar expand-notifications"); time.sleep(3); foto(nombre + "_aviso", ancho=560); sh("cmd statusbar collapse"); time.sleep(1.5)
     sh("cmd media_session dispatch pause"); time.sleep(3); igual("la pausa del aviso", pagina(video_ + ".paused"), True); print("  servicio en pausa:", "isForeground=true" in sh("dumpsys activity services prueba.video")); sh("cmd media_session dispatch play"); time.sleep(3); igual("y seguir", pagina(video_ + ".paused"), False)
     sh("am start -a android.settings.SETTINGS"); time.sleep(3); suena("con otra app delante", seg)
-    sh("input keyevent 223"); time.sleep(3); suena("con la pantalla apagada", seg + 20); print("  ", sh("dumpsys power | grep mWakefulness=").strip()); sh("dumpsys battery unplug; dumpsys deviceidle force-idle"); suena("dormido del todo", seg); sh("dumpsys deviceidle unforce; dumpsys battery reset")
+    sh("input keyevent 223"); time.sleep(3); suena("con la pantalla apagada", seg + 20); print("  ", sh("dumpsys power | grep mWakefulness=").strip()); pagina("document.querySelector('video').currentTime = 5"); sh("dumpsys battery unplug; dumpsys deviceidle force-idle"); suena("dormido del todo", seg); sh("dumpsys deviceidle unforce; dumpsys battery reset")
     sh("input keyevent 224"); time.sleep(3); foto(nombre + "_bloqueada", ancho=560); sh("wm dismiss-keyguard"); time.sleep(2)
     abre(fondo=True, ventanita=True); toca_play(); sh("input keyevent HOME"); time.sleep(4); foto(nombre + "_ventanita", ancho=560); print("  medidas:", pagina("JSON.stringify([innerWidth, innerHeight, ...Object.values(document.querySelector('video').getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round)])"))
     igual("está en ventanita", "ventanita true" in adb("logcat", "-d", "-s", "prueba:I"), True); suena("en ventanita", 20); sh("am start -a android.settings.SETTINGS"); time.sleep(3); foto(nombre + "_ventanita_otra_app", ancho=560); suena("en ventanita con otra app", 15)
