@@ -12,6 +12,7 @@ import androidx.constraintlayout.widget.ConstraintSet
 import androidx.core.content.ContextCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import info.plateaukao.einkbro.R
+import info.plateaukao.einkbro.luna.Marco
 import info.plateaukao.einkbro.unit.ViewUnit.dp
 import info.plateaukao.einkbro.view.ThemedBorders
 
@@ -83,7 +84,7 @@ class MainContentLayout(
             root.addView(swipeRefreshLayout)
 
             // main_content FrameLayout inside SwipeRefreshLayout
-            val mainContent = FrameLayout(context).apply {
+            val mainContent = Marco(context).apply {
                 id = R.id.main_content
                 layoutParams = FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT,

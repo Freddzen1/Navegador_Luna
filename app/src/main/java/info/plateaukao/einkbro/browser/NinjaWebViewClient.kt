@@ -3,6 +3,7 @@ package info.plateaukao.einkbro.browser
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.http.SslError
@@ -31,6 +32,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import info.plateaukao.einkbro.R
+import info.plateaukao.einkbro.luna.Preguntas
+import info.plateaukao.einkbro.luna.Suena
 import info.plateaukao.einkbro.view.compose.MyTheme
 import info.plateaukao.einkbro.caption.DualCaptionProcessor
 import info.plateaukao.einkbro.preference.ConfigManager
@@ -186,11 +189,13 @@ class EBWebViewClient(
 
     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
         super.onPageStarted(view, url, favicon)
+        Suena.paginaNueva(ebWebView)
+        Suena.mirarPagina(ebWebView)
+        Preguntas.paginaNueva(ebWebView)
         ebWebView.currentPageUrl = url
         // Applied at every document start (not only loadUrl) so reloads, link
         // taps and redirects honor the per-site image switch (issue #634).
         url?.let { ebWebView.applyImagePolicy(it) }
-        errorPagePresenter.onPageStarted(url)
         // A committing document invalidates reader-mode state carried from the
         // previous page: covers link taps and JS navigations that bypass
         // loadUrl/reload (issue #309). Same-document fragment jumps don't fire
@@ -323,6 +328,8 @@ class EBWebViewClient(
             ebWebView.evaluateJsFile("speech_synthesis_polyfill.js", withPrefix = false)
         }
 
+        Suena.mirarPagina(ebWebView)
+
         // Safety net for sites whose hydration chain is broken by our filters
         // (see fix_dsd_pending.js).
         ebWebView.evaluateJsFile("fix_dsd_pending.js", withPrefix = false)
@@ -446,6 +453,12 @@ class EBWebViewClient(
             return true
         }
 
+        // The error page of a site whose padlock is broken. Only it leaves a failed address to open.
+        if (url.startsWith("einkbro://sincandado")) {
+            webView.post { ebWebView.abrirSinCandado() }
+            return true
+        }
+
         // Start page actions (assets/start_page.html)
         if (url.startsWith("einkbro://")) {
             // They belong to the start page; a site has no business opening our dialogs.
@@ -494,54 +507,36 @@ class EBWebViewClient(
         }
 
         // From here on the link leaves for another app. A frame inside the page (an ad) needs a
-        // touch for that, and nobody gets to hand out this phone's files.
+        // touch for that, nobody gets to hand out this phone's files, and a page nobody is
+        // looking at (opened to be read, or in another tab) has no one to ask.
         if (!isForMainFrame && !hasGesture) return true
         if (uri.scheme?.lowercase() == "content") return true
+        if (ebWebView.webViewCallback == null || !ebWebView.isForeground) return true
 
-        val packageManager = context.packageManager
-        val browseIntent = Intent(Intent.ACTION_VIEW).setData(uri).addCategory(Intent.CATEGORY_BROWSABLE)
-        if (browseIntent.resolveActivity(packageManager) != null) {
-            try {
-                context.startActivity(browseIntent)
-                return true
-            } catch (e: Exception) {
-            }
+        // prevent google map intent from opening google map app directly. Use browser instead!
+        if (url.startsWith("intent://www.google.com/maps")) return true
+
+        val leaving = if (!url.startsWith("intent:")) Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+        else runCatching { Intent.parseUri(url, Intent.URI_INTENT_SCHEME).sanitizedForWebIntent() }.getOrNull() ?: return true
+        val app = context.packageManager.resolveActivity(leaving, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+
+        if (app == null) {
+            if (url.startsWith("intent:") && maybeHandleFallbackUrl(webView, leaving, hasGesture)) return true
+            // An app that is not installed: its page in the store, if the link says which one it is.
+            val store = leaving.`package`?.let { Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$it")) }
+            if (store != null) ask(store, hasGesture) else if (hasGesture) Preguntas.nadieLoAbre(ebWebView)
+            return true
         }
-        if (url.startsWith("intent:")) {
-            // prevent google map intent from opening google map app directly. Use browser instead!
-            if (url.startsWith("intent://www.google.com/maps")) {
-                return true
-            }
-            try {
-                val intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME).sanitizedForWebIntent()
-                if (intent.resolveActivity(context.packageManager) != null || intent.data?.scheme == "market") {
-                    try {
-                        context.startActivity(intent)
-                    } catch (e: Exception) {
-                        EBToast.show(context, R.string.toast_load_error)
-                    }
-                    return true
-                }
-
-                if (maybeHandleFallbackUrl(webView, intent)) return true
-
-                context.startActivity(intent)
-                return true
-            } catch (e: Exception) {
-                //not an intent uri
-                return false
-            }
+        // It leads right back here.
+        if (app.packageName == context.packageName) {
+            leaving.dataString?.takeIf { it.startsWith("http://") || it.startsWith("https://") }?.let(webView::loadUrl)
+            return true
         }
-
-        // handle rest scenarios: something like abc://, xyz://
-        try {
-            context.startActivity(browseIntent)
-        } catch (e: Exception) {
-            // ignore
-        }
-
-        return true //do nothing in other cases
+        ask(leaving, hasGesture)
+        return true
     }
+
+    private fun ask(leaving: Intent, hasGesture: Boolean) = Preguntas.salir(ebWebView, leaving, hasGesture)
 
     /**
      * Hygiene for intents built from web content: only implicit BROWSABLE
@@ -557,15 +552,10 @@ class EBWebViewClient(
         flags = flags and SAFE_INTENT_FLAGS
     }
 
-    private fun maybeHandleFallbackUrl(webView: WebView, intent: Intent): Boolean {
+    private fun maybeHandleFallbackUrl(webView: WebView, intent: Intent, hasGesture: Boolean): Boolean {
         val fallbackUrl = intent.getStringExtra("browser_fallback_url") ?: return false
         if (fallbackUrl.startsWith("market://")) {
-            val intent = Intent.parseUri(fallbackUrl, Intent.URI_INTENT_SCHEME).sanitizedForWebIntent()
-            try {
-                context.startActivity(intent)
-            } catch (e: Exception) {
-                EBToast.show(context, R.string.toast_load_error)
-            }
+            ask(Intent.parseUri(fallbackUrl, Intent.URI_INTENT_SCHEME).sanitizedForWebIntent(), hasGesture)
             return true
         }
 
@@ -582,7 +572,10 @@ class EBWebViewClient(
         host: String?,
         realm: String?,
     ) {
-        sslHandler.onReceivedHttpAuthRequest(handler)
+        // The page on screen may ask; a picture it brings from somewhere else may not.
+        val page = ebWebView.webViewCallback != null && ebWebView.isForeground && host != null &&
+                host.substringBefore(':').equals(sitioPedido, ignoreCase = true)
+        if (page) Preguntas.clave(ebWebView, host!!, handler) else handler?.cancel()
     }
 
     override fun onReceivedError(

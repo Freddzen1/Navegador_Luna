@@ -7,6 +7,7 @@ import info.plateaukao.einkbro.preference.NewTabBehavior
 import androidx.documentfile.provider.DocumentFile
 import androidx.compose.runtime.CompositionLocalProvider
 import android.view.MotionEvent
+import android.view.View
 import androidx.compose.ui.draw.drawWithContent
 import android.app.Activity
 import android.app.role.RoleManager
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -152,6 +154,24 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         data object DeDescargas : Abierta
         data object Pdf : Abierta
         data class Pregunta(val que: String, val detalle: String, val si: String, val hacer: () -> Unit) : Abierta
+        /** Las que hace un sitio. Se contestan siempre: cerrarla de cualquier modo es no contestar. */
+        class DePermiso(val v: EBWebView, val que: Prestado, val sitio: String, responder: (Preguntas.Respuesta?) -> Unit) : DelSitio<Preguntas.Respuesta?>(null, responder)
+        class DeSalida(val app: String?, val sitio: String, responder: (Boolean) -> Unit) : DelSitio<Boolean>(false, responder)
+        class DeClave(val sitio: String, responder: (Pair<String, String>?) -> Unit) : DelSitio<Pair<String, String>?>(null, responder)
+    }
+
+    private sealed class DelSitio<T>(private val sinRespuesta: T, private var responder: ((T) -> Unit)?) : Abierta {
+        private val desde = SystemClock.elapsedRealtime()
+
+        /** Falso si la hoja recién sale: ese toque era para la página, que pudo pedirlo justo ahí. */
+        fun contestar(r: T): Boolean {
+            if (SystemClock.elapsedRealtime() - desde < 450) return false
+            responder?.invoke(r)
+            responder = null
+            return true
+        }
+
+        fun seCerro() { responder?.invoke(sinRespuesta); responder = null }
     }
 
     private var pantalla by mutableStateOf<Pantalla?>(null)
@@ -183,7 +203,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     private var leyendo by mutableStateOf(false)
 
-    private class Aviso(val texto: String, val boton: String?, val hacer: () -> Unit)
+    private class Aviso(val texto: String, val boton: String?, val ancho: Boolean = false, val hacer: () -> Unit)
 
     private var vista by mutableStateOf<EBWebView?>(null)
     private var url by mutableStateOf("")
@@ -240,6 +260,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     /** La página empieza debajo de la hora; esa franja toma su color. */
     fun acomodar(insets: WindowInsetsCompat?) {
         val raiz = estado.binding.root
+        if (enVentanita) { raiz.setBackgroundColor(ColorAndroid.BLACK); raiz.setPadding(0, 0, 0, 0); return }
         val i = insets ?: raiz.rootWindowInsets?.let { WindowInsetsCompat.toWindowInsetsCompat(it, raiz) } ?: return
         val arriba = i.getInsets(WindowInsetsCompat.Type.statusBars()).top
         val teclado = if (activity.currentFocus is EBWebView) i.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
@@ -248,6 +269,67 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         raiz.setBackgroundColor(colorDePagina)
         if (raiz.paddingTop != arriba || raiz.paddingBottom != abajo) raiz.setPadding(0, arriba, 0, abajo)
     }
+
+    // ── La ventanita ─────────────────────────────────────────────────────
+
+    private var enVentanita = false
+
+    /** En la ventanita solo cabe el video. */
+    fun enVentanita(si: Boolean) {
+        enVentanita = si
+        if (si) { hoja = null; esconderTeclado() }
+        capa.visibility = if (si) View.GONE else View.VISIBLE
+        acomodar(null)
+    }
+
+    private fun irAVentanita() {
+        if (!Suena.irAVentanita(activity)) decir("Android tiene apagada la ventanita", "Prender") {
+            lanzar(Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS", Uri.fromParts("package", activity.packageName, null)))
+        }
+    }
+
+    /** Desde los controles del celular: la pestaña que suena. */
+    fun verLoQueSuena() {
+        val suya = Suena.vista?.album ?: return
+        despejar()
+        if (suya !== vista?.album) mostrarPestana(suya.id)
+    }
+
+    // ── Lo que preguntan los sitios ──────────────────────────────────────
+
+    private val sePuedePreguntar get() = pantalla == null && !enVentanita && hoja !is DelSitio<*>
+
+    /** Falso si ahora no se le puede preguntar. */
+    fun pedirPermiso(v: EBWebView, que: Prestado, sitio: String, responder: (Preguntas.Respuesta?) -> Unit): Boolean {
+        if (!sePuedePreguntar || v !== estado.ebWebView) return false
+        esconderTeclado()
+        hoja = Abierta.DePermiso(v, que, sitio, responder)
+        return true
+    }
+
+    /** La página que lo pedía ya no está. */
+    fun olvidarPermiso(v: EBWebView) { if ((hoja as? Abierta.DePermiso)?.v === v) hoja = null }
+
+    fun preguntarSalida(app: String?, sitio: String, responder: (Boolean) -> Unit) {
+        if (!sePuedePreguntar) return
+        esconderTeclado()
+        hoja = Abierta.DeSalida(app, sitio, responder)
+    }
+
+    fun pedirClave(sitio: String, responder: (Pair<String, String>?) -> Unit): Boolean {
+        if (!sePuedePreguntar) return false
+        hoja = Abierta.DeClave(sitio, responder)
+        return true
+    }
+
+    fun detuveVentana(abrir: () -> Unit) {
+        if (aviso?.ancho == true || pantalla != null) return
+        val este = Aviso("Detuve una ventana que se abrió sola", "Abrir", true, abrir)
+        aviso = este
+        scope.launch { delay(7000); if (aviso === este) aviso = null }
+    }
+
+    fun avisar(que: String, boton: String? = null, hacer: () -> Unit = {}) = decir(que, boton, hacer)
 
     // ── Avisos del navegador ─────────────────────────────────────────────
 
@@ -458,7 +540,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     }
 
     private fun decir(que: String, boton: String? = null, hacer: () -> Unit = {}) {
-        val este = Aviso(que, boton, hacer)
+        val este = Aviso(que, boton, hacer = hacer)
         aviso = este
         scope.launch { delay(if (boton == null) 2600 else 6000); if (aviso === este) aviso = null }
     }
@@ -1121,7 +1203,15 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             Escena(panel, clave = { 1 }) { PanelDeLuna(datosDelPanel(it), dePanel, alto, arriba, conTeclado, dictado) }
             Escena(hoja, clave = { it::class }) { Hojas(it, alto, conTeclado) }
             val dice = aviso ?: ESCUCHANDO.takeIf { leyendo && enPagina && barraVisible }
-            Escena(dice, clave = { 1 }) {
+            val c1 = Suena.cosa
+            val video = v.takeIf { enPagina && encontrar == null && sinTeclado && barraVisible && dice == null && Suena.vista === it && c1 != null && c1.suena && c1.esVideo && !c1.mudo && Suena.hayVentanita }
+            Escena(video, clave = { 1 }) {
+                BotonVentanita(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = barras + (if (conPie) 10 else 14).dp + 80.dp), ::irAVentanita)
+            }
+            Escena(dice, clave = { it.ancho }) {
+                if (it.ancho) return@Escena AvisoAncho(
+                    it.texto, it.boton.orEmpty(), Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = barras + (if (conPie) 10 else 14).dp + 82.dp),
+                ) { aviso = null; it.hacer() }
                 Row(
                     Modifier.align(Alignment.BottomCenter).padding(24.dp, 0.dp, 24.dp, conTeclado + 110.dp)
                         .despide().entra(0, 20.dp, .8f).background(c.texto, CircleShape).padding(20.dp, 0.dp, if (it.boton == null) 20.dp else 6.dp, 0.dp),
@@ -1190,6 +1280,17 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 )
             }
             is Abierta.Pregunta -> HojaDePregunta(h.que, h.detalle, h.si, alto, abajo, cerrar) { cerrar(); h.hacer() }
+            is DelSitio<*> -> {
+                DisposableEffect(h) { onDispose { h.seCerro() } }
+                when (h) {
+                    is Abierta.DePermiso -> {
+                        val di = { r: Preguntas.Respuesta -> if (h.contestar(r)) cerrar() }
+                        HojaDePermiso(h.que, h.sitio, alto, abajo, cerrar, { di(Preguntas.Respuesta.UnaVez) }, { di(Preguntas.Respuesta.Siempre) }) { di(Preguntas.Respuesta.No) }
+                    }
+                    is Abierta.DeSalida -> HojaDeSalida(Preguntas.tituloDeSalida(h.app), Preguntas.detalleDeSalida(h.sitio), alto, abajo, cerrar) { if (h.contestar(true)) cerrar() }
+                    is Abierta.DeClave -> HojaDeClave(h.sitio, alto, abajo, cerrar) { usuario, clave -> if (h.contestar(usuario to clave)) cerrar() }
+                }
+            }
         }
     }
 
@@ -1245,6 +1346,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                 config.browser.adBlock,
                 if (fecha <= 0) "Todavía sin listas, toca para bajarlas"
                 else "%,d reglas, del %s".format(Locale("es"), filtros.sumOf { it.filtersCount }, SimpleDateFormat("d 'de' MMMM", Locale("es")).format(Date(fecha))),
+                config.browser.enableVideoPip, config.browser.continueMedia,
                 when (config.display.darkMode) { DarkMode.SYSTEM -> 0; DarkMode.DISABLED -> 1; DarkMode.FORCE_ON -> 2 },
                 Paleta.delFondo.value, Paleta.puedeDelFondo,
                 if (puente.estado in SE_HABLAN && Estampas.noLasTiene(activity)) "Le faltan sus dibujos nuevos, compílala otra vez"
@@ -1411,6 +1513,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             decir("Poniendo las listas al día")
             scope.launch { delay(1500); f.activeDownloads.collect { version++ } }
         }
+        override fun ventanita() { config.browser.enableVideoPip = !config.browser.enableVideoPip; Suena.cambioElAjuste(); version++ }
+        override fun seguir() { config.browser.continueMedia = !config.browser.continueMedia; Suena.cambioElAjuste(); version++ }
         override fun tema(cual: Int) {
             config.display.darkMode = listOf(DarkMode.SYSTEM, DarkMode.DISABLED, DarkMode.FORCE_ON)[cual]
             version++
@@ -1439,6 +1543,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     companion object {
         /** Con esto en el intent, el navegador se abre en Descargas. */
         const val VER_DESCARGAS = "luna_ver_descargas"
+        /** Y con este, en la pestaña que suena. */
+        const val VER_LO_QUE_SUENA = "luna_ver_lo_que_suena"
 
         private val DIA get() = SimpleDateFormat("EEEE d 'de' MMMM", Locale("es"))
         private const val K_PREGUNTAR = "luna_descargas_preguntar"
@@ -1447,7 +1553,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         private val HOJAS by lazy { listOf("A4" to PaperSize.ISO_13, "A5" to PaperSize.SIZE_10, "C6" to PaperSize.SIZE_8, "6,7″" to PaperSize.ISO_67) }
 
         /** Se queda mientras el celular lee la página en voz alta. */
-        private val ESCUCHANDO = Aviso("Leyendo en voz alta", "Parar") {}
+        private val ESCUCHANDO = Aviso("Leyendo en voz alta", "Parar", hacer = {})
 
         private const val GOOGLE = "com.google.android.googlequicksearchbox"
 

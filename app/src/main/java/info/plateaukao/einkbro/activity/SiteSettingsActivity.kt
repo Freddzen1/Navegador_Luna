@@ -14,6 +14,7 @@ import info.plateaukao.einkbro.browser.Cookie
 import info.plateaukao.einkbro.browser.Javascript
 import info.plateaukao.einkbro.database.DomainConfigurationData
 import info.plateaukao.einkbro.database.SiteRuleKey
+import info.plateaukao.einkbro.luna.Preguntas
 import info.plateaukao.einkbro.luna.ponerCara
 import info.plateaukao.einkbro.luna.ui.AccionesDelSitio
 import info.plateaukao.einkbro.luna.ui.DatosDelSitio
@@ -24,6 +25,7 @@ import info.plateaukao.einkbro.luna.ui.HojaDePregunta
 import info.plateaukao.einkbro.luna.ui.HojaDeValor
 import info.plateaukao.einkbro.luna.ui.PantallaDeCodigo
 import info.plateaukao.einkbro.luna.ui.PantallaDelSitio
+import info.plateaukao.einkbro.luna.ui.Prestado
 import info.plateaukao.einkbro.luna.ui.Regla
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.FontType
@@ -54,6 +56,7 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
     private val candidates by lazy { SiteRuleKey.candidateKeysFor(url) }
 
     private var key by mutableStateOf("")
+    private var lentVersion by mutableStateOf(0)
     private var rule by mutableStateOf(DomainConfigurationData(""))
     private var sheet by mutableStateOf<Sheet?>(null)
     private var editor by mutableStateOf<DeSitio?>(null)
@@ -133,11 +136,13 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
         que to Regla(own ?: inherited ?: global, propia = own != null)
 
     private fun state(r: DomainConfigurationData = rule): DatosDelSitio {
+        lentVersion
         val up = inherited
         val keys = scopes()
+        val lent = LENT.filterValues { SiteRuleKey.pathOf(key).isEmpty() && Preguntas.tieneSiempre(host, it) }.keys
         return DatosDelSitio(
-            host, r.copy(shouldFixScroll = null).overrideCount, keys.map(::scopeName), keys.indexOf(key),
-            mapOf(
+            host, r.copy(shouldFixScroll = null).overrideCount + lent.size, keys.map(::scopeName), keys.indexOf(key),
+            lent.associateWith { Regla(si = true, propia = true) } + mapOf(
                 // What happens without a rule, whitelists included, so it doesn't lie about the site.
                 yes(DeSitio.Anuncios, r.enableAdBlock, up.enableAdBlock, config.browser.adBlock && !adBlock.isWhite(url)),
                 yes(DeSitio.Cookies, r.enableCookies, up.enableCookies, config.browser.cookies || cookie.isWhite(url)),
@@ -176,6 +181,7 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
 
     /** A switch that goes back to what the site would do anyway is no longer a rule of its own. */
     override fun tocar(que: DeSitio) {
+        LENT[que]?.let { return takeBack(que) }
         val r = rule
         val new = !state().reglas.getValue(que).si
         val own = new.takeIf { it != state(r.without(que)).reglas.getValue(que).si }
@@ -194,8 +200,16 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
             DeSitio.Letra -> sheet = Sheet.Font
             DeSitio.Reserva -> sheet = Sheet.Offset
             DeSitio.Css, DeSitio.Guion -> editor = que
-            DeSitio.Tam, DeSitio.Grosor, DeSitio.Ancho -> Unit
+            DeSitio.Tam, DeSitio.Grosor, DeSitio.Ancho, DeSitio.Micro, DeSitio.Lugar -> Unit
         }
+    }
+
+    /** The microphone and the location are not part of the rules of a site: they are lent to it. */
+    private fun takeBack(vararg que: DeSitio) {
+        for (q in que) LENT[q]?.let { Preguntas.quitarSiempre(host, it) }
+        rule = rule.copy()
+        lentVersion++
+        setResult(RESULT_OK)
     }
 
     override fun paso(que: DeSitio, mas: Boolean) {
@@ -212,13 +226,14 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
     }
 
     override fun deshacer(que: DeSitio) {
+        if (que in LENT) return takeBack(que)
         if (que == DeSitio.Css || que == DeSitio.Guion) {
             sheet = Sheet.Ask("¿Borro ese código?", "El de «${que.titulo}» de $host no se puede recuperar.", "Borrar") { save(rule.without(que)) }
         } else save(rule.without(que))
     }
 
     override fun todoALoGeneral() {
-        val reset = { save(DomainConfigurationData(key, shouldFixScroll = rule.shouldFixScroll)) }
+        val reset = { takeBack(DeSitio.Micro, DeSitio.Lugar); save(DomainConfigurationData(key, shouldFixScroll = rule.shouldFixScroll)) }
         if (codeOf(DeSitio.Css).isBlank() && codeOf(DeSitio.Guion).isBlank()) reset()
         else sheet = Sheet.Ask("¿Lo dejo como los demás?", "También se borra el código que guardaste para $host.", "Sí, todo", reset)
     }
@@ -244,6 +259,7 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
         DeSitio.Reserva -> copy(pageReservedOffset = null)
         DeSitio.Css -> copy(customCss = null, customCssEnabled = true)
         DeSitio.Guion -> copy(postLoadJavascript = null, postLoadJavascriptEnabled = true)
+        DeSitio.Micro, DeSitio.Lugar -> this
     }
 
     private fun saveCode(que: DeSitio, code: String) {
@@ -255,6 +271,7 @@ class SiteSettingsActivity : FragmentActivity(), KoinComponent, AccionesDelSitio
     }
 
     companion object {
+        private val LENT = mapOf(DeSitio.Micro to Prestado.Micro, DeSitio.Lugar to Prestado.Lugar)
         private const val KEY_URL = "url"
         private const val KEY_SCOPE = "scope"
         private const val DEFAULT_DESKTOP_VIEWPORT_WIDTH = 1280

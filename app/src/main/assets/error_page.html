@@ -28,13 +28,17 @@
     background: var(--pri); color: var(--sobre); font: 600 17px "Google Sans", Roboto, sans-serif;
   }
   button:active { opacity: .85; }
+  #sin { background: var(--tarjeta); color: var(--texto); }
+  .candado #sitio { display: none; }
+  .candado button { width: 250px; margin-top: 24px; }
+  .candado #sin { margin-top: 8px; }
   button[disabled] { opacity: .6; }
   @media (orientation: landscape) and (max-height: 560px) {
     /* Con el celular acostado no caben una debajo de otra: la imagen va a la izquierda y el texto a la derecha. */
     body { position: relative; align-items: flex-start; text-align: left; padding: 0 32px 20px 52vw; }
     #luna, #galleta { position: absolute; right: 52vw; top: calc(50% - 10px); margin: 0; transform: translateY(-50%); }
     #luna { width: 84vh; max-width: 250px; }
-    button { margin-top: 20px; }
+    button, .candado button { margin-top: 20px; }
   }
 </style>
 </head>
@@ -54,6 +58,7 @@
   <p id="motivo"></p>
   <p class="sitio" id="sitio"></p>
   <button id="otra">Intentar otra vez</button>
+  <button id="sin" hidden>Abrir sin candado</button>
 <script>
 (function () {
   var q = new URLSearchParams(location.search), e = function (id) { return document.getElementById(id); };
@@ -61,6 +66,11 @@
     if (q.get(n)) document.documentElement.style.setProperty('--' + n, '#' + q.get(n));
   });
   if (q.get('sinred')) e('titulo').textContent = 'Estás sin internet';
+  if (q.get('candado')) {
+    e('titulo').textContent = 'Su candado está dañado';
+    document.body.className = 'candado'; e('sin').hidden = false;
+    e('sin').addEventListener('click', function () { this.disabled = true; location.href = 'einkbro://sincandado'; });
+  }
   e('motivo').textContent = q.get('reason') || 'Revisa tu conexión e inténtalo otra vez.';
   try { e('sitio').textContent = new URL(q.get('url')).host; } catch (x) {}
   // La imagen de Luna viene de su app; si no ha llegado o no se puede abrir, queda la galleta.

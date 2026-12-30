@@ -158,10 +158,11 @@ class TodosLosAjustes(
             si(Iconos.marcador, "Favoritos al escribir", "Salen entre las sugerencias", config.browser::showBookmarksInInputBar, R.string.setting_title_show_bookmarks_input_bar),
             lista(Iconos.compartir, "Apretar largo en Compartir", null, config.browser::shareLongPressAction, listOf("Copia el enlace", "Lo manda a la última app"), R.string.setting_title_share_long_press),
         )),
-        GrupoDeAjustes("Videos", listOf(
+        GrupoDeAjustes("Video y música", listOf(
             si(Iconos.solo, "Empiezan solos", null, config.browser::enableVideoAutoplay, R.string.setting_title_video_autoplay),
             si(Iconos.completa, "Siempre en pantalla completa", null, config.browser::enableVideoAutoFullscreen, R.string.setting_title_video_auto_fullscreen),
-            si(Iconos.ventanita, "Ventanita al salir", "Siguen mientras haces otra cosa", config.browser::enableVideoPip, R.string.setting_title_video_pip),
+            si(Iconos.ventanita, "Ventanita al salir", "El video se achica y te sigue", config.browser::enableVideoPip, R.string.setting_title_video_pip),
+            si(Iconos.audifonos, "Seguir sonando", "Con otra app o la pantalla apagada", config.browser::continueMedia, R.string.media_continue),
         )),
         GrupoDeAjustes("Teclas y toques", listOf(
             si(Iconos.teclado, "Atajos de teclado Vi", "Con un teclado conectado", config.browser::enableViBinding, R.string.setting_title_vi_binding),
@@ -231,7 +232,7 @@ class TodosLosAjustes(
         GrupoDeAjustes("En todos los sitios", listOf(
             si(Iconos.imagen, "Imágenes", "Sin ellas gastas menos datos", config.browser::enableImages, R.string.setting_title_images),
             si(Iconos.nube, "Contenido de otros sitios", "Lo que una página trae de otra parte", config.browser::enableRemoteAccess, R.string.setting_title_remote),
-            si(Iconos.lugar, "Tu ubicación", "La pueden usar los sitios, como los mapas", config.browser::shareLocation, R.string.setting_title_location),
+            si(Iconos.lugar, "Tu ubicación", "Los sitios la piden, y tú dices si sí", config.browser::shareLocation, R.string.setting_title_location),
             si(Iconos.nota, "Rellenar formularios", "Con lo que ya escribiste antes", config.browser::autoFillForm, R.string.setting_title_auto_fill_form),
             si(Iconos.ahorro, "Pedir páginas livianas", "Los sitios que pueden mandan menos datos", config.browser::enableSaveData, R.string.setting_title_save_data),
             lista(Iconos.historial, "Guardar el historial", null, config.tab::saveHistoryMode, listOf("Al abrir la página", "Al cerrar la pestaña", "Nunca"), R.string.setting_title_history),

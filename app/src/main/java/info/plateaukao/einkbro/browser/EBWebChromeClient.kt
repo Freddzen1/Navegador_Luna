@@ -22,9 +22,10 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebView.WebViewTransport
 import android.webkit.WebViewClient
+import info.plateaukao.einkbro.luna.Preguntas
+import info.plateaukao.einkbro.luna.ui.Prestado
 import info.plateaukao.einkbro.unit.BrowserUnit
 import info.plateaukao.einkbro.unit.GithubUtil
-import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.view.EBWebView
 
 class EBWebChromeClient(
@@ -40,6 +41,7 @@ class EBWebChromeClient(
         userGesture: Boolean,
         resultMsg: Message,
     ): Boolean {
+        if (!userGesture) return watchUnaskedWindow(view, resultMsg)
         val webviewParent = ebWebView.parent as? ViewGroup ?: return false
         val newWebView = WebView(view.context).apply { initWebView(this) }
         var popupClosed = false
@@ -120,6 +122,35 @@ class EBWebChromeClient(
         resultMsg.sendToTarget()
         return true
     }
+
+    /**
+     * Nobody touched anything: the window is not opened. Its address is only known once it starts
+     * to load, so something out of sight receives it, just to be able to offer it.
+     */
+    private fun watchUnaskedWindow(view: WebView, resultMsg: Message): Boolean {
+        val callback = chromeCallback
+        if (callback == null || !ebWebView.isForeground || unasked != null) return false
+        val watcher = WebView(view.context).also { unasked = it }
+        val close = { if (unasked === watcher) { unasked = null; watcher.post { watcher.destroy() } } }
+        watcher.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url.toString()
+                if (unasked === watcher && (url.startsWith("http://") || url.startsWith("https://"))) Preguntas.ventanaSola(ebWebView) { callback.addNewTab(url) }
+                close()
+                return true
+            }
+
+            @RequiresApi(Build.VERSION_CODES.O)
+            override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean { close(); return true }
+        }
+        (resultMsg.obj as WebViewTransport).webView = watcher
+        resultMsg.sendToTarget()
+        // The ones that open empty never say where they were going.
+        ebWebView.postDelayed(close, 8000)
+        return true
+    }
+
+    private var unasked: WebView? = null
 
     private fun isGoogleLoginUrl(url: String): Boolean {
         return isFrom(url, "accounts.google.com")
@@ -203,8 +234,10 @@ class EBWebChromeClient(
         val microphone = PermissionRequest.RESOURCE_AUDIO_CAPTURE
         // Only the page on screen, only after a touch on it, and only the microphone.
         if (request?.resources?.contains(microphone) == true && ebWebView.isForeground && ebWebView.hasUserInteractionOnCurrentPage) {
-            HelperUnit.grantPermissionsMicrophone(ebWebView.context as Activity)
-            request.grant(arrayOf(microphone))
+            // Answered once and by hand; the page may be gone by then.
+            Preguntas.permiso(ebWebView, Prestado.Micro, request.origin) { yes ->
+                runCatching { if (yes) request.grant(arrayOf(microphone)) else request.deny() }
+            }
         } else {
             super.onPermissionRequest(request)
         }
@@ -214,13 +247,11 @@ class EBWebChromeClient(
         origin: String,
         callback: GeolocationPermissions.Callback,
     ) {
-        val activity = ebWebView.context as Activity
-        // Don't grant before ACCESS_FINE_LOCATION is settled: a grant while the
-        // permission is still missing makes the WebView's geolocation stack start
-        // permissionless and keep failing until the process restarts (#391).
-        HelperUnit.requestLocationPermission(activity) { granted ->
-            callback.invoke(origin, granted, false)
-        }
+        if (!ebWebView.isForeground) return callback.invoke(origin, false, false)
+        // The answer comes after Android's own permission is settled: a grant while it is
+        // still missing makes the WebView's geolocation stack start permissionless and
+        // keep failing until the process restarts (#391).
+        Preguntas.permiso(ebWebView, Prestado.Lugar, Uri.parse(origin)) { yes -> callback.invoke(origin, yes, false) }
     }
 
     override fun onConsoleMessage(message: ConsoleMessage): Boolean {

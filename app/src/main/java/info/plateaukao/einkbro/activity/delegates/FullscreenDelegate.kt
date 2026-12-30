@@ -15,6 +15,8 @@ import android.widget.VideoView
 import androidx.fragment.app.FragmentActivity
 import info.plateaukao.einkbro.activity.BrowserState
 import info.plateaukao.einkbro.browser.AlbumController
+import info.plateaukao.einkbro.luna.Marco
+import info.plateaukao.einkbro.luna.Suena
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.FabPosition
 import info.plateaukao.einkbro.unit.ViewUnit
@@ -67,8 +69,10 @@ class FullscreenDelegate(
         ViewUnit.invertColor(view, config.hasInvertedColor(state.ebWebView.url.orEmpty()))
 
         val decorView = activity.window.decorView as FrameLayout
+        val marco = Marco(activity).apply { addView(fullscreenHolder, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT) }
+        Suena.completa = marco
         decorView.addView(
-            fullscreenHolder,
+            marco,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -105,7 +109,8 @@ class FullscreenDelegate(
 
         fullscreenHolder?.visibility = GONE
         customView?.visibility = GONE
-        (activity.window.decorView as FrameLayout).removeView(fullscreenHolder)
+        (activity.window.decorView as FrameLayout).removeView(Suena.completa ?: fullscreenHolder)
+        Suena.completa = null
         customView?.keepScreenOn = false
         (state.currentAlbumController as View).visibility = VISIBLE
         ViewUnit.setCustomFullscreen(

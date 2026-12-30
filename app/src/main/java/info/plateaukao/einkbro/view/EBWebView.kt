@@ -12,6 +12,7 @@ import android.print.PrintDocumentAdapter
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.ValueCallback
 import android.webkit.WebSettings
@@ -35,6 +36,7 @@ import info.plateaukao.einkbro.caption.DualCaptionProcessor
 import info.plateaukao.einkbro.caption.YouTubeCaptionFetcher
 import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.luna.Incognito
+import info.plateaukao.einkbro.luna.Suena
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.HighlightStyle
 import info.plateaukao.einkbro.unit.BookmarkRenderer
@@ -404,6 +406,13 @@ open class EBWebView(
         return true
     }
 
+    /** The person chose to open without a padlock the page whose padlock is broken. */
+    fun abrirSinCandado() {
+        val failed = errorPageUrl?.takeIf { it.startsWith("https://") } ?: return
+        errorPageUrl = null
+        loadUrl("http://" + failed.removePrefix("https://"))
+    }
+
     override fun goBack() {
         resetState()
         settings.textZoom = config.display.fontSize
@@ -435,6 +444,8 @@ open class EBWebView(
     init {
         // Before anything else touches the WebView: later it is too late to move it.
         if (startsIncognito) hasOwnProfile = Incognito.apartar(this)
+        // A page opened just to read it or to peek at it has no controls to show.
+        if (webViewCallback != null) Suena.enganchar(this)
         isForeground = false
         webViewClient =
             EBWebViewClient(this) { title, url -> webViewCallback?.addHistory(title, url) }
@@ -660,15 +671,18 @@ open class EBWebView(
         put("Save-Data", if (config.browser.enableSaveData) "on" else "off")
     }
 
-    /* continue playing if preference is set */
-    override fun onWindowVisibilityChanged(visibility: Int) {
-        if (config.browser.continueMedia) {
-            if (visibility != GONE && visibility != INVISIBLE) super.onWindowVisibilityChanged(
-                VISIBLE
-            )
-        } else {
-            super.onWindowVisibilityChanged(visibility)
-        }
+    // While its video or music plays, the page is not told that it went out of sight.
+    override fun onWindowVisibilityChanged(visibility: Int) =
+        super.onWindowVisibilityChanged(if (visibility != VISIBLE && Suena.sigue(this)) VISIBLE else visibility)
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        if (visibility == VISIBLE || !Suena.sigue(this)) super.onVisibilityChanged(changedView, visibility)
+    }
+
+    /** What the page has to believe about its window; its place among the tabs is always the real one. */
+    fun creerseVisible(ventana: Boolean) {
+        super.onWindowVisibilityChanged(if (ventana) VISIBLE else GONE)
+        super.onVisibilityChanged(this, visibility)
     }
 
     override fun loadUrl(url: String, additionalHttpHeaders: MutableMap<String, String>) {
@@ -864,6 +878,7 @@ open class EBWebView(
     }
 
     override fun pauseWebView() {
+        if (Suena.sigue(this)) return
         onPause()
         //pauseTimers()
     }
@@ -908,6 +923,7 @@ open class EBWebView(
 
     override fun destroy() {
         isWebViewDestroyed = true
+        Suena.paginaNueva(this)
         userScriptBridgeJob.cancel()
         userScriptBridge?.clearTokens()
         removeJavascriptInterface("androidApp")

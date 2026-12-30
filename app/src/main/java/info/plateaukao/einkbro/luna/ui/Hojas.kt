@@ -45,6 +45,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -268,6 +270,7 @@ internal fun Campo(nombre: String, valor: String, teclado: KeyboardType = Keyboa
             valor, alCambiar, Modifier.fillMaxWidth().padding(top = 2.dp).focusRequester(foco), singleLine = true,
             textStyle = estilo(17.0, c.texto), cursorBrush = SolidColor(c.pri),
             keyboardOptions = KeyboardOptions(keyboardType = teclado),
+            visualTransformation = if (teclado == KeyboardType.Password) PasswordVisualTransformation() else VisualTransformation.None,
         )
     }
 }
@@ -279,6 +282,8 @@ data class DatosDeAjustes(
     val logos: Map<String, Logo> = emptyMap(),
     val bloqueador: Boolean,
     val listas: String,
+    val ventanita: Boolean = true,
+    val seguir: Boolean = true,
     val tema: Int,
     val delFondo: Boolean,
     val puedeDelFondo: Boolean,
@@ -291,6 +296,8 @@ interface AccionesDeAjustes {
     fun buscador(nombre: String)
     fun bloqueador()
     fun listas()
+    fun ventanita()
+    fun seguir()
     fun tema(cual: Int)
     fun delFondo()
     fun luna()
@@ -312,6 +319,10 @@ fun PantallaDeAjustes(d: DatosDeAjustes, a: AccionesDeAjustes, arriba: Dp, abajo
             Caja("Anuncios") {
                 Fila(Iconos.escudoLleno, "Bloquear anuncios", "Y a los rastreadores", c.priCaja, c.sobrePriCaja, derecha = { Interruptor(d.bloqueador) }, alTocar = a::bloqueador)
                 Fila(Iconos.repetir, "Listas del bloqueador", d.listas, alTocar = a::listas)
+            }
+            Caja("Video y música") {
+                Fila(Iconos.ventanitaLlena, "Ventanita al salir", "El video se achica y te sigue", c.priCaja, c.sobrePriCaja, derecha = { Interruptor(d.ventanita) }, alTocar = a::ventanita)
+                Fila(Iconos.audifonos, "Seguir sonando", "Con otra app o la pantalla apagada", c.priCaja, c.sobrePriCaja, derecha = { Interruptor(d.seguir) }, alTocar = a::seguir)
             }
             Caja("Luna") {
                 Fila(Iconos.foco, "Tu app Luna", d.luna, c.priCaja, c.sobrePriCaja, alTocar = a::luna)

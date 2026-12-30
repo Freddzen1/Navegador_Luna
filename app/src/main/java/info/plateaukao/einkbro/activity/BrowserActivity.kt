@@ -17,6 +17,7 @@ import android.os.Build
 import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.os.Message
+import android.os.SystemClock
 import android.view.ActionMode
 import android.view.KeyEvent
 import android.view.KeyEvent.ACTION_DOWN
@@ -34,6 +35,7 @@ import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.core.view.isVisible
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.browser.AlbumController
@@ -46,6 +48,7 @@ import info.plateaukao.einkbro.database.RecordRepository
 import info.plateaukao.einkbro.view.MainActivityLayout
 import info.plateaukao.einkbro.preference.BrowserConfig
 import info.plateaukao.einkbro.luna.Cara
+import info.plateaukao.einkbro.luna.Suena
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.preference.TabConfig
 import info.plateaukao.einkbro.preference.UiConfig
@@ -865,8 +868,12 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         }
     }
 
-    /** From the notification of a download in progress. */
+    /** From the notification of a download in progress, or of what is playing. */
     private fun showDownloadsIfAsked(intent: Intent) {
+        if (intent.getBooleanExtra(Cara.VER_LO_QUE_SUENA, false)) {
+            intent.removeExtra(Cara.VER_LO_QUE_SUENA)
+            browserState.cara?.verLoQueSuena()
+        }
         if (!intent.getBooleanExtra(Cara.VER_DESCARGAS, false)) return
         intent.removeExtra(Cara.VER_DESCARGAS)
         browserState.cara?.verDescargas()
@@ -948,7 +955,16 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
         super.onPause()
         actionModeDelegate.onPause()
         browserState.cara?.alSalir()
-        if (!config.browser.continueMedia && !isMeetPipCriteria() && browserState.isWebViewInitialized) ebWebView.pauseTimers()
+        if (!Suena.trabajando && !isMeetPipCriteria() && browserState.isWebViewInitialized) ebWebView.pauseTimers()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!Suena.trabajando || !Suena.alEsconderse(this)) return
+        // The order to pause has to reach the page before everything goes quiet.
+        window.decorView.postDelayed({
+            if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) withLiveWebView { it.pauseTimers() }
+        }, 400)
     }
 
     override fun onRequestPermissionsResult(
@@ -1000,7 +1016,24 @@ open class BrowserActivity : FragmentActivity(), BrowserController {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (isMeetPipCriteria()) enterPipMode()
+        if (Suena.trabajando) Suena.alIrse(this) else if (isMeetPipCriteria()) enterPipMode()
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        Suena.fueAOtra = SystemClock.elapsedRealtime()
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        browserState.cara?.enVentanita(isInPictureInPictureMode)
+        browserState.mainContentLayout.requestLayout()
+        fullscreenDelegate.fullscreenHolder?.requestLayout()
+        if (isInPictureInPictureMode) Suena.entroEnVentanita()
+        else if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) Suena.cerroVentanita()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean = keyHandler.onKeyDown(keyCode, event) || super.onKeyDown(keyCode, event)

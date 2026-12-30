@@ -23,6 +23,12 @@
 
             <data android:scheme="https" />
         </intent>
+        <!-- Para decir qué app se va a abrir cuando un sitio quiere sacarte del navegador. -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="*" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
@@ -46,6 +52,9 @@
         android:required="false" />
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Para que el video y la música sigan sonando cuando el navegador ya no se ve. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
@@ -287,6 +296,14 @@
             android:exported="false" />
         <receiver
             android:name=".service.ShareChosenReceiver"
+            android:exported="false" />
+
+        <service
+            android:name=".luna.Sonando"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <receiver
+            android:name=".luna.Ordenes"
             android:exported="false" />
 
         <receiver

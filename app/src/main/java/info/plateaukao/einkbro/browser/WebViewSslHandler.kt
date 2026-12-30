@@ -7,25 +7,16 @@ import android.net.http.SslError
 import android.security.KeyChain
 import android.util.Log
 import android.webkit.ClientCertRequest
-import android.webkit.HttpAuthHandler
 import android.webkit.SslErrorHandler
 import android.webkit.WebView
-import androidx.fragment.app.FragmentActivity
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.view.dialog.DialogManager
-import info.plateaukao.einkbro.view.dialog.compose.AuthenticationDialogFragment
 
 class WebViewSslHandler(
     private val context: Context,
     private val config: ConfigManager,
 ) {
     private val dialogManager: DialogManager by lazy { DialogManager(context as Activity) }
-
-    fun onReceivedHttpAuthRequest(handler: HttpAuthHandler?) {
-        AuthenticationDialogFragment { username, password ->
-            handler?.proceed(username, password)
-        }.show((context as FragmentActivity).supportFragmentManager, "AuthenticationDialog")
-    }
 
     // return true means it's processed
     private fun handlePrivateKeyAlias(request: ClientCertRequest, alias: String?): Boolean {

@@ -21,19 +21,6 @@ class WebErrorPagePresenter(
 ) : KoinComponent {
     private val config: ConfigManager by inject()
 
-    /**
-     * Scheme-less form of the URL last auto-downgraded from https to http, so each
-     * address is retried at most once per visit. Cleared by [onPageStarted] as soon
-     * as the user moves somewhere else. See [onReceivedError].
-     */
-    private var downgradedKey: String? = null
-
-    /** Release the one-shot downgrade once a different page starts loading. */
-    fun onPageStarted(url: String?) {
-        if (url == null) return
-        if (schemeless(url) != downgradedKey) downgradedKey = null
-    }
-
     fun onReceivedError(
         view: WebView?,
         request: WebResourceRequest?,
@@ -45,33 +32,20 @@ class WebErrorPagePresenter(
         val scheme = request.url.scheme
         if (scheme != "http" && scheme != "https") return
 
-        // A site with broken TLS may still serve plain http, so retry the address
-        // once over http. All three guards matter, because loadUrl() here is a
-        // *top-level* navigation: onReceivedError fires for every subresource since
-        // API 23, so without isForMainFrame a single third-party script with a bad
-        // certificate navigates the whole tab away from the page the user is
-        // reading. And hosts that 308-redirect http straight back to https would
-        // otherwise bounce between the two schemes until the WebView gives up,
-        // burying the real page under a stack of error entries the back button
-        // can't escape.
-        if (error?.description == "net::ERR_SSL_PROTOCOL_ERROR" && scheme == "https") {
-            val key = schemeless(request.url.toString())
-            if (key != downgradedKey) {
-                downgradedKey = key
-                ebWebView.loadUrl(request.url.buildUpon().scheme("http").build().toString())
-                return
-            }
-        }
-
-        showErrorPage(request.url.toString(), error?.description?.toString())
+        // A site with broken TLS may still serve plain http, but without a padlock anyone on the
+        // same network can read or change the page: that is for the person to choose.
+        val broken = scheme == "https" && BROKEN_PADLOCK.any { it in error?.description?.toString().orEmpty() }
+        showErrorPage(request.url.toString(), error?.description?.toString(), broken)
     }
 
-    private fun schemeless(url: String): String = url.substringAfter("://")
-
-    private fun showErrorPage(failedUrl: String, rawReason: String?) {
+    private fun showErrorPage(failedUrl: String, rawReason: String?, broken: Boolean) {
         val context = ebWebView.context
         val offline = isOffline(failedUrl, rawReason)
-        val friendly = if (offline) offlineReason() else friendlyReason(rawReason)
+        val friendly = when {
+            offline -> offlineReason()
+            broken -> "Puedes abrirla sin candado, pero no escribas claves: alguien en tu misma red podría leerlas."
+            else -> friendlyReason(rawReason)
+        }
         val picture = if (offline) Estampas.SIN_INTERNET else Estampas.NO_ABRE
         // The page is rendered from the error_page.html asset via loadDataWithBaseURL; the
         // base URL carries the query the page's script reads from location.search, while the
@@ -79,7 +53,7 @@ class WebErrorPagePresenter(
         val base = "file:///android_asset/?url=" +
                 Uri.encode(failedUrl) +
                 "&reason=" + Uri.encode(friendly) +
-                (if (offline) "&sinred=1" else "") +
+                (if (offline) "&sinred=1" else if (broken) "&candado=1" else "") +
                 colores()
         ebWebView.showOfflineErrorPage(failedUrl, base, Estampas.enTexto(context, picture))
         // Luna's app may be new, or this may be the first time: her picture is on its way.
@@ -133,6 +107,9 @@ class WebErrorPagePresenter(
     }
 
     private companion object {
+        /** The site speaks, but not the language of padlocks. */
+        val BROKEN_PADLOCK = listOf("ERR_SSL_PROTOCOL_ERROR", "ERR_SSL_VERSION_OR_CIPHER_MISMATCH")
+
         /** What a dead connection looks like from here; a bad certificate or a refusal comes from the site. */
         val NETWORK_ERRORS = listOf("NAME_NOT_RESOLVED", "TIMED_OUT", "ADDRESS_UNREACHABLE", "CONNECTION_FAILED", "NETWORK_CHANGED", "NETWORK_IO_SUSPENDED")
     }

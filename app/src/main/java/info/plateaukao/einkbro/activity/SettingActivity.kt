@@ -26,6 +26,7 @@ import info.plateaukao.einkbro.BuildConfig
 import info.plateaukao.einkbro.R
 import info.plateaukao.einkbro.browser.BrowserActionCatalog
 import info.plateaukao.einkbro.luna.HojaDeTinta
+import info.plateaukao.einkbro.luna.Preguntas
 import info.plateaukao.einkbro.luna.TodosLosAjustes
 import info.plateaukao.einkbro.luna.Ventana
 import info.plateaukao.einkbro.luna.ponerCara
@@ -210,6 +211,7 @@ class SettingActivity : FragmentActivity() {
     /** Bookmarks, history, saved pages, lists and the rules of every site. The app starts over. */
     fun deleteAllData() {
         deleteDatabase("einkbro_db")
+        Preguntas.olvidarTodo()
         File(filesDir, "saved_pages").deleteRecursively()
         BrowserUnit.restartApp(this)
     }

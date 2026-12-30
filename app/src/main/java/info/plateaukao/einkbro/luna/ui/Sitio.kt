@@ -30,6 +30,8 @@ enum class DeSitio(val icono: String, val titulo: String) {
     Cookies(Iconos.galletaIcono, "Cookies"),
     JavaScript(Iconos.js, "JavaScript"),
     Imagenes(Iconos.imagen, "Imágenes"),
+    Micro(Iconos.microfono, "Micrófono"),
+    Lugar(Iconos.lugar, "Tu ubicación"),
     Tam(Iconos.tamLetra, "Tamaño de letra"),
     Letra(Iconos.letra, "Tipo de letra"),
     Negrita(Iconos.negrita, "Letra en negrita"),
@@ -101,6 +103,8 @@ fun PantallaDelSitio(d: DatosDelSitio, a: AccionesDelSitio, arriba: Dp, abajo: D
             Alcances(d.alcances, d.alcance, a::alcance)
             Caja("Permisos") {
                 Si(DeSitio.Anuncios); Si(DeSitio.Cookies); Si(DeSitio.JavaScript); Si(DeSitio.Imagenes)
+                // Solo si le dijiste «Siempre aquí»: quitarlo es volver a que pregunte.
+                for (x in listOf(DeSitio.Micro, DeSitio.Lugar)) if (x in d.reglas) Si(x)
             }
             Caja("Cómo se ve") {
                 Pasos(DeSitio.Tam)

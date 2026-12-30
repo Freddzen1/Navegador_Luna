@@ -44,13 +44,11 @@ import info.plateaukao.einkbro.activity.EpubReaderActivity
 import info.plateaukao.einkbro.activity.WebAppActivity
 import info.plateaukao.einkbro.util.Constants
 import info.plateaukao.einkbro.view.EBToast
-import info.plateaukao.einkbro.view.dialog.DialogManager
 
 
 object HelperUnit {
     private const val REQUEST_CODE_ASK_PERMISSIONS = 123
-    private const val REQUEST_CODE_ASK_PERMISSIONS_1 = 1234
-    private const val REQUEST_CODE_LOCATION_PERMISSION = 1235
+    private const val REQUEST_CODE_FOR_A_SITE = 1235
 
     // --- Forwarding functions for FileHelper ---
     fun getStringFromAsset(fileName: String): String =
@@ -95,58 +93,33 @@ object HelperUnit {
     }
 
     @JvmStatic
-    fun grantPermissionsMicrophone(activity: Activity) {
-        val hasRecordAudioPermission =
-            activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-        if (hasRecordAudioPermission != PackageManager.PERMISSION_GRANTED) {
-            activity.requestPermissions(
-                arrayOf(Manifest.permission.RECORD_AUDIO),
-                REQUEST_CODE_ASK_PERMISSIONS_1
-            )
-        }
-    }
-
-    @JvmStatic
-    private var pendingLocationPermissionAction: ((Boolean) -> Unit)? = null
+    private var pendingPermissionAction: ((Boolean) -> Unit)? = null
 
     /**
-     * Run [onResult] with whether ACCESS_FINE_LOCATION is held, asking the user first
-     * when necessary. The hosting activity must forward onRequestPermissionsResult to
+     * Run [onResult] with whether any of [permissions] is held, asking Android first when
+     * necessary. The hosting activity must forward onRequestPermissionsResult to
      * [handlePermissionsResult]; until then [onResult] stays pending.
      */
-    fun requestLocationPermission(activity: Activity, onResult: (Boolean) -> Unit) {
-        val hasAccessFineLocation =
-            activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)
-        if (hasAccessFineLocation == PackageManager.PERMISSION_GRANTED) {
+    fun requestPermissions(activity: Activity, permissions: Array<out String>, onResult: (Boolean) -> Unit) {
+        if (permissions.any { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
             onResult(true)
             return
         }
-
-        pendingLocationPermissionAction?.invoke(false)
-        pendingLocationPermissionAction = onResult
-        DialogManager(activity).showOkCancelDialog(
-            messageResId = R.string.setting_summary_location,
-            okAction = {
-                activity.requestPermissions(
-                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
-                    REQUEST_CODE_LOCATION_PERMISSION
-                )
-            },
-            cancelAction = { resolvePendingLocationPermission(false) }
-        )
+        resolvePendingPermission(false)
+        pendingPermissionAction = onResult
+        activity.requestPermissions(arrayOf(*permissions), REQUEST_CODE_FOR_A_SITE)
     }
 
     fun handlePermissionsResult(requestCode: Int, grantResults: IntArray): Boolean {
-        if (requestCode != REQUEST_CODE_LOCATION_PERMISSION) return false
-        resolvePendingLocationPermission(
-            grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-        )
+        if (requestCode != REQUEST_CODE_FOR_A_SITE) return false
+        resolvePendingPermission(grantResults.any { it == PackageManager.PERMISSION_GRANTED })
         return true
     }
 
-    private fun resolvePendingLocationPermission(granted: Boolean) {
-        pendingLocationPermissionAction?.invoke(granted)
-        pendingLocationPermissionAction = null
+    private fun resolvePendingPermission(granted: Boolean) {
+        val action = pendingPermissionAction ?: return
+        pendingPermissionAction = null
+        action(granted)
     }
 
     @JvmStatic
