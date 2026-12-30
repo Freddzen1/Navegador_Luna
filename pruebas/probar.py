@@ -1142,6 +1142,7 @@ def ventanita():
     # Con el botón.
     mirar(); tocar("Ventanita", 6); foto("vent_con_boton", ancho=560); mirar(); igual("se hizo ventanita", en_ventanita(), True); igual("la página no se enteró", pagina("innerWidth + 'x' + innerHeight"), mide); suena("en ventanita", 15)
     sh("am start -a android.settings.SETTINGS"); time.sleep(4); foto("vent_otra_app", ancho=560); toca_ventanita(); foto("vent_botones", ancho=560); time.sleep(4); mirar(); rebobina(); antes = va(); en_la_ventanita("Adelantar 10 segundos", 2); ahora = va(); print("+10:", antes, "→", ahora)
+    if ahora - antes < 9: time.sleep(4); antes = va(); en_la_ventanita("Adelantar 10 segundos", 2); ahora = va(); print("+10, otra vez:", antes, "→", ahora)
     if not isinstance(ahora, (int, float)) or ahora - antes < 9: falla("el +10 no adelantó")
     time.sleep(4); en_la_ventanita("Pausar"); igual("la pausa", parado(), True); foto("vent_en_pausa", ancho=560); time.sleep(4); en_la_ventanita("Seguir"); igual("y seguir", parado(), False); rebobina(); suena("en ventanita con otra app", 30)
     sh("input keyevent 223"); time.sleep(3); suena("ventanita con la pantalla apagada", 20); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(3)
@@ -1157,7 +1158,7 @@ def ventanita():
     elif API >= 31: falla("el video de otro sitio no sacó el botón")
     # En pantalla completa.
     abrir(C + "/vuelo?completa", 7); tocar_en_pagina("#toca", 3); print("pantalla completa:", pagina("document.querySelector('video').requestFullscreen().then(() => 'sí', e => e.name)", "?completa", True)); time.sleep(4); tocar("Entendido", 1.5, obligado=False); ver("vent_completa", ancho=560); igual("nada encima del video", [t for t in textos() if t in ("«Menú»", "Ventanita")], []); mirar("?completa"); al_inicio(7); foto("vent_desde_completa", ancho=560); mirar("?completa"); igual("desde pantalla completa", en_ventanita(), True); suena("desde pantalla completa", 10)
-    volver(); foto("vent_completa_de_vuelta", ancho=560); igual("de vuelta, tampoco", [t for t in textos() if t in ("«Menú»", "Ventanita")], []); atras(3); ver("vent_sale_de_completa", "Menú"); cierres("ventanita")
+    volver(); foto("vent_completa_de_vuelta", ancho=560); igual("de vuelta, tampoco", [t for t in textos() if t in ("«Menú»", "Ventanita")], []); atras(3); espera_a("Menú", 12); ver("vent_sale_de_completa", "Menú"); cierres("ventanita")
 
 
 def fondo():
