@@ -1304,6 +1304,16 @@ def teclado():
 def pelicula(): recorrido(graba, 720, 1600, 280); escala(1)
 
 
+def halley():
+    """Cómo le llega a Luna una página de verdad con ficha lateral, exponentes y llamadas de nota."""
+    instalar(); abrir("https://es.m.wikipedia.org/wiki/1P/Halley", 14); foto("halley")
+    print("FICHA", pagina("""(()=>{const f=document.querySelector('.infobox,table[class*=ficha]');if(!f)return 'no hay ficha';const c=f.cloneNode(true);c.querySelectorAll('style,script,img,svg').forEach(e=>e.remove());c.querySelectorAll('*').forEach(e=>[...e.attributes].forEach(a=>{if(!/^(class|scope|colspan)$/.test(a.name))e.removeAttribute(a.name)}));return f.parentElement.className+' | '+c.outerHTML.replace(/\\s+/g,' ').slice(0,9000)})()""", "Halley"))
+    print("ELEVADOS", pagina("""JSON.stringify([...document.querySelectorAll('sup,sub')].map(e=>e.className+'|'+e.previousSibling?.textContent?.slice(-12)+'|'+e.textContent).slice(0,60))""", "Halley"))
+    boton_de_luna(6); tocar("Resúmemela en cortito", 12); foto("halley_luna")
+    # Al pedirle algo a Luna, el lector queda puesto en la página: se le pide otra vez lo mismo que se le mandó.
+    print("LECTOR", pagina("""(()=>{const a=new Readability(document.cloneNode(true)).parse();if(!a)return 'nada';const b=new DOMParser().parseFromString(a.content,'text/html').body;b.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,tr,dt,dd,blockquote,figure,figcaption,pre,div,section,br').forEach(e=>e.before('\\n'));b.querySelectorAll('td,th').forEach(e=>e.before(' '));return b.textContent.replace(/\\s*\\n\\s*/g,'\\n').trim().slice(0,12000)})()""", "Halley"))
+
+
 globals()[PARTE]()
 cierres("el final")
 print("\n=== " + PARTE + ": " + ("todo bien" if not fallas else "fallas: " + "; ".join(fallas)))
