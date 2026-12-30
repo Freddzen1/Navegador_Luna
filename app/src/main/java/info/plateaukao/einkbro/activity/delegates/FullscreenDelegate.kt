@@ -78,6 +78,7 @@ class FullscreenDelegate(
                 FrameLayout.LayoutParams.MATCH_PARENT
             )
         )
+        state.cara?.verCapa()
         customView?.keepScreenOn = true
         (state.currentAlbumController as View?)?.visibility = View.INVISIBLE
         ViewUnit.setCustomFullscreen(
@@ -111,6 +112,7 @@ class FullscreenDelegate(
         customView?.visibility = GONE
         (activity.window.decorView as FrameLayout).removeView(Suena.completa ?: fullscreenHolder)
         Suena.completa = null
+        state.cara?.verCapa()
         customView?.keepScreenOn = false
         (state.currentAlbumController as View).visibility = VISIBLE
         ViewUnit.setCustomFullscreen(

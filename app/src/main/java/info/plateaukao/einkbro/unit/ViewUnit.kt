@@ -139,6 +139,7 @@ object ViewUnit: KoinComponent {
                 }
             } else {
                 window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or immersiveFlags
             }
         } else {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -148,9 +149,13 @@ object ViewUnit: KoinComponent {
                 }
             } else {
                 window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                window.decorView.systemUiVisibility = window.decorView.systemUiVisibility and immersiveFlags.inv()
             }
         }
     }
+
+    @Suppress("DEPRECATION")
+    private const val immersiveFlags = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
 
     fun hideKeyboard(activity: Activity) {
         val imm =

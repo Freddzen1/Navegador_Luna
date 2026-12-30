@@ -92,7 +92,7 @@ object Preguntas : KoinComponent {
     // ── Irse a otra app ──────────────────────────────────────────────────
 
     fun salir(v: EBWebView, a: Intent, conToque: Boolean) {
-        if (!conToque && de(v)["salir"] == false) return
+        if (!conToque && (de(v)["salir"] == false || Suena.completa != null)) return
         val pm = v.context.packageManager
         val app = pm.resolveActivity(a, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo ?: return if (conToque) nadieLoAbre(v) else Unit
         // Cuando sirven varias, Android pregunta cuál.

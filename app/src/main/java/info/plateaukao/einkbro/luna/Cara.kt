@@ -287,9 +287,12 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     fun enVentanita(si: Boolean) {
         enVentanita = si
         if (si) { hoja = null; esconderTeclado() }
-        capa.visibility = if (si) View.GONE else View.VISIBLE
+        verCapa()
         acomodar(null)
     }
+
+    /** Encima de un video no va nada. */
+    fun verCapa() { capa.visibility = if (enVentanita || Suena.completa != null) View.GONE else View.VISIBLE }
 
     private fun irAVentanita() {
         if (!Suena.irAVentanita(activity)) decir("Android tiene apagada la ventanita", "Prender") {
@@ -306,11 +309,16 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     // ── Lo que preguntan los sitios ──────────────────────────────────────
 
-    private val sePuedePreguntar get() = pantalla == null && !enVentanita && hoja !is DelSitio<*>
+    /** Desde un video en pantalla completa hay que salir de él para que la pregunta se vea. */
+    private fun sePuedePreguntar(): Boolean {
+        if (pantalla != null || enVentanita || hoja is DelSitio<*>) return false
+        if (Suena.completa != null) activity.onHideCustomView()
+        return true
+    }
 
     /** Falso si ahora no se le puede preguntar. */
     fun pedirPermiso(v: EBWebView, que: Prestado, sitio: String, responder: (Preguntas.Respuesta?) -> Unit): Boolean {
-        if (!sePuedePreguntar || v !== estado.ebWebView) return false
+        if (v !== estado.ebWebView || !sePuedePreguntar()) return false
         esconderTeclado()
         hoja = Abierta.DePermiso(v, que, sitio, responder)
         return true
@@ -320,13 +328,13 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
     fun olvidarPermiso(v: EBWebView) { if ((hoja as? Abierta.DePermiso)?.v === v) hoja = null }
 
     fun preguntarSalida(app: String?, sitio: String, responder: (Boolean) -> Unit) {
-        if (!sePuedePreguntar) return
+        if (!sePuedePreguntar()) return
         esconderTeclado()
         hoja = Abierta.DeSalida(app, sitio, responder)
     }
 
     fun pedirClave(sitio: String, responder: (Pair<String, String>?) -> Unit): Boolean {
-        if (!sePuedePreguntar) return false
+        if (!sePuedePreguntar()) return false
         hoja = Abierta.DeClave(sitio, responder)
         return true
     }
