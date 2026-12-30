@@ -45,7 +45,8 @@ public class Pantalla extends Activity {
             @Override public void onPageStarted(WebView v, String u, Bitmap i) { v.evaluateJavascript(vigia, null); }
             @Override public void onPageFinished(WebView v, String u) { v.evaluateJavascript(vigia, null); }
         });
-        web.setWebChromeClient(new WebChromeClient());
+        web.setWebChromeClient(new WebChromeClient() { @Override public boolean onConsoleMessage(ConsoleMessage m) { if (m.message().startsWith("luna-")) Log.i("prueba", m.message()); return true; } });
+        if (Build.VERSION.SDK_INT >= 26) { IntentFilter f = new IntentFilter("prueba.video.ORDEN"); BroadcastReceiver r = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { manda(i.getStringExtra("que"), 0); } }; if (Build.VERSION.SDK_INT >= 33) registerReceiver(r, f, Context.RECEIVER_NOT_EXPORTED); else registerReceiver(r, f); }
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 1);
         sesion = new MediaSession(this, "lab");
         sesion.setCallback(new MediaSession.Callback() {
@@ -96,8 +97,13 @@ public class Pantalla extends Activity {
         if (w > 0 && h > 0) { double r = Math.max(1 / 2.3, Math.min(2.3, w / (double) h)); p.setAspectRatio(new Rational((int) (r * 1000), 1000)); }
         JSONArray c = suena.optJSONArray("caja"); float d = getResources().getDisplayMetrics().density;
         if (c != null) { int[] a = new int[2]; web.getLocationInWindow(a); p.setSourceRectHint(new Rect(a[0] + (int) (c.optDouble(0) * d), a[1] + (int) (c.optDouble(1) * d), a[0] + (int) ((c.optDouble(0) + c.optDouble(2)) * d), a[1] + (int) ((c.optDouble(1) + c.optDouble(3)) * d))); }
+        p.setActions(java.util.Arrays.asList(boton("seekbackward", "Regresar 10 segundos", android.R.drawable.ic_media_rew, 1), va ? boton("pause", "Pausar", android.R.drawable.ic_media_pause, 2) : boton("play", "Seguir", android.R.drawable.ic_media_play, 3), boton("seekforward", "Adelantar 10 segundos", android.R.drawable.ic_media_ff, 4)));
         if (Build.VERSION.SDK_INT >= 31) p.setAutoEnterEnabled(va).setSeamlessResizeEnabled(true);
         return p.build();
+    }
+
+    private RemoteAction boton(String que, String dice, int dibujo, int n) {
+        return new RemoteAction(Icon.createWithResource(this, dibujo), dice, dice, PendingIntent.getBroadcast(this, n, new Intent("prueba.video.ORDEN").setPackage(getPackageName()).putExtra("que", que), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
     }
 
     @Override protected void onUserLeaveHint() {

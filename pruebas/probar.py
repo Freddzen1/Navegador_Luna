@@ -116,9 +116,9 @@ def campo():
     fallas.append("no está el campo de Luna")
 
 
-def pagina(js, busca=""):
+def pagina(js, busca="", gesto=False):
     """Corre algo dentro de la página abierta (los emuladores dejan mirar los WebView)."""
-    if busca: return en_pagina(js, busca, 0, 20)
+    if busca: return en_pagina(js, busca, 0, 20, gesto)
     # Sin decir cuál, puede tocar una pestaña dormida, que no contesta: se prueba con la que sigue.
     for cual in range(6):
         hay = en_pagina(js, "", cual, 6)
@@ -126,7 +126,7 @@ def pagina(js, busca=""):
     return hay
 
 
-def en_pagina(js, busca, cual, plazo):
+def en_pagina(js, busca, cual, plazo, gesto=False):
     pid = sh(f"pidof {P}").split()
     if not pid: return "sin proceso"
     adb("forward", "tcp:9333", f"localabstract:webview_devtools_remote_{pid[0]}")
@@ -134,7 +134,7 @@ def en_pagina(js, busca, cual, plazo):
         hojas = [h for h in json.load(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=10)) if h["type"] == "page" and busca in h["url"]]
         hojas.sort(key=lambda h: '"visible":true' not in h.get("description", "").replace(" ", "") )
         ws = websocket.create_connection(hojas[cual]["webSocketDebuggerUrl"], timeout=plazo, suppress_origin=True)
-        ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": js, "returnByValue": True, "awaitPromise": True}}))
+        ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": js, "returnByValue": True, "awaitPromise": True, "userGesture": gesto}}))
         while True:
             m = json.loads(ws.recv())
             if m.get("id") == 1: ws.close(); return m["result"]["result"].get("value", m["result"])
@@ -1041,7 +1041,8 @@ def incognito():
     escondida(C + "/cuarto?fuera"); ver("inc_1", "localhost"); hay = pagina("antes", "/cuarto?fuera"); print("incógnito ve:", hay)
     if aparte: igual("en incógnito no se ve lo de afuera", hay, "[null,null]")
     igual("sin cookies de afuera", json.loads(hay)[1], None)
-    abrir(C + "/cuarto", 6); igual("ni al revés", pagina("antes", "/cuarto"), '["casa","casa"]')
+    # Los WebView viejos no saben separar lo que guardan las páginas: ahí solo se cuidan las cookies.
+    abrir(C + "/cuarto", 6); x = pagina("antes", "/cuarto"); igual("ni al revés", x if aparte else json.loads(x)[1], '["casa","casa"]' if aparte else "casa")
     # Android mata la app con la pestaña abierta: al volver no regresa.
     sh("input keyevent HOME"); time.sleep(3); x = sh(f"cat /data/data/{P}/shared_prefs/{P}_preferences.xml"); igual("no se escribe en las pestañas guardadas", "fuera" in x, False)
     sh(f"am force-stop {P}"); time.sleep(2); sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(12)
@@ -1050,12 +1051,12 @@ def incognito():
     escondida(C + "/cuarto?otra"); hay = pagina("antes", "/cuarto?otra"); print("la segunda vez:", hay)
     if aparte: igual("no quedó nada de la vez anterior", hay, "[null,null]")
     # Al cerrar la última se borra, sin salir de la app.
-    barra(); tocar("Pestañas abiertas", 2); foto("inc_4"); print(textos()[:40]); tocar("Cerrar", 2, obligado=False, exacto=False); time.sleep(2); atras()
+    barra(); tocar("Pestañas abiertas", 2); foto("inc_4"); print(textos()[:40]); tocar("Cerrar pestaña", 2); time.sleep(2); atras()
     escondida(C + "/cuarto?tercera"); hay = pagina("antes", "/cuarto?tercera"); print("la tercera vez:", hay)
     if aparte: igual("se borró al cerrar la última", hay, "[null,null]")
     print("historial:", sh(f"sqlite3 /data/data/{P}/databases/einkbro_db \"select url from history\"").split()[-8:], "íconos:", sh(f"sqlite3 /data/data/{P}/databases/einkbro_db \"select domain from favicons\"").split())
     if "fuera" in sh(f"sqlite3 /data/data/{P}/databases/einkbro_db \"select url from history\""): falla("quedó en el historial")
-    abrir(C + "/cuarto", 6); igual("la normal sigue igual", pagina("antes", "/cuarto"), '["casa","casa"]'); cierres("incognito")
+    abrir(C + "/cuarto", 6); x = pagina("antes", "/cuarto"); igual("la normal sigue igual", x if aparte else json.loads(x)[1], '["casa","casa"]' if aparte else "casa"); cierres("incognito")
 
 
 def negro():
@@ -1097,7 +1098,14 @@ def suena(que, seg, debe=True):
 
 def laboratorio(url, nombre, seg=30):
     """La app de laboratorio con una página: al salir, con otra app, con la pantalla apagada y en ventanita."""
-    def abre(**e): sh("am force-stop prueba.video"); adb("logcat", "-c"); print(sh(f"am start -W -n prueba.video/.Pantalla -d '{url}' " + " ".join(f"--ez {k} {str(v).lower()}" for k, v in e.items())).strip().replace("\n", " | ")[-120:]); time.sleep(14 if "youtube" in url else 6)
+    def caidas(): x = adb("logcat", "-d", "-b", "crash").strip().splitlines()[-14:]; x and print("  se cayó:", " | ".join(l[-170:] for l in x))
+    def abre(**e):
+        sh("am force-stop prueba.video"); caidas(); adb("logcat", "-b", "all", "-c")
+        for _ in range(6):
+            r = sh(f"am start -W -n prueba.video/.Pantalla -d '{url}' " + " ".join(f"--ez {k} {str(v).lower()}" for k, v in e.items())).strip().replace("\n", " | "); print(r[-120:])
+            if "Error" not in r: break
+            time.sleep(5)
+        time.sleep(14 if "youtube" in url else 6)
     def toca_play():
         for _ in range(4):
             r = pagina(f"(async () => {{ const v = document.querySelector('video,audio'); if (!v) return 'sin video'; v.muted = false; try {{ await v.play() }} catch (e) {{ return e.name }} return [v.paused, v.videoWidth, v.videoHeight, v.duration].join() }})()"); print("  play:", r)
@@ -1105,7 +1113,7 @@ def laboratorio(url, nombre, seg=30):
             time.sleep(4)
         time.sleep(3)
     abre(fondo=True); toca_play(); foto(nombre + "_pagina"); print("  ve:", pagina("JSON.stringify(__lunaSuena.estado())"))
-    sh("input keyevent HOME"); time.sleep(2); suena("al salir", seg)
+    sh("input keyevent HOME"); time.sleep(2); suena("al salir", seg); caidas()
     sh("cmd statusbar expand-notifications"); time.sleep(3); foto(nombre + "_aviso", ancho=560); sh("cmd statusbar collapse"); time.sleep(1.5)
     sh("cmd media_session dispatch pause"); time.sleep(3); igual("la pausa del aviso", pagina(video_ + ".paused"), True); print("  servicio en pausa:", "isForeground=true" in sh("dumpsys activity services prueba.video")); sh("cmd media_session dispatch play"); time.sleep(3); igual("y seguir", pagina(video_ + ".paused"), False)
     sh("am start -a android.settings.SETTINGS"); time.sleep(3); suena("con otra app delante", seg)
@@ -1115,6 +1123,7 @@ def laboratorio(url, nombre, seg=30):
     igual("está en ventanita", "ventanita true" in adb("logcat", "-d", "-s", "prueba:I"), True); suena("en ventanita", 20); sh("am start -a android.settings.SETTINGS"); time.sleep(3); foto(nombre + "_ventanita_otra_app", ancho=560); suena("en ventanita con otra app", 15)
     caja = re.findall(r"mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)[^\n]*pinned|pinned[^\n]*mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)", sh("dumpsys activity activities | grep -i -E 'pinned'")); print("  ventanita en:", caja, sh("dumpsys activity activities | grep -i -m3 pinned").strip()[:300])
     c = [int(x) for x in caja[0] if x] if caja else [540, 1700, 1040, 2000]; sh(f"input tap {(c[0] + c[2]) // 2} {(c[1] + c[3]) // 2}"); time.sleep(1); foto(nombre + "_ventanita_botones", ancho=560)
+    antes = va(); tocar("Adelantar 10 segundos", 2, obligado=False); print("  el +10 de la ventanita:", antes, "→", va())
     sh("input keyevent 223"); time.sleep(4); suena("ventanita y pantalla apagada", 20, None); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2)
     sh("am start -n prueba.video/.Pantalla"); time.sleep(4); foto(nombre + "_de_vuelta"); print("  cine quitado:", pagina("!document.getElementById('luna-cine')")); cierres(nombre)
 
@@ -1135,7 +1144,7 @@ def videohoy():
     instalar(False); con_sitio(); raiz(); f = f"/data/data/{P}/shared_prefs/{P}_preferences.xml"
     for con in (False, True):
         sh(f"am force-stop {P}"); sh(f"grep -v sp_media_continue {f} | sed 's#</map>#<boolean name=\"sp_media_continue\" value=\"{str(con).lower()}\" /></map>#' > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > {f}")
-        abrir(sitio.CASA + "/vuelo", 10); tocar_en_pagina("#v", 2); print("  play:", pagina("(async () => { const v = document.querySelector('video'); if (v.paused) await v.play(); return v.paused })()", "/vuelo")); time.sleep(3)
+        abrir(sitio.CASA + "/vuelo", 10); tocar_en_pagina("#v", 2); print("  play:", pagina("(async () => { const v = document.querySelector('video'); if (v.paused) await v.play(); return String(v.paused) })()", "/vuelo", True)); time.sleep(3)
         sh("input keyevent HOME"); time.sleep(2); suena(f"hoy, seguir={con}, al salir", 25, None); sh("input keyevent 223"); time.sleep(2); suena(f"hoy, seguir={con}, pantalla apagada", 40, None); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2)
 
 
@@ -1147,7 +1156,7 @@ def llaves():
         k = f"/tmp/{nueva}.jks"
         if not os.path.exists(k): subprocess.run(["keytool", "-genkeypair", "-keystore", k, "-storetype", "PKCS12", "-storepass", "usar-y-tirar", "-alias", "luna", "-keyalg", "RSA", "-keysize", "4096", "-validity", "36500", "-dname", f"CN={nueva}"], check=True, capture_output=True)
         r = subprocess.run([f"{AQUI}/../herramientas/firmar.sh", entra, sale], capture_output=True, text=True, env={**os.environ, "VIEJA": f"{AQUI}/../signing/debug.keystore", "VIEJA_CLAVE": "android", "NUEVA": k, "NUEVA_CLAVE": "usar-y-tirar"}); print(f"firmar {os.path.basename(sale)}:", (r.stdout + r.stderr).strip().replace("\n", " | ")[-600:]); return sale
-    pone = lambda f: (adb("install", "-r", f, t=180).strip().splitlines() or [""])[-1]
+    pone = lambda f: next((l for l in reversed(adb("install", "-r", f, t=180).splitlines()) if "Success" in l or "ailure" in l), "sin respuesta")
     instalar(); con_sitio(); wiki = "https://es.m.wikipedia.org/wiki/"
     abrir(wiki + "Vultur_gryphus"); tocar("Menú", 2); tocar("Favorita", 1.5); atras(); del_menu("Guardar para después"); time.sleep(3); abrir(wiki + "Trochilidae"); abrir(sitio.CASA + "/cuarto?casa", 5); boton_de_luna(8); ver("llaves_luna_antes"); atras()
     sh("input keyevent HOME"); time.sleep(4); raiz(); antes = base("antes"); ajustes_ = preferencias()
@@ -1167,7 +1176,7 @@ def llaves():
         print("Luna guarda:", x); foto("llaves_luna_guarda"); sh("am force-stop com.freddzen.luna"); return x
     boton_de_luna(8); ver("llaves_luna_una"); atras(); antes_l = guarda_luna(); luna_ = firmar(LUNA, f"{aqui}/luna_rotada.apk", "nueva_de_luna"); print("Luna encima:", pone(luna_)); time.sleep(3)
     igual("Luna guarda lo mismo: charlas, ajustes, claves y modelo", guarda_luna(), antes_l.replace("recién hecha", "ya estaba")); igual("y lo tenía todo", "charlas 400" in antes_l and "300 MB" in antes_l and "secreto de prueba" in antes_l, True)
-    abrir(sitio.CASA + "/cuarto", 5); boton_de_luna(8); ver("llaves_luna_dos", "Luna E4B"); atras()
+    abrir(sitio.CASA + "/cuarto", 5); boton_de_luna(8); ver("llaves_luna_dos", "Resúmemela en cortito"); atras()
     x = pone(LUNA); print("Luna con la llave vieja:", x); igual("la Luna vieja ya no entra", "Failure" in x or "INSTALL_FAILED" in x, True)
     # Lo que ya no entra.
     x = pone(nuevo); print("con la llave vieja:", x); igual("la vieja ya no entra", "Failure" in x or "INSTALL_FAILED" in x, True)

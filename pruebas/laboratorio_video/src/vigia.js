@@ -16,6 +16,13 @@
     Object.defineProperty(navigator, 'mediaSession', { value: sesion, configurable: true });
   }
 
+  // La página no se entera de que la escondieron: si no, YouTube para el video.
+  for (const que of ['visibilitychange', 'webkitvisibilitychange', 'blur', 'pagehide', 'freeze'])
+    for (const donde of [window, document]) donde.addEventListener(que, e => { if (e.target === window || e.target === document) { console.log('luna-tapa ' + que); e.stopImmediatePropagation(); } }, true);
+  try { for (const [k, v] of [['hidden', false], ['visibilityState', 'visible'], ['webkitHidden', false], ['webkitVisibilityState', 'visible']]) Object.defineProperty(document, k, { get: () => v, configurable: true }); } catch (e) {}
+  const pausar = HTMLMediaElement.prototype.pause;
+  HTMLMediaElement.prototype.pause = function () { if (!this.paused) console.log('luna-pausa ' + new Error().stack.split('\n').slice(2, 6).join(' < ').slice(0, 600)); return pausar.call(this); };
+
   const cuenta = v => v.muted || !v.volume ? 0 : 1;
   function elegir() {
     const todos = [...document.querySelectorAll('video,audio')].filter(v => !v.paused && !v.ended && v.readyState > 1);
@@ -44,7 +51,7 @@
 
   // Para la ventanita: que se vea solo el video, sin moverlo de su sitio en la página.
   function ponerCine(si, marco) {
-    cine = si; document.getElementById('luna-cine')?.remove();
+    cine = si; const habia = document.getElementById('luna-cine'); if (habia) habia.remove();
     document.querySelectorAll('[data-luna-cine]').forEach(e => e.removeAttribute('data-luna-cine'));
     const v = marco || elegir();
     if (!si || !v) return !si;
@@ -52,7 +59,7 @@
     v.setAttribute('data-luna-cine', 'video');
     const s = document.createElement('style'); s.id = 'luna-cine';
     s.textContent = `[data-luna-cine=camino]{transform:none!important;filter:none!important;backdrop-filter:none!important;perspective:none!important;contain:none!important;container-type:normal!important;will-change:auto!important;clip-path:none!important;mask:none!important;overflow:visible!important;opacity:1!important;visibility:visible!important;z-index:2147483646!important;content-visibility:visible!important}
-[data-luna-cine=video]{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;transform:none!important;object-fit:contain!important;background:#000!important;z-index:2147483647!important;opacity:1!important;visibility:visible!important}
+[data-luna-cine=video]{position:fixed!important;top:0!important;left:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;min-width:0!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;transform:none!important;object-fit:contain!important;background:#000!important;z-index:2147483647!important;opacity:1!important;visibility:visible!important}
 html,body{background:#000!important;overflow:hidden!important}
 [data-luna-cine=camino]>:not([data-luna-cine]){visibility:hidden!important}`;
     (document.head || document.documentElement).append(s);
