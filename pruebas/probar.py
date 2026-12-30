@@ -1117,7 +1117,8 @@ def cerrar_pestana(titulo):
     tocar("Pestañas abiertas", 2); medio = lambda n: (lambda b: ((int(b[0]) + int(b[2])) / 2, (int(b[1]) + int(b[3])) / 2))(re.findall(r"\d+", n.get("bounds")))
     hay = pantalla(); suyas = [medio(n) for n in hay if n.get("text") == titulo]; equis = [medio(n) for n in hay if n.get("content-desc") == "Cerrar pestaña"]
     if not suyas or not equis: falla(f"no encontré la pestaña {titulo}"); return
-    x, y = min(equis, key=lambda e: min(abs(e[0] - s[0]) + abs(e[1] - s[1]) for s in suyas)); sh(f"input tap {int(x)} {int(y)}"); time.sleep(4)
+    # La página de debajo también dice su título: la buena está en la misma fila que su X.
+    x, y = min(equis, key=lambda e: min(abs(e[1] - s[1]) * 20 + abs(e[0] - s[0]) for s in suyas)); foto("pestanas_antes_de_cerrar"); sh(f"input tap {int(x)} {int(y)}"); time.sleep(4)
 
 
 def toca_ventanita():
@@ -1223,7 +1224,7 @@ def avisos():
     # El candado dañado.
     abrir("https://localhost:8099/condor", 7); ver("av_candado", "Su candado está dañado", "Puedes abrirla sin candado, pero no escribas claves: alguien en tu misma red podría leerlas.", "Intentar otra vez", "Abrir sin candado", ancho=560); print("la barra:", [t for t in textos() if "onexión" in t]); tocar("Intentar otra vez", 5); ver("av_candado_otra_vez", "Su candado está dañado"); tocar("Abrir sin candado", 5); ver("av_sin_candado", "Conexión no segura"); igual("abrió sin candado", pagina("location.href", "condor"), C + "/condor")
     # Las ventanas que se abren solas.
-    cuantas = lambda: next((t for t in textos() if re.fullmatch(r"\d+", t)), None); abrir(C + "/sola", 3.5); antes = cuantas(); ver("av_ventana_sola", "Detuve una ventana que se abrió sola", "Abrir"); print("pestañas:", antes); time.sleep(8); abrir(C + "/sola?3", 2.6); tocar("Abrir", 5); igual("la ventana se abre al pedirla", pagina("location.pathname", "condor"), "/condor"); foto("av_ventana_abierta"); abrir(C + "/sola?2", 5); igual("no abrió ninguna", pagina("location.pathname", "sola?2"), "/sola"); time.sleep(8)
+    cuantas = lambda: next((t for t in textos() if re.fullmatch(r"\d+", t)), None); abrir(C + "/sola", 3.5); antes = cuantas(); ver("av_ventana_sola", "Detuve una ventana que se abrió sola", "Abrir"); print("pestañas:", antes); time.sleep(8); abrir(C + "/sola?3", 2.6); tocar("Abrir", 5); igual("la ventana se abre al pedirla", pagina("location.pathname"), "/condor"); foto("av_ventana_abierta"); abrir(C + "/sola?2", 5); igual("no abrió ninguna", pagina("location.pathname", "sola?2"), "/sola"); time.sleep(8)
     # Las claves que pide el propio sitio.
     abrir(C + "/clave", 5); ver("av_clave", "Entrar a localhost", "El sitio pide un usuario y una clave.", "Usuario", "Clave", "Cancelar", "Entrar"); tocar("Cancelar", 3); igual("al cancelar", "Falta la clave" in str(pagina("document.body.innerText", "/clave")), True)
     def entra(u, k): tocar("Usuario", 1.2); sh(f"input text {u}"); time.sleep(.8); tocar("Clave", 1.2); sh(f"input text {k}"); time.sleep(.8); foto("av_clave_escrita"); print("  se ve:", [t for t in textos() if u in t or k in t or "•" in t]); igual("la clave no se ve", any(k in t for t in textos()), False); sh("input keyevent 111"); time.sleep(1); tocar("Entrar", 4)
