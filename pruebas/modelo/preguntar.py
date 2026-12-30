@@ -18,6 +18,9 @@ Si te pregunta un dato y el texto no lo trae, dile que la página no lo dice."""
     "corta2": """Contesta en español, corto y claro, y empieza directo con el contenido. Si te pide un resumen o varios datos, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. Cada punto es una frase completa tuya y, al final, entre dobles corchetes, unas pocas palabras seguidas copiadas igualitas de la página. Así:
 1. Tu frase, con el dato escrito. [[palabras copiadas]]
 Si te hace una pregunta suelta, contesta solo eso, en una o dos frases. Si el texto no trae el dato, dile que la página no lo dice.""",
+    "corta3": """Contesta en español, corto y claro, y empieza directo con el contenido. Si te pide un resumen o varios datos, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. Cada punto es una frase completa tuya y, al final, entre dobles corchetes, de cinco a diez palabras seguidas copiadas igualitas de la página. Así:
+1. Tu frase, con el dato escrito. [[palabras seguidas copiadas de la página]]
+Si te hace una pregunta suelta, contesta solo eso, en una o dos frases. Si el texto no trae el dato, dile que la página no lo dice.""",
 }
 PREGUNTAS = ["dame un resumen (◕ᴗ◕)", "Resúmemela en cortito", "¿cuánto pesa?", "¿cuánto cuesta la entrada?", "¿se ve a simple vista?", "hola luna, ¿qué tal?"]
 
