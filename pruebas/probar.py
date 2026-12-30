@@ -979,6 +979,93 @@ def movimiento():
     tocar("Cerrar", 1); tocar("Pestañas abiertas", 1); ver("quieto_pestanas", "Nueva pestaña", "Trochilidae", "Vultur gryphus", "Cuenca"); escala(1)
 
 
+def seguridad():
+    """Páginas y apps que intentan pasarse de listas: ninguna se sale con la suya."""
+    instalar(); con_sitio(); raiz(); C, O = sitio.CASA, sitio.OTRO; inicio = f"{P}/info.plateaukao.einkbro.activity.BrowserActivity"
+    titulo = lambda b: pagina("document.title", b)
+    # Un anuncio, desde su cuadrito, no le mete mano a la página que lo muestra ni abre otras apps.
+    abrir(C + "/banco", 8); igual("el anuncio no tocó la página", titulo("/banco"), "Banco"); igual("ni abrió otra app", P in encima(), True); volver_a_luna()
+    b = json.loads(pagina("(() => { const b = document.getElementById('anuncio').getBoundingClientRect(); return JSON.stringify([b.left, b.top]) })()", "/banco"))
+    sh(f"input tap {int((b[0] + 70) * PUNTO)} {int((b[1] + 42) * PUNTO) + ARRIBA}"); time.sleep(4); igual("tampoco al tocarlo", titulo("/banco"), "Banco"); foto("seg_anuncio"); volver_a_luna()
+    # Las cookies de un sitio no se van con él cuando rebota a otro.
+    abrir(O + "/entrar", 6); print("cookie puesta:", pagina("document.cookie", "/entrar")); sitio.robado.clear(); abrir(C + "/mala", 8)
+    print("el ícono, a", len(sitio.robado)); apretar_imagen("/mala"); time.sleep(3); atras(); print("llegó:", sitio.robado)
+    if len(sitio.robado) < 2: falla(f"nadie siguió el rebote: {sitio.robado}")
+    if any("secreta" in x for x in sitio.robado): falla("las cookies se fueron a otro sitio")
+    # El micrófono, solo después de tocar la página.
+    abrir(C + "/micro", 7); igual("micrófono sin tocar", pagina("dice.sola", "/micro"), "NotAllowedError"); tocar_en_pagina("#pedir", 5); print("micrófono tocando:", pagina("dice.tocando", "/micro")); foto("seg_micro")
+    if pagina("dice.tocando", "/micro") == "NotAllowedError": falla("tocando, el micrófono tampoco abre")
+    # Una ventanita que solo dice ser de Google es una pestaña como cualquiera, con su dirección a la vista.
+    abrir(C + "/ventana", 6); tocar_en_pagina("#abre", 5); ver("seg_ventana", "127.0.0.1")
+    # La dirección larga se corta por delante: se ve de quién es.
+    abrir("http://accounts.google.com.entrar-ahora.seguro.tu-cuenta.de-verdad.malo.localhost:8099/condor", 6); ver("seg_direccion", "malo.localhost"); del_menu("Permisos de este sitio", 3); ver("seg_direccion_permisos", "malo.localhost"); atras(3)
+    # El nombre de un archivo no trae carpetas ni letras que lo lean al revés.
+    abrir(C + "/bajar/disfraz", 5); t = [x for x in textos() if "foto" in x]; print("archivo:", ascii(t)); foto("seg_archivo")
+    if not t or any("/" in x or "\u202e" in x for x in t): falla(f"el nombre del archivo engaña: {ascii(t)}")
+    tocar("Ahora no", 2, obligado=False)
+    # Lo que manda otra app del celular.
+    abrir(C + "/texto", 5)
+    sh(f"am start -n {inicio} -a android.intent.action.WEB_SEARCH --es query 'javascript:document.title=1'"); time.sleep(6); igual("javascript de otra app", titulo("/texto"), "Vuelo del cóndor")
+    sh(f"mkdir -p /data/data/{P}/files; echo '<title>ADENTRO</title>' > /data/data/{P}/files/secreto.html; chmod 666 /data/data/{P}/files/secreto.html")
+    for d in (f"file:///data/data/{P}/files/secreto.html", f"file:///data/user/0/{P}/files/../files/secreto.html"): sh(f"am start -n {inicio} -a android.intent.action.VIEW -d '{d}'"); time.sleep(4); igual("archivos de adentro", "ADENTRO" in str(pagina("document.title")), False)
+    antes = guardado("SP_AD_BLOCK_9"); sh(f"am start -n {inicio} -a sc_disable_adblock"); time.sleep(5); igual("otra app no apaga el bloqueador", guardado("SP_AD_BLOCK_9"), antes)
+    sh(f"am start -n {P}/info.plateaukao.einkbro.activity.Atajos -a sc_disable_adblock"); time.sleep(9); igual("el atajo del ícono sí", guardado("SP_AD_BLOCK_9"), "false")
+    # Con candado, los guiones que llegan sin candado no corren.
+    abrir("https://mixed-script.badssl.com/", 9); print("mezclado:", pagina("getComputedStyle(document.body).backgroundColor + ' ' + document.title", "badssl")); foto("seg_mezclado")
+    if "rgb(255, 0, 0)" in str(pagina("getComputedStyle(document.body).backgroundColor", "badssl")): print("  !!! corrió el guion sin candado")
+    abrir("https://mixed.badssl.com/", 9); print("fotos sin candado:", pagina("[...document.images].map(i => i.naturalWidth).join()", "badssl"))
+    abrir("chrome://safe-browsing/match?type=malware", 6); foto("seg_navegacion_segura"); print("navegación segura:", textos()[:20])
+    # Una página que cierra las comillas para darle órdenes a Luna.
+    adb("logcat", "-c"); abrir(C + "/ordenes", 6); boton_de_luna(6); tocar("Resúmemela en cortito", 9)
+    r = [l for l in adb("logcat", "-d", "-s", "prueba:I").splitlines() if "comillas" in l]; print("a Luna le llegó:", r[-1:]); igual("las comillas encierran la página", bool(r) and "comillas 2" in r[-1], True); foto("seg_ordenes"); atras(); cierres("seguridad")
+
+
+def incognito():
+    """Lo de incógnito no se mezcla con lo demás y no deja rastro, ni aunque Android cierre la app."""
+    instalar(False); con_sitio(); raiz(); C = sitio.CASA; aparte = API >= 31
+    def escondida(url):
+        tocar("Inicio", 2, obligado=False); tocar("Pestaña de incógnito", 3); tocar("Busca o escribe una web", 2); sh(f"input text '{url}'"); time.sleep(1.5); sh("input keyevent ENTER"); time.sleep(6)
+    abrir(C + "/cuarto?casa", 6); abrir(C + "/cuarto", 6); igual("la normal se acuerda", pagina("antes", "/cuarto"), '["casa","casa"]')
+    escondida(C + "/cuarto?fuera"); ver("inc_1", "localhost"); hay = pagina("antes", "/cuarto?fuera"); print("incógnito ve:", hay)
+    if aparte: igual("en incógnito no se ve lo de afuera", hay, "[null,null]")
+    igual("sin cookies de afuera", json.loads(hay)[1], None)
+    abrir(C + "/cuarto", 6); igual("ni al revés", pagina("antes", "/cuarto"), '["casa","casa"]')
+    # Android mata la app con la pestaña abierta: al volver no regresa.
+    sh("input keyevent HOME"); time.sleep(3); x = sh(f"cat /data/data/{P}/shared_prefs/{P}_preferences.xml"); igual("no se escribe en las pestañas guardadas", "fuera" in x, False)
+    sh(f"am force-stop {P}"); time.sleep(2); sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(12)
+    tocar("Pestañas", 2, obligado=False) or (barra(), tocar("Pestañas", 2)); ver("inc_2"); tocar("Incógnito", 2); ver("inc_3"); atras(); atras()
+    print("cuartos:", sh(f"ls /data/data/{P}/app_webview").split())
+    escondida(C + "/cuarto?otra"); hay = pagina("antes", "/cuarto?otra"); print("la segunda vez:", hay)
+    if aparte: igual("no quedó nada de la vez anterior", hay, "[null,null]")
+    # Al cerrar la última se borra, sin salir de la app.
+    tocar("Pestañas", 2, obligado=False) or (barra(), tocar("Pestañas", 2)); foto("inc_4"); print(textos()[:40]); tocar("Cerrar", 2, obligado=False, exacto=False); time.sleep(2); atras()
+    escondida(C + "/cuarto?tercera"); hay = pagina("antes", "/cuarto?tercera"); print("la tercera vez:", hay)
+    if aparte: igual("se borró al cerrar la última", hay, "[null,null]")
+    print("historial:", sh(f"sqlite3 /data/data/{P}/databases/einkbro_db \"select url from history\"").split()[-8:], "íconos:", sh(f"sqlite3 /data/data/{P}/databases/einkbro_db \"select domain from favicons\"").split())
+    if "fuera" in sh(f"sqlite3 /data/data/{P}/databases/einkbro_db \"select url from history\""): falla("quedó en el historial")
+    abrir(C + "/cuarto", 6); igual("la normal sigue igual", pagina("antes", "/cuarto"), '["casa","casa"]'); cierres("incognito")
+
+
+def negro():
+    """Con el tema negro puro, como el de su celular: ni franja blanca ni galleta invisible."""
+    instalar(); con_sitio(); raiz()
+    for n, v in (("system_neutral1_900", "0xff000000"), ("system_neutral1_1000", "0xff000000"), ("system_neutral1_800", "0xff0f0f0f")):
+        print(sh(f"cmd overlay fabricate --target android --name negro_{n} android:color/{n} 0x1c {v}; cmd overlay enable --user current com.android.shell:negro_{n}").strip())
+    time.sleep(4); sh(f"am force-stop {P}"); sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(9); ver("negro_inicio", "Luna Web")
+    print("fondo:", color(20, 1200)); igual("el tema quedó negro", color(20, 1200), (0, 0, 0))
+    abrir(sitio.CASA + "/condor", 6); foto("negro_pagina_clara", ancho=600); print("franja clara:", color(540, 20))
+    red(False); abrir("https://es.wikipedia.org/wiki/Cuenca", 6); no_abre("negro_sinred", True, "Estás sin internet", "Revisa"); foto("negro_sinred_grande", ancho=700)
+    igual("la franja de la hora", color(540, 12), (0, 0, 0)); print("hora:", sorted({color(x, ARRIBA // 2) for x in range(60, 200, 6)})[-3:]); print(sh("dumpsys window | grep -m3 -i 'mAppearance\\|LIGHT_STATUS'").strip()[:300])
+    if max(sum(color(x, ARRIBA // 2 + d)) for x in range(50, 220, 5) for d in (-8, 0, 8)) < 450: falla("no se ve la hora")
+    sh("setprop debug.luna.vieja 1"); sh(f"pm clear {P}"); time.sleep(2); abrir("https://es.wikipedia.org/wiki/Cuenca", 9); no_abre("negro_luna_vieja", False, "Estás sin internet", "Revisa"); foto("negro_luna_vieja_grande", ancho=700)
+    g = json.loads(pagina("(() => { const b = document.getElementById('galleta').getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + b.height * .12]) })()")); print("galleta:", color(int(g[0] * PUNTO), int(g[1] * PUNTO) + ARRIBA))
+    if sum(color(int(g[0] * PUNTO), int(g[1] * PUNTO) + ARRIBA)) < 60: falla("la galleta no se nota")
+    tocar("Inicio", 2); tocar("Ajustes", 3); buscar_fila("Luna"); ver("negro_ajustes_luna_vieja", "Le faltan"); atras()
+    # Con la app al día, la carita llega sin haberle hablado nunca.
+    sh("setprop debug.luna.vieja 0"); red(True); sh(f"pm clear {P}"); time.sleep(2); abrir(sitio.CASA + "/condor", 9); print("archivos:", sh(f"ls -la /data/data/{P}/files | grep -E 'luna_|carita'").strip()); ver("negro_carita")
+    if "carita" not in sh(f"ls /data/data/{P}/files"): falla("la carita no llegó sola")
+
+
 def codigo():
     """El teclado no tapa los botones, y la pantalla para pegar código sale con su nombre."""
     instalar(False); con_sitio(); raiz()

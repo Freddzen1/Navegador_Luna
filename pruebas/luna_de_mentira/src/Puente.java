@@ -23,7 +23,7 @@ public class Puente extends Service {
         Bundle d = m.getData();
         if (m.what == 5) {  // las de cuando una página no abre; con «vieja», como las versiones que todavía no las tienen
             Log.i("prueba", "pide " + d.getString("cual"));
-            if (!vieja()) estampa(d.getString("cual"), m.replyTo);
+            if (!vieja()) { if (d.getString("cual").equals("carita")) { Messenger antes = cliente; cliente = m.replyTo; imagen("carita", 256, 256); cliente = antes; } else estampa(d.getString("cual"), m.replyTo); }
             return;
         }
         cliente = m.replyTo;
@@ -79,6 +79,7 @@ public class Puente extends Service {
                 String sistema = "";
                 for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).getString("role").equals("system")) sistema += a.getJSONObject(i).getString("content");
                 Log.i("prueba", "mensajes " + a.length() + ", página " + sistema.length() + " letras: " + sistema.substring(0, Math.min(220, sistema.length())).replace("\n", " / "));
+                Log.i("prueba", "comillas " + (sistema.split("\"\"\"", -1).length - 1) + ", renglones antes " + sistema.split("\"\"\"", -1)[0].split("\n").length);
                 StringBuilder r = new StringBuilder();
                 if (sistema.startsWith("Traduce al ")) traducir(sistema.contains("al inglés"), a.getJSONObject(a.length() - 1).getString("content"), r);
                 int p = r.length() > 0 ? 0 : sistema.indexOf("\"\"\"");
