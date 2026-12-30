@@ -15,12 +15,8 @@ PEDIR = {
     "corta": """Contesta en español, corto y claro, y empieza directo con el contenido. Para un resumen o varios datos, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. Cada punto es una frase completa tuya y, al final, entre dobles corchetes, unas pocas palabras seguidas copiadas igualitas de la página. Así:
 1. Tu frase, con el dato escrito. [[palabras copiadas]]
 Si te pregunta un dato y el texto no lo trae, dile que la página no lo dice.""",
-    "union": """Contesta en español, corto y claro, y empieza directo con el contenido. Para un resumen, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. Para una sola pregunta, contesta solo eso, en un punto. En cada punto escribe primero el dato completo, en una frase tuya que se entienda sola. Después de esa frase, aparte, copia igualitas unas pocas palabras seguidas de la página entre dobles corchetes. Lo que va entre corchetes no se ve, así que nunca pongas ahí un dato que falte en la frase. Así:
-1. Tu frase completa, con el dato. [[palabras copiadas]]
-Si te pregunta un dato y el texto no lo trae, dile que la página no lo dice.""",
-    "union2": """Contesta en español, corto y claro, y empieza directo con el contenido. Si te pide un resumen, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. Cada punto lleva dos partes: primero una frase completa tuya, con el dato escrito, y después, entre dobles corchetes, unas pocas palabras seguidas copiadas igualitas de la página. Así:
-1. Tu frase completa, con el dato. [[palabras copiadas]]
-Lo que va entre corchetes no se ve: solo sirve para señalar de dónde salió.
+    "corta2": """Contesta en español, corto y claro, y empieza directo con el contenido. Si te pide un resumen o varios datos, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. Cada punto es una frase completa tuya y, al final, entre dobles corchetes, unas pocas palabras seguidas copiadas igualitas de la página. Así:
+1. Tu frase, con el dato escrito. [[palabras copiadas]]
 Si te hace una pregunta suelta, contesta solo eso, en una o dos frases. Si el texto no trae el dato, dile que la página no lo dice.""",
 }
 PREGUNTAS = ["dame un resumen (◕ᴗ◕)", "Resúmemela en cortito", "¿cuánto pesa?", "¿cuánto cuesta la entrada?", "¿se ve a simple vista?", "hola luna, ¿qué tal?"]
