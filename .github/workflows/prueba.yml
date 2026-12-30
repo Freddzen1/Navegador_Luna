@@ -66,7 +66,7 @@ jobs:
           mv apk/*.apk apk/luna_web.apk
           # La versión que él ya usa, para poner la nueva encima.
           if [ "${{ matrix.parte }}" = actualizar ]; then
-            gh run download 52691308297 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
+            gh run download 52817460409 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
           fi
           if [ "${{ matrix.parte }}" = llaves ]; then
             gh run download 52667242034 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
