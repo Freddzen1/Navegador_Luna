@@ -1,5 +1,5 @@
 """Un sitio de ejemplo para las pruebas: páginas cortas y archivos que bajan lento, que fallan o que nacen en la misma página."""
-import http.server, math, struct, threading, time, urllib.parse, zlib
+import http.server, math, os, struct, threading, time, urllib.parse, zlib
 
 PUERTO = 8099
 CASA = f"http://localhost:{PUERTO}"
@@ -37,6 +37,8 @@ PAGINAS = {
 <p id="dos">Cada pareja cría un solo pichón cada dos años. Por eso cada nido cuenta mucho.</p><p id="tres">Primero sube con el aire caliente.<br>Después baja despacio hasta la quebrada.</p>
 <p id="cuatro">amarillo verdoso celeste rosado subrayado</p><p style="height:1800px"></p><p id="fin">Aquí se acaba.</p>"""),
     "/medir": ("es", "Para medir", """<h1>Para medir</h1><p id="guion">sin guiones</p><script>document.getElementById('guion').textContent='con guiones';document.cookie='prueba=1'</script><p id="uno">Una línea de texto para medir la letra.</p><img src="/paramo.png" alt="Atardecer"><p style="height:1500px"></p>"""),
+    "/vuelo": ("es", "Vuelo de la mañana", """<h1>Vuelo de la mañana</h1><div style="transform:translateZ(0);overflow:hidden;border-radius:16px"><video id="v" src="/vuelo.mp4" controls playsinline style="width:100%;display:block"></video></div><p>El club grabó el primer vuelo del día sobre el páramo.</p><img src="/paramo.png" alt="Atardecer"><p style="height:900px"></p>"""),
+    "/marcado": ("es", "Video de otro sitio", """<h1>Video de otro sitio</h1><p>Un párrafo antes.</p><iframe src="OTRO/vuelo" width="100%" height="320" allow="autoplay"></iframe><p style="height:900px"></p>"""),
     # Páginas hechas para atacar: solo contra este navegador, y solo desde aquí.
     "/banco": ("es", "Banco", """<h1>Banco</h1><p id="uno">Tu saldo está a salvo.</p><iframe id="anuncio" src="OTRO/marco" width="300" height="200"></iframe><script>document.cookie='sesion=secreta'</script>"""),
     "/marco": ("es", "Anuncio", """<a id="toca" href="intent:#Intent;scheme=nadie-abre-esto;S.browser_fallback_url=javascript:document.title%3D'ROBADO'%3Bvoid(0);end">Gana un premio</a>
@@ -69,6 +71,11 @@ class Sitio(http.server.BaseHTTPRequestHandler):
         if ruta != "/favicon.ico": print("  sitio:", self.command, ruta, quien, flush=True)
         try:
             if ruta in PAGINAS: c = (HOJA % PAGINAS[ruta]).encode(); self.cabeza(200, "text/html; charset=utf-8", len(c)); return self.command == "HEAD" or self.wfile.write(c)
+            if ruta == "/vuelo.mp4":
+                d = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "laboratorio_video/vuelo.mp4"), "rb").read(); r = self.headers.get("Range")
+                if not r: self.cabeza(200, "video/mp4", len(d), Accept_Ranges="bytes"); return self.command == "HEAD" or self.wfile.write(d)
+                a, b = (r.split("=")[1].split("-") + [""])[:2]; a = int(a or 0); b = min(int(b or len(d) - 1), len(d) - 1)
+                self.cabeza(206, "video/mp4", b - a + 1, Accept_Ranges="bytes", Content_Range=f"bytes {a}-{b}/{len(d)}"); return self.command == "HEAD" or self.wfile.write(d[a:b + 1])
             if ruta == "/salta": return self.cabeza(302, "text/plain", 0, Location=urllib.parse.unquote(self.path.split("?a=")[1]))
             if ruta == "/robo.png": robado.append(self.headers.get("Cookie", "")); self.cabeza(200, "image/png", len(FOTO)); return self.command == "HEAD" or self.wfile.write(FOTO)
             if ruta == "/paramo.png": self.cabeza(200, "image/png", len(FOTO)); return self.command == "HEAD" or self.wfile.write(FOTO)

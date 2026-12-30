@@ -1066,6 +1066,96 @@ def negro():
     if "carita" not in sh(f"ls /data/data/{P}/files"): falla("la carita no llegó sola")
 
 
+video_ = "(document.querySelector('video,audio') || {})"
+va = lambda: pagina(video_ + ".currentTime")
+
+
+def suena(que, seg, debe=True):
+    """Deja pasar un rato y mira si el video avanzó de verdad, y si Android lo deja oír."""
+    a = va(); t = time.time(); time.sleep(seg); b = va(); pasaron = time.time() - t
+    avanzo = b - a if isinstance(a, (int, float)) and isinstance(b, (int, float)) else None; bien = avanzo is not None and avanzo > pasaron * .75
+    pid = sh(f"pidof {P}").strip().split(" ")[0]; audio = [l.strip()[:260] for l in sh("dumpsys audio").splitlines() if "AudioPlaybackConfiguration" in l and f"/{pid}" in l and "started" in l]
+    print(f"[{que}] avanzó {avanzo if avanzo is None else round(avanzo, 1)} de {pasaron:.0f} s ({str(a)[:60]} → {str(b)[:60]}); audio: {audio or 'nada sonando'}"); duro = [l[-200:] for l in adb("logcat", "-d").splitlines() if "AudioHardening" in l][-2:]
+    if duro: print("  Android lo calló:", duro)
+    print("  sesión:", [l.strip()[:170] for l in sh("dumpsys media_session").splitlines() if "state=PlaybackState" in l][:2], "| servicio:", "isForeground=true" in sh(f"dumpsys activity services {P}"))
+    if debe is not None and bien != debe: falla(f"{que}: {'no siguió' if debe else 'siguió'} sonando")
+    if debe and API >= 31 and (not audio or any("muteState" in x and "muteState:none" not in x.replace(" ", "") and "muted" in x.lower() for x in audio)): print("  ojo con el audio")
+    return bien
+
+
+def laboratorio(url, nombre, seg=30):
+    """La app de laboratorio con una página: al salir, con otra app, con la pantalla apagada y en ventanita."""
+    def abre(**e): sh("am force-stop prueba.video"); adb("logcat", "-c"); print(sh(f"am start -W -n prueba.video/.Pantalla -d '{url}' " + " ".join(f"--ez {k} {str(v).lower()}" for k, v in e.items())).strip().replace("\n", " | ")[-120:]); time.sleep(14 if "youtube" in url else 6)
+    def toca_play():
+        for _ in range(4):
+            r = pagina(f"(async () => {{ const v = document.querySelector('video,audio'); if (!v) return 'sin video'; v.muted = false; try {{ await v.play() }} catch (e) {{ return e.name }} return [v.paused, v.videoWidth, v.videoHeight, v.duration].join() }})()"); print("  play:", r)
+            if str(r).startswith("false"): break
+            time.sleep(4)
+        time.sleep(3)
+    abre(fondo=True); toca_play(); foto(nombre + "_pagina"); print("  ve:", pagina("JSON.stringify(__lunaSuena.estado())"))
+    sh("input keyevent HOME"); time.sleep(2); suena("al salir", seg)
+    sh("cmd statusbar expand-notifications"); time.sleep(3); foto(nombre + "_aviso", ancho=560); sh("cmd statusbar collapse"); time.sleep(1.5)
+    sh("cmd media_session dispatch pause"); time.sleep(3); igual("la pausa del aviso", pagina(video_ + ".paused"), True); print("  servicio en pausa:", "isForeground=true" in sh("dumpsys activity services prueba.video")); sh("cmd media_session dispatch play"); time.sleep(3); igual("y seguir", pagina(video_ + ".paused"), False)
+    sh("am start -a android.settings.SETTINGS"); time.sleep(3); suena("con otra app delante", seg)
+    sh("input keyevent 223"); time.sleep(3); suena("con la pantalla apagada", seg + 20); print("  ", sh("dumpsys power | grep mWakefulness=").strip()); sh("dumpsys battery unplug; dumpsys deviceidle force-idle"); suena("dormido del todo", seg); sh("dumpsys deviceidle unforce; dumpsys battery reset")
+    sh("input keyevent 224"); time.sleep(3); foto(nombre + "_bloqueada", ancho=560); sh("wm dismiss-keyguard"); time.sleep(2)
+    abre(fondo=True, ventanita=True); toca_play(); sh("input keyevent HOME"); time.sleep(4); foto(nombre + "_ventanita", ancho=560); print("  medidas:", pagina("JSON.stringify([innerWidth, innerHeight, ...Object.values(document.querySelector('video').getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round)])"))
+    igual("está en ventanita", "ventanita true" in adb("logcat", "-d", "-s", "prueba:I"), True); suena("en ventanita", 20); sh("am start -a android.settings.SETTINGS"); time.sleep(3); foto(nombre + "_ventanita_otra_app", ancho=560); suena("en ventanita con otra app", 15)
+    caja = re.findall(r"mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)[^\n]*pinned|pinned[^\n]*mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)", sh("dumpsys activity activities | grep -i -E 'pinned'")); print("  ventanita en:", caja, sh("dumpsys activity activities | grep -i -m3 pinned").strip()[:300])
+    c = [int(x) for x in caja[0] if x] if caja else [540, 1700, 1040, 2000]; sh(f"input tap {(c[0] + c[2]) // 2} {(c[1] + c[3]) // 2}"); time.sleep(1); foto(nombre + "_ventanita_botones", ancho=560)
+    sh("input keyevent 223"); time.sleep(4); suena("ventanita y pantalla apagada", 20, None); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2)
+    sh("am start -n prueba.video/.Pantalla"); time.sleep(4); foto(nombre + "_de_vuelta"); print("  cine quitado:", pagina("!document.getElementById('luna-cine')")); cierres(nombre)
+
+
+def video(url=None, nombre="lab"):
+    global P
+    con_sitio(); print(adb("install", "-r", "-g", os.path.join(os.path.dirname(APK), "laboratorio.apk"), t=120).strip()); P = "prueba.video"; sh("cmd uimode night yes"); sh("settings put global window_animation_scale 1")
+    laboratorio(url or sitio.CASA + "/vuelo", nombre)
+    if not url:  # un video de otro sitio puesto en la página
+        sh("am force-stop prueba.video"); sh(f"am start -n prueba.video/.Pantalla -d '{sitio.CASA}/marcado' --ez fondo true --ez ventanita true"); time.sleep(6); foto("lab_marco")
+
+
+def videoyt(): video("https://m.youtube.com/watch?v=dQw4w9WgXcQ", "yt")
+
+
+def videohoy():
+    """Lo que hace hoy el navegador con «Seguir sonando al salir» prendido, sin nada nuevo."""
+    instalar(False); con_sitio(); raiz(); f = f"/data/data/{P}/shared_prefs/{P}_preferences.xml"
+    for con in (False, True):
+        sh(f"am force-stop {P}"); sh(f"grep -v sp_media_continue {f} | sed 's#</map>#<boolean name=\"sp_media_continue\" value=\"{str(con).lower()}\" /></map>#' > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > {f}")
+        abrir(sitio.CASA + "/vuelo", 10); tocar_en_pagina("#v", 2); print("  play:", pagina("(async () => { const v = document.querySelector('video'); if (v.paused) await v.play(); return v.paused })()", "/vuelo")); time.sleep(3)
+        sh("input keyevent HOME"); time.sleep(2); suena(f"hoy, seguir={con}, al salir", 25, None); sh("input keyevent 223"); time.sleep(2); suena(f"hoy, seguir={con}, pantalla apagada", 40, None); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2)
+
+
+def llaves():
+    """Pasar a una llave nueva encima de lo instalado, con llaves de usar y tirar: nada se pierde, y la vieja ya no sirve."""
+    global APK
+    aqui = os.path.dirname(APK); nuevo = APK; APK = os.path.join(aqui, "vieja.apk")
+    def firmar(entra, sale, nueva):
+        k = f"/tmp/{nueva}.jks"
+        if not os.path.exists(k): subprocess.run(["keytool", "-genkeypair", "-keystore", k, "-storetype", "PKCS12", "-storepass", "usar-y-tirar", "-alias", "luna", "-keyalg", "RSA", "-keysize", "4096", "-validity", "36500", "-dname", f"CN={nueva}"], check=True, capture_output=True)
+        r = subprocess.run([f"{AQUI}/../herramientas/firmar.sh", entra, sale], capture_output=True, text=True, env={**os.environ, "VIEJA": f"{AQUI}/../signing/debug.keystore", "VIEJA_CLAVE": "android", "NUEVA": k, "NUEVA_CLAVE": "usar-y-tirar"}); print(f"firmar {os.path.basename(sale)}:", (r.stdout + r.stderr).strip().replace("\n", " | ")[-600:]); return sale
+    pone = lambda f: (adb("install", "-r", f, t=180).strip().splitlines() or [""])[-1]
+    instalar(); con_sitio(); wiki = "https://es.m.wikipedia.org/wiki/"
+    abrir(wiki + "Vultur_gryphus"); tocar("Menú", 2); tocar("Favorita", 1.5); atras(); del_menu("Guardar para después"); time.sleep(3); abrir(wiki + "Trochilidae"); abrir(sitio.CASA + "/cuarto?casa", 5); boton_de_luna(8); ver("llaves_luna_antes"); atras()
+    sh("input keyevent HOME"); time.sleep(4); raiz(); antes = base("antes"); ajustes_ = preferencias()
+    r = firmar(nuevo, f"{aqui}/rotada.apk", "nueva"); print("la nueva encima:", pone(r)); print("versión:", sh(f"dumpsys package {P} | grep -E 'versionName|signatures='").strip())
+    sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(9); ver("llaves_despues"); despues = base("después")
+    for k, v in antes.items():
+        if k in ("version", "tablas", "ajustes", "otras bases"): continue
+        if int(despues.get(k, 0)) < int(v): falla(f"{k}: había {v} y quedan {despues.get(k)}")
+    ahora = preferencias(); perdidos = [k for k in ajustes_ if k not in ahora]; print("ajustes perdidos:", perdidos)
+    abrir(sitio.CASA + "/cuarto", 6); igual("sigue lo que guardó la página, y sus cookies", pagina("antes", "/cuarto"), '["casa","casa"]')
+    # Con la app Luna pasa lo mismo, y siguen hablándose aunque solo una haya cambiado.
+    boton_de_luna(8); ver("llaves_luna_una"); atras(); print("Luna encima:", pone(firmar(LUNA, f"{aqui}/luna_rotada.apk", "nueva_de_luna"))); time.sleep(3); boton_de_luna(8); ver("llaves_luna_dos", "Luna E4B"); atras()
+    # Lo que ya no entra.
+    x = pone(nuevo); print("con la llave vieja:", x); igual("la vieja ya no entra", "Failure" in x or "INSTALL_FAILED" in x, True)
+    x = pone(firmar(nuevo, f"{aqui}/falsa.apk", "de_un_ladron")); print("con la vieja y otra inventada:", x); igual("ni una inventada con el permiso de la vieja", "Failure" in x or "INSTALL_FAILED" in x, True)
+    igual("la siguiente versión con la nueva sí", "Success" in pone(r), True)
+    print(adb("uninstall", P).strip()); adb("install", "-g", APK, t=180); s = f"{aqui}/sola.apk"; bt = sorted(os.listdir(os.environ["ANDROID_HOME"] + "/build-tools"))[-1]
+    subprocess.run([f"{os.environ['ANDROID_HOME']}/build-tools/{bt}/apksigner", "sign", "--ks", "/tmp/nueva.jks", "--ks-pass", "pass:usar-y-tirar", "--out", s, nuevo], check=True); print("la nueva sin el permiso de la vieja:", pone(s)); cierres("llaves")
+
+
 def codigo():
     """El teclado no tapa los botones, y la pantalla para pegar código sale con su nombre."""
     instalar(False); con_sitio(); raiz()
