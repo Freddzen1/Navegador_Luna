@@ -37,7 +37,8 @@ jobs:
           {"android":"nuevo","parte":"ajustes"}, {"android":"nuevo","parte":"ajustes2"}, {"android":"nuevo","parte":"copia"}, {"android":"nuevo","parte":"sinred"}, {"android":"29","parte":"sinred"}, {"android":"29","parte":"texto"}, {"android":"29","parte":"permisos"}, {"android":"29","parte":"permisos2"}, {"android":"29","parte":"pdf"},
           {"android":"29","parte":"ajustes"}, {"android":"29","parte":"ajustes2"}, {"android":"29","parte":"copia"},
           {"android":"29","parte":"descargas"}, {"android":"29","parte":"actualizar"}, {"android":"29","parte":"cara"}, {"android":"29","parte":"luna"},
-          {"android":"nuevo","parte":"seguridad"}, {"android":"29","parte":"seguridad"}, {"android":"nuevo","parte":"incognito"}, {"android":"29","parte":"incognito"}, {"android":"nuevo","parte":"negro"}]') }}
+          {"android":"nuevo","parte":"seguridad"}, {"android":"29","parte":"seguridad"}, {"android":"nuevo","parte":"incognito"}, {"android":"29","parte":"incognito"}, {"android":"nuevo","parte":"negro"},
+          {"android":"nuevo","parte":"ventanita"}, {"android":"29","parte":"ventanita"}, {"android":"nuevo","parte":"fondo"}, {"android":"29","parte":"fondo"}, {"android":"nuevo","parte":"avisos"}, {"android":"29","parte":"avisos"}]') }}
     steps:
       - uses: actions/checkout@v4
 
@@ -65,10 +66,10 @@ jobs:
           mv apk/*.apk apk/luna_web.apk
           # La versión que él ya usa, para poner la nueva encima.
           if [ "${{ matrix.parte }}" = actualizar ]; then
-            gh run download 52611541308 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
+            gh run download 52667242034 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
           fi
           if [ "${{ matrix.parte }}" = llaves ]; then
-            gh run download 52653616928 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
+            gh run download 52667242034 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
           fi
           ls -la apk
 
@@ -87,7 +88,7 @@ jobs:
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
 
       - name: Armar la Luna de mentira
-        run: bash pruebas/luna_de_mentira/make.sh apk/luna_de_mentira.apk && bash pruebas/laboratorio_video/make.sh apk/laboratorio.apk && pip install -q websocket-client
+        run: bash pruebas/luna_de_mentira/make.sh apk/luna_de_mentira.apk && pip install -q websocket-client
 
       - name: Prender el celular
         env:

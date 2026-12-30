@@ -447,7 +447,7 @@ def base(quien):
 
 
 def actualizar():
-    """El APK nuevo encima del 0.1.39, con cosas guardadas: no se puede perder nada."""
+    """El APK nuevo encima del que él ya tiene, con cosas guardadas: no se puede perder nada."""
     global APK
     nuevo, APK = APK, os.path.join(os.path.dirname(APK), "vieja.apk"); instalar(False); con_sitio()
     version = lambda: sh(f"dumpsys package {P} | grep versionName").strip(); print("antes:", version())
@@ -1005,7 +1005,7 @@ def seguridad():
     if len(sitio.robado) < 2: falla(f"nadie siguió el rebote: {sitio.robado}")
     if any("ajeno" in x for x in sitio.robado): falla("las cookies se fueron a otro sitio")
     # El micrófono, solo después de tocar la página.
-    abrir(C + "/micro", 7); igual("micrófono sin tocar", pagina("dice.sola", "/micro"), "NotAllowedError"); tocar_en_pagina("#pedir", 5); print("micrófono tocando:", pagina("dice.tocando", "/micro")); foto("seg_micro")
+    abrir(C + "/micro", 7); igual("micrófono sin tocar", pagina("dice.sola", "/micro"), "NotAllowedError"); tocar_en_pagina("#pedir", 3); tocar("Solo esta vez", 3); print("micrófono tocando:", pagina("dice.tocando", "/micro")); foto("seg_micro")
     if pagina("dice.tocando", "/micro") == "NotAllowedError": falla("tocando, el micrófono tampoco abre")
     # Una ventanita que solo dice ser de Google es una pestaña como cualquiera, con su dirección a la vista.
     abrir(C + "/ventana", 6); tocar_en_pagina("#abre", 5); ver("seg_ventana", "127.0.0.1")
@@ -1079,78 +1079,134 @@ def negro():
     if "carita" not in sh(f"ls /data/data/{P}/files"): falla("la carita no llegó sola")
 
 
-video_ = "(document.querySelector('video,audio') || {})"
-va = lambda: pagina(video_ + ".currentTime")
+que_suena = "(window.musica || document.querySelector('video,audio') || {})"
+va = lambda: pagina(que_suena + ".currentTime")
+parado = lambda: pagina(que_suena + ".paused")
 
 
 def suena(que, seg, debe=True):
-    """Deja pasar un rato y mira si el video avanzó de verdad, y si Android lo deja oír."""
+    """Deja pasar un rato y mira si avanzó de verdad, y si Android lo deja oír."""
     a = va(); t = time.time(); time.sleep(seg); b = va(); pasaron = time.time() - t
     avanzo = b - a if isinstance(a, (int, float)) and isinstance(b, (int, float)) else None; bien = avanzo is not None and avanzo > pasaron * .75
     pid = sh(f"pidof {P}").strip().split(" ")[0]; audio = [l.strip()[:260] for l in sh("dumpsys audio").splitlines() if "AudioPlaybackConfiguration" in l and f"/{pid}" in l and "started" in l]
     print(f"[{que}] avanzó {avanzo if avanzo is None else round(avanzo, 1)} de {pasaron:.0f} s ({str(a)[:60]} → {str(b)[:60]}); audio: {audio or 'nada sonando'}"); duro = [l[-200:] for l in adb("logcat", "-d").splitlines() if "AudioHardening" in l][-2:]
-    if duro: print("  Android lo calló:", duro)
-    print("  sesión:", [l.strip()[:170] for l in sh("dumpsys media_session").splitlines() if "state=PlaybackState" in l][:2], "| servicio:", "isForeground=true" in sh(f"dumpsys activity services {P}"))
+    if duro: print("  Android lo calló:", duro); debe and falla(f"{que}: Android lo calló")
+    print("  sesión:", sesion_(), "| servicio adelante:", adelante())
     if debe is not None and bien != debe: falla(f"{que}: {'no siguió' if debe else 'siguió'} sonando")
-    if debe and API >= 31 and (not audio or any("muteState" in x and "muteState:none" not in x.replace(" ", "") and "muted" in x.lower() for x in audio)): print("  ojo con el audio")
+    if debe and API >= 31 and not audio: print("  ojo con el audio")
     return bien
 
 
-def laboratorio(url, nombre, seg=30):
-    """La app de laboratorio con una página: al salir, con otra app, con la pantalla apagada y en ventanita."""
-    def caidas(): x = adb("logcat", "-d", "-b", "crash").strip().splitlines()[:26]; x and print("  se cayó:", " | ".join(l[-170:] for l in x))
-    def abre(**e):
-        sh("am force-stop prueba.video"); caidas(); adb("logcat", "-b", "all", "-c")
-        for _ in range(6):
-            r = sh(f"am start -W -n prueba.video/.Pantalla -d '{url}' " + " ".join(f"--ez {k} {str(v).lower()}" for k, v in e.items())).strip().replace("\n", " | "); print(r[-120:])
-            if "Error" not in r: break
-            time.sleep(5)
-        time.sleep(14 if "youtube" in url else 6)
-    def toca_play():
-        for _ in range(4):
-            r = pagina(f"(async () => {{ const v = document.querySelector('video,audio'); if (!v) return 'sin video'; v.muted = false; try {{ await v.play() }} catch (e) {{ return e.name }} return [v.paused, v.videoWidth, v.videoHeight, v.duration].join() }})()"); print("  play:", r)
-            if str(r).startswith("false"): break
-            time.sleep(4)
-        time.sleep(3)
-    sh("locksettings set-disabled false")  # con pantalla de bloqueo, como un celular de verdad
-    abre(fondo=True); toca_play(); foto(nombre + "_pagina"); print("  ve:", pagina("JSON.stringify(__lunaSuena.estado())"))
-    sh("input keyevent HOME"); time.sleep(2); suena("al salir", seg); caidas()
-    sh("cmd statusbar expand-notifications"); time.sleep(3); foto(nombre + "_aviso", ancho=560); sh("cmd statusbar collapse"); time.sleep(1.5)
-    sh("cmd media_session dispatch pause || media dispatch pause" if API >= 31 else "media dispatch pause"); time.sleep(3); igual("la pausa del aviso", pagina(video_ + ".paused"), True); print("  servicio en pausa:", "isForeground=true" in sh("dumpsys activity services prueba.video")); sh("cmd media_session dispatch play" if API >= 31 else "media dispatch play"); time.sleep(3); igual("y seguir", pagina(video_ + ".paused"), False)
-    sh("am start -a android.settings.SETTINGS"); time.sleep(3); suena("con otra app delante", seg)
-    sh("input keyevent 223"); time.sleep(3); suena("con la pantalla apagada", seg + 20); print("  ", sh("dumpsys power | grep mWakefulness=").strip()); pagina("document.querySelector('video').currentTime = 5"); sh("dumpsys battery unplug; dumpsys deviceidle force-idle"); suena("dormido del todo", seg); sh("dumpsys deviceidle unforce; dumpsys battery reset")
-    sh("input keyevent 224"); time.sleep(3); foto(nombre + "_bloqueada", ancho=560); sh("wm dismiss-keyguard"); time.sleep(2)
-    abre(fondo=True, ventanita=True); toca_play(); sh("input keyevent HOME"); time.sleep(4); foto(nombre + "_ventanita", ancho=560); print("  medidas:", pagina("JSON.stringify([innerWidth, innerHeight, ...Object.values(document.querySelector('video').getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round)])"))
-    igual("está en ventanita", "ventanita true" in adb("logcat", "-d", "-s", "prueba:I"), True); suena("en ventanita", 20); sh("am start -a android.settings.SETTINGS"); time.sleep(3); foto(nombre + "_ventanita_otra_app", ancho=560); suena("en ventanita con otra app", 110 if "youtube" in url else 40)
-    caja = re.findall(r"mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)[^\n]*pinned|pinned[^\n]*mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)", sh("dumpsys activity activities | grep -i -E 'pinned'")); print("  ventanita en:", caja, sh("dumpsys activity activities | grep -i -m3 pinned").strip()[:300])
-    c = [int(x) for x in caja[0] if x] if caja else [540, 1700, 1040, 2000]; sh(f"input tap {(c[0] + c[2]) // 2} {(c[1] + c[3]) // 2}"); time.sleep(1); foto(nombre + "_ventanita_botones", ancho=560)
-    antes = va(); tocar("Adelantar 10 segundos", 2, obligado=False); print("  el +10 de la ventanita:", antes, "→", va())
-    sh("input keyevent 223"); time.sleep(4); suena("ventanita y pantalla apagada", 20); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2)
-    sh("am start -n prueba.video/.Pantalla"); time.sleep(4); foto(nombre + "_de_vuelta"); print("  de vuelta mide:", pagina("innerWidth + 'x' + innerHeight")); cierres(nombre)
+adelante = lambda: "isForeground=true" in sh(f"dumpsys activity services {P}")
+def sesion_(): x = sh("dumpsys media_session"); i = x.find("LunaWeb"); return re.findall(r"active=\w+|state=PlaybackState \{state=[^,]+|description=[^\n]+", x[i:i + 3000])[:3] if i >= 0 else []
+ventanita_en = lambda: re.findall(r"\d+", (re.findall(r"mBounds=Rect\([^)]*\)", "\n".join(l for l in sh("dumpsys activity activities").splitlines() if "pinned" in l)) or [""])[0])[:4]
+en_ventanita = lambda: bool(re.search(r"mWindowingMode=pinned|windowingMode=2\b|mode=pinned|pinned", "\n".join(l for l in sh("dumpsys activity activities").splitlines() if P in l or "pinned" in l)))
+def al_inicio(t=4): sh("input keyevent HOME"); time.sleep(t)
+def volver(t=4): sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity >/dev/null"); time.sleep(t)
+def manda(que): sh(f"cmd media_session dispatch {que}" if API >= 31 else f"media dispatch {que}"); time.sleep(3)
+def con_play(ruta, t=6): abrir(sitio.CASA + ruta, t); tocar_en_pagina("#toca", 4); igual(f"{ruta} suena", parado(), False)
 
 
-def video(url=None, nombre="lab"):
-    global P
-    # Al cambiar el idioma, el emulador reinicia el sistema un rato después de prender: hay que esperar a que se quede quieto.
-    for _ in range(12):
-        s = sh("pidof system_server").strip(); r = adb("install", "-r", "-g", os.path.join(os.path.dirname(APK), "laboratorio.apk"), t=120); time.sleep(12)
-        if "Success" in r and s and s == sh("pidof system_server").strip() and "es-EC" in sh("getprop persist.sys.locale"): break
-    print("instalada:", r.strip()[-60:], "| idioma:", sh("getprop persist.sys.locale").strip()); con_sitio(); P = "prueba.video"; sh("cmd uimode night yes"); sh("settings put global window_animation_scale 1")
-    laboratorio(url or sitio.CASA + "/vuelo", nombre)
-    if not url:  # un video de otro sitio puesto en la página
-        sh("am force-stop prueba.video"); sh(f"am start -n prueba.video/.Pantalla -d '{sitio.CASA}/marcado' --ez fondo true --ez ventanita true"); time.sleep(6); foto("lab_marco")
+def toca_ventanita():
+    """Un toque en la ventanita, para que salgan sus botones."""
+    c = [int(x) for x in ventanita_en()] or [560, 1900, 1040, 2170]; print("  ventanita:", c, round((c[2] - c[0]) / max(1, c[3] - c[1]), 2)); sh(f"input tap {(c[0] + c[2]) // 2} {(c[1] + c[3]) // 2}"); time.sleep(1); return c
 
 
-def videoyt(): video("https://m.youtube.com/watch?v=dQw4w9WgXcQ", "yt")
+def ventanita():
+    """El video en ventanita: con su botón, al salir, encima de otra app, y con sus controles."""
+    instalar(False); con_sitio(); sh("locksettings set-disabled false"); C = sitio.CASA
+    abrir(C + "/vuelo", 7); print("antes de tocarlo:", [t for t in textos() if t == "Ventanita"]); tocar_en_pagina("#toca", 4); ver("vent_boton", "Ventanita"); mide = pagina("innerWidth + 'x' + innerHeight"); print("la página mide:", mide)
+    # Con el botón.
+    tocar("Ventanita", 4); foto("vent_con_boton", ancho=560); igual("se hizo ventanita", en_ventanita(), True); igual("la página no se enteró", pagina("innerWidth + 'x' + innerHeight"), mide); suena("en ventanita", 15)
+    sh("am start -a android.settings.SETTINGS"); time.sleep(4); foto("vent_otra_app", ancho=560); c = toca_ventanita(); foto("vent_botones", ancho=560); antes = va(); tocar("Adelantar 10 segundos", 2); ahora = va(); print("+10:", antes, "→", ahora)
+    if not isinstance(ahora, (int, float)) or ahora - antes < 9: falla("el +10 no adelantó")
+    toca_ventanita(); tocar("Pausar", 2.5); igual("la pausa", parado(), True); toca_ventanita(); foto("vent_en_pausa", ancho=560); tocar("Seguir", 2.5); igual("y seguir", parado(), False); suena("en ventanita con otra app", 30)
+    sh("input keyevent 223"); time.sleep(3); suena("ventanita con la pantalla apagada", 20); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(3)
+    volver(); ver("vent_de_vuelta", "Ventanita"); igual("de vuelta mide lo mismo", pagina("innerWidth + 'x' + innerHeight"), mide); igual("ya no es ventanita", en_ventanita(), False); suena("de vuelta", 8)
+    # Sola, al salir; y al cerrarla con su X se calla.
+    al_inicio(); foto("vent_al_salir", ancho=560); igual("sale sola", en_ventanita(), True); toca_ventanita(); cerro = any(tocar(x, 3, obligado=False) for x in ("Cerrar", "Close") if x in textos() or f"«{x}»" in textos()); print("con la X:", cerro, [t for t in textos()][:12])
+    if cerro: igual("al cerrarla se calla", parado(), True); igual("y se va", en_ventanita(), False)
+    # Abrir los ajustes del navegador no es irse.
+    volver(); barra(); tocar_en_pagina("#toca", 3); tocar("Inicio", 1.5, obligado=False); print("en el inicio, el video:", parado()); cierres("ventanita 1")
+    # Un video de otro sitio, puesto en la página.
+    abrir(C + "/marcado", 7); x, y = json.loads(pagina("(() => { const f = document.querySelector('iframe'); f.scrollIntoView({block:'center'}); const b = f.getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + 150]) })()", "/marcado")); time.sleep(1); sh(f"input tap {int(x * PUNTO)} {int(y * PUNTO) + ARRIBA}"); time.sleep(4); ver("vent_marco"); print("  el de adentro sale:", "Ventanita" in textos())
+    if "Ventanita" in textos(): tocar("Ventanita", 4); foto("vent_marco_chica", ancho=560); igual("la de otro sitio también", en_ventanita(), True); volver()
+    elif API >= 31: falla("el video de otro sitio no sacó el botón")
+    # En pantalla completa.
+    abrir(C + "/vuelo?completa", 7); tocar_en_pagina("#toca", 3); print("pantalla completa:", pagina("document.querySelector('video').requestFullscreen().then(() => 'sí', e => e.name)", "?completa", True)); time.sleep(4); foto("vent_completa", ancho=560); al_inicio(); foto("vent_desde_completa", ancho=560); igual("desde pantalla completa", en_ventanita(), True); suena("desde pantalla completa", 10)
+    volver(); foto("vent_completa_de_vuelta", ancho=560); atras(3); ver("vent_sale_de_completa", "Menú"); cierres("ventanita")
 
 
-def videohoy():
-    """Lo que hace hoy el navegador con «Seguir sonando al salir» prendido, sin nada nuevo."""
-    instalar(False); con_sitio(); raiz(); f = f"/data/data/{P}/shared_prefs/{P}_preferences.xml"
-    for con in (False, True):
-        sh(f"am force-stop {P}"); sh(f"grep -v sp_media_continue {f} | sed 's#</map>#<boolean name=\"sp_media_continue\" value=\"{str(con).lower()}\" /></map>#' > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > {f}")
-        abrir(sitio.CASA + "/vuelo", 10); x, y = json.loads(pagina("(() => { const b = document.querySelector('video').getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + b.height / 2]) })()", "/vuelo")); sh(f"input tap {int(x * PUNTO)} {int(y * PUNTO) + ARRIBA}"); time.sleep(3); print("  play:", pagina("(async () => { const v = document.querySelector('video'); try { if (v.paused) await v.play() } catch (e) { return e.name + ': ' + e.message } return String(v.paused) })()", "/vuelo", True)); time.sleep(3)
-        sh("input keyevent HOME"); time.sleep(2); suena(f"hoy, seguir={con}, al salir", 25, None); sh("input keyevent 223"); time.sleep(2); suena(f"hoy, seguir={con}, pantalla apagada", 40, None); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2)
+def fondo():
+    """El video y la música siguen con otra app, con la pantalla apagada y con sus controles; y se callan cuando toca."""
+    instalar(False); con_sitio(); raiz(); sh("locksettings set-disabled false"); C = sitio.CASA
+    tocar("Ajustes", 2); ver("fondo_ajustes", "Video y música", "Ventanita al salir", "Seguir sonando", "El video se achica y te sigue", "Con otra app o la pantalla apagada"); igual("los dos vienen prendidos", (fila("Ventanita al salir"), fila("Seguir sonando")), ("Prendido", "Prendido"))
+    tocar("Ventanita al salir", 1.2); igual("se apaga", fila("Ventanita al salir"), "Apagado"); atras()
+    con_play("/vuelo"); al_inicio(); igual("sin ventanita", en_ventanita(), False); suena("de fondo", 25); igual("con su servicio", adelante(), True)
+    sh("cmd statusbar expand-notifications"); time.sleep(3); ver("fondo_aviso", "Vuelo de la mañana", ancho=560); antes = va(); tocar("Adelantar 10 segundos", 2, obligado=False); print("+10 del aviso:", antes, "→", va()); sh("cmd statusbar collapse"); time.sleep(1.5)
+    manda("pause"); igual("la pausa del aviso", parado(), True); time.sleep(50); manda("play"); igual("y seguir un rato después", parado(), False); suena("después de la pausa", 12)
+    sh("input keyevent 223"); time.sleep(3); suena("con la pantalla apagada", 40); sh("dumpsys battery unplug; dumpsys deviceidle force-idle"); suena("dormido del todo", 25); sh("dumpsys deviceidle unforce; dumpsys battery reset"); sh("input keyevent 224"); time.sleep(3); foto("fondo_bloqueada", ancho=560); sh("wm dismiss-keyguard"); time.sleep(3)
+    # En pausa antes de salir, y seguir desde afuera.
+    volver(); pagina(que_suena + ".pause()"); time.sleep(2); al_inicio(); manda("play"); igual("seguir desde afuera, con la pausa puesta adentro", parado(), False); suena("seguido desde afuera", 12)
+    # Otra pestaña, y volver a la que suena tocando el aviso.
+    volver(); tocar("Pestañas abiertas", 2); tocar("Nueva pestaña", 4); suena("desde otra pestaña", 10, None); sh("cmd statusbar expand-notifications"); time.sleep(3); tocar("Vuelo de la mañana", 4, obligado=False); sh("cmd statusbar collapse"); time.sleep(1); ver("fondo_vuelve_a_su_pestana", "localhost")
+    # Cerrar su pestaña se lleva todo.
+    tocar("Pestañas abiertas", 2); tocar("Cerrar pestaña", 2, obligado=False); time.sleep(3); print("al cerrar la pestaña:", sesion_(), adelante()); igual("sin servicio", adelante(), False); atras()
+    # Música sin nada a la vista, con su nombre y su portada.
+    con_play("/cancion"); igual("sin botón de ventanita", "Ventanita" in textos(), False); al_inicio(); suena("música de fondo", 15); print("  ficha:", sesion_()); igual("dice qué suena", "Canto del curiquingue" in str(sesion_()), True); sh("cmd statusbar expand-notifications"); time.sleep(4); ver("fondo_musica", "Canto del curiquingue", ancho=560); sh("cmd statusbar collapse"); time.sleep(1.5)
+    # Un sonido cortito no saca nada.
+    volver(); abrir(C + "/pip", 6); tocar_en_pagina("#toca", .4); print("sonido corto:", sesion_()); igual("sin aviso para un sonido corto", adelante(), False)
+    # De incógnito no se cuenta qué es.
+    tocar("Inicio", 2); tocar("Pestaña de incógnito", 3); tocar("Busca o escribe una web", 2); sh(f"input text '{C}/vuelo?x'"); time.sleep(1.5); sh("input keyevent ENTER"); time.sleep(6); tocar_en_pagina("#toca", 4); al_inicio(); print("incógnito:", sesion_()); igual("incógnito no dice qué suena", "mañana" in str(sesion_()), False); suena("incógnito de fondo", 8)
+    # Con el ajuste apagado, se calla al salir.
+    volver(); barra(); tocar("Inicio", 2); tocar("Ajustes", 2); tocar("Seguir sonando", 1.2); igual("apagado", fila("Seguir sonando"), "Apagado"); atras(); con_play("/vuelo?callado"); al_inicio(); suena("con «Seguir sonando» apagado", 8, False); igual("en pausa", parado(), True); volver(); foto("fondo_final"); cierres("fondo")
+
+
+def ventanitayt():
+    """YouTube en el navegador de verdad. Si pide probar que no es un robot, se deja ahí."""
+    instalar(False); con_sitio(); abrir("https://m.youtube.com/watch?v=dQw4w9WgXcQ", 16); foto("yt_llega", ancho=560); t = " ".join(textos())
+    if "robot" in t or "sorry" in str(pagina("location.href")): print("YouTube pide probar que no es un robot: hasta aquí"); return
+    for _ in range(3):
+        c = json.loads(pagina("(() => { const v = document.querySelector('video'); if (!v) return '[0,0]'; const b = v.getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + b.height / 2]) })()")); print("video en:", c, "parado:", parado())
+        if parado() is False: break
+        if c[0]: sh(f"input tap {int(c[0] * PUNTO)} {int(c[1] * PUNTO) + ARRIBA}"); time.sleep(5)
+    print("suena:", pagina(que_suena + ".muted"), sesion_()); ver("yt_suena", ancho=560)
+    if parado() is not False: falla("no arrancó"); return
+    al_inicio(); foto("yt_ventanita", ancho=560); igual("ventanita", en_ventanita(), True); suena("YouTube en ventanita", 100); foto("yt_ventanita_luego", ancho=560); sh("input keyevent 223"); time.sleep(3); suena("YouTube con la pantalla apagada", 30); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(3)
+    volver(); ver("yt_de_vuelta", ancho=560); suena("YouTube de vuelta", 8); cierres("ventanitayt")
+
+
+def avisos():
+    """Lo que un sitio quiere y hay que preguntar: micrófono, ubicación, otra app, sin candado, ventanas solas y claves."""
+    instalar(False); con_sitio(); raiz(); C = sitio.CASA; dice = lambda b, k="tocando": pagina(f"dice.{k}", b)
+    def pide(ruta, espera=2.5): tocar_en_pagina("#pedir", espera); return ruta
+    # El micrófono.
+    abrir(C + "/micro", 6); pide("/micro"); ver("av_micro", "¿Le prestas el micrófono?", "localhost:8099 quiere escucharte mientras tengas abierta esta página.", "Solo esta vez", "Siempre aquí", "No"); print("mientras pregunta:", dice("/micro")); tocar("No", 2); igual("con No", dice("/micro"), "NotAllowedError")
+    pide("/micro"); igual("ya no insiste", "¿Le prestas el micrófono?" in textos(), False); abrir(C + "/micro?2", 6); pide("/micro?2"); tocar("Solo esta vez", 3); igual("con Solo esta vez", dice("?2"), "abierto"); pagina("dice.tocando=''", "?2"); pide("?2"); igual("en la misma página no pregunta otra vez", (dice("?2"), "Solo esta vez" in textos()), ("abierto", False))
+    abrir(C + "/micro?3", 6); pide("?3"); igual("en otra visita sí", "Solo esta vez" in textos(), True); atras(2); igual("cerrar es no contestar", dice("?3"), "NotAllowedError"); pide("?3"); tocar("Siempre aquí", 3); igual("con Siempre aquí", dice("?3"), "abierto")
+    abrir(C + "/micro?4", 6); pide("?4"); igual("la próxima no pregunta", (dice("?4"), "Solo esta vez" in textos()), ("abierto", False)); entrar(); ver("av_permiso_guardado", "Micrófono", "1 cambio solo para este sitio"); tocar("Volver Micrófono a lo general", 1.5); ver("av_permiso_quitado", "Igual que los demás sitios"); atras(4); abrir(C + "/micro?5", 6); pide("?5"); igual("quitado, pregunta", "Solo esta vez" in textos(), True); tocar("No", 1.5)
+    # Sin el permiso de Android, también lo pide él.
+    sh(f"pm revoke {P} android.permission.RECORD_AUDIO; pm clear-permission-flags {P} android.permission.RECORD_AUDIO user-set user-fixed"); time.sleep(2); abrir(C + "/micro?6", 9); pide("?6"); tocar("Solo esta vez", 3); ver("av_micro_android"); en_android("Mientras la app está en uso", "Mientras se usa la app", "Solo mientras se usa la app", "Permitir", "While using the app", espera=3); igual("con los dos sí", dice("?6"), "abierto")
+    # Dónde estás.
+    print(adb("emu", "geo", "fix", "-79.0", "-2.9").strip()); abrir(C + "/mapa", 6); pide("/mapa"); ver("av_lugar", "¿Le dices dónde estás?", "localhost:8099 quiere saber tu ubicación."); tocar("No", 2); igual("sin decirle", dice("/mapa"), "error 1"); abrir(C + "/mapa?2", 6); pide("?2"); tocar("Solo esta vez", 2)
+    for _ in range(9):
+        adb("emu", "geo", "fix", "-79.0", "-2.9"); time.sleep(2)
+        if dice("?2"): break
+    print("diciéndole:", dice("?2")); igual("la negativa no salió", dice("?2") == "error 1", False)
+    # Otra app.
+    abrir(C + "/afuera", 6); tocar_en_pagina("#llamar"); ver("av_otra_app", "¿Abrir la app", "localhost:8099 quiere sacarte del navegador.", "Quedarme aquí", "Abrir"); tocar("Quedarme aquí", 2); igual("me quedo", P in encima(), True); tocar_en_pagina("#llamar"); tocar("Abrir", 4); print("fue a:", encima().strip()[:160]); foto("av_afuera"); igual("salió", P in encima(), False); volver_a_luna()
+    tocar_en_pagina("#mapa"); ver("av_mapa"); tocar("Quedarme aquí", 1.5, obligado=False); tocar_en_pagina("#nadie", 1.2); ver("av_nadie", "No hay una app para eso"); tocar_en_pagina("#dentro", 5); igual("lo que vuelve aquí se abre aquí", pagina("location.pathname", "condor"), "/condor")
+    abrir(C + "/saca", 6); ver("av_saca", "¿Abrir la app"); tocar("Quedarme aquí", 8); igual("no insiste", ("Quedarme aquí" in textos(), P in encima()), (False, True)); print("lo intentó:", pagina("document.getElementById('n').textContent", "/saca"))
+    # El candado dañado.
+    abrir("https://localhost:8099/condor", 7); ver("av_candado", "Su candado está dañado", "Puedes abrirla sin candado, pero no escribas claves: alguien en tu misma red podría leerlas.", "Intentar otra vez", "Abrir sin candado", ancho=560); print("la barra:", [t for t in textos() if "onexión" in t]); tocar("Intentar otra vez", 5); ver("av_candado_otra_vez", "Su candado está dañado"); tocar("Abrir sin candado", 5); ver("av_sin_candado", "Conexión no segura"); igual("abrió sin candado", pagina("location.href", "condor"), C + "/condor")
+    # Las ventanas que se abren solas.
+    cuantas = lambda: next((t for t in textos() if re.fullmatch(r"\d+", t)), None); abrir(C + "/sola", 3.5); antes = cuantas(); ver("av_ventana_sola", "Detuve una ventana que se abrió sola", "Abrir"); print("pestañas:", antes); espera_a("Abrir", 3); tocar("Abrir", 4, obligado=False); print("abrió:", pagina("location.pathname")); foto("av_ventana_abierta"); abrir(C + "/sola?2", 5); igual("no abrió ninguna", pagina("location.pathname", "sola?2"), "/sola"); time.sleep(8)
+    # Las claves que pide el propio sitio.
+    abrir(C + "/clave", 5); ver("av_clave", "Entrar a localhost", "El sitio pide un usuario y una clave.", "Usuario", "Clave", "Cancelar", "Entrar"); tocar("Cancelar", 3); igual("al cancelar", "Falta la clave" in str(pagina("document.body.innerText", "/clave")), True)
+    def entra(u, k): tocar("Usuario", 1.2); sh(f"input text {u}"); time.sleep(.8); tocar("Clave", 1.2); sh(f"input text {k}"); time.sleep(.8); foto("av_clave_escrita"); print("  se ve:", [t for t in textos() if u in t or k in t or "•" in t]); igual("la clave no se ve", any(k in t for t in textos()), False); sh("input keyevent 111"); time.sleep(1); tocar("Entrar", 4)
+    abrir(C + "/clave?2", 5); entra("observador", "otra"); igual("con otra clave, pregunta de nuevo", "Entrar a localhost" in textos(), True); entra("observador", "cuaderno"); igual("con la buena, entra", "Ya entraste" in str(pagina("document.body.innerText", "?2")), True)
+    abrir(C + "/pide", 6); igual("una foto de otro sitio no pide claves", any("Entrar a" in t for t in textos()), False); foto("av_foto_con_clave")
+    sh("cmd uimode night no"); time.sleep(3); abrir(C + "/micro?claro", 6); pide("?claro"); foto("av_micro_claro"); tocar("No", 1.5); cierres("avisos")
 
 
 def llaves():

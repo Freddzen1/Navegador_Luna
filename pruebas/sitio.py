@@ -1,5 +1,5 @@
 """Un sitio de ejemplo para las pruebas: páginas cortas y archivos que bajan lento, que fallan o que nacen en la misma página."""
-import http.server, math, os, struct, threading, time, urllib.parse, zlib
+import base64, http.server, math, os, socket, struct, threading, time, urllib.parse, zlib
 
 PUERTO = 8099
 CASA = f"http://localhost:{PUERTO}"
@@ -37,8 +37,15 @@ PAGINAS = {
 <p id="dos">Cada pareja cría un solo pichón cada dos años. Por eso cada nido cuenta mucho.</p><p id="tres">Primero sube con el aire caliente.<br>Después baja despacio hasta la quebrada.</p>
 <p id="cuatro">amarillo verdoso celeste rosado subrayado</p><p style="height:1800px"></p><p id="fin">Aquí se acaba.</p>"""),
     "/medir": ("es", "Para medir", """<h1>Para medir</h1><p id="guion">sin guiones</p><script>document.getElementById('guion').textContent='con guiones';document.cookie='prueba=1'</script><p id="uno">Una línea de texto para medir la letra.</p><img src="/paramo.png" alt="Atardecer"><p style="height:1500px"></p>"""),
-    "/vuelo": ("es", "Vuelo de la mañana", """<h1>Vuelo de la mañana</h1><div style="transform:translateZ(0);overflow:hidden;border-radius:16px"><video id="v" src="/vuelo.mp4" controls playsinline style="width:100%;display:block"></video></div><p>El club grabó el primer vuelo del día sobre el páramo.</p><img src="/paramo.png" alt="Atardecer"><p style="height:900px"></p>"""),
+    "/vuelo": ("es", "Vuelo de la mañana", """<h1>Vuelo de la mañana</h1><div style="transform:translateZ(0);overflow:hidden;border-radius:16px"><video id="v" src="/vuelo.mp4" controls playsinline style="width:100%;display:block"></video></div><a id="toca" href="#" onclick="v.muted=false;v.play();return false">Reproducir</a><p>El club grabó el primer vuelo del día sobre el páramo.</p><img src="/paramo.png" alt="Atardecer"><p style="height:900px"></p>"""),
     "/marcado": ("es", "Video de otro sitio", """<h1>Video de otro sitio</h1><p>Un párrafo antes.</p><iframe src="OTRO/vuelo" width="100%" height="320" allow="autoplay"></iframe><p style="height:900px"></p>"""),
+    "/cancion": ("es", "Canción", """<h1>Canción</h1><a id="toca" href="#" onclick="musica.play();return false">Reproducir</a><script>window.musica=new Audio('/vuelo.mp4');navigator.mediaSession.metadata=new MediaMetadata({title:'Canto del curiquingue',artist:'Club de aves',artwork:[{src:'/paramo.png',sizes:'640x420'}]})</script><p style="height:900px"></p>"""),
+    "/pip": ("es", "Sonido corto", """<h1>Sonido corto</h1><a id="toca" href="#" onclick="corto.play();return false">Reproducir</a><audio id="corto" src="/corto.wav"></audio>"""),
+    "/mapa": ("es", "Mapa", """<h1>Mapa</h1><a id="pedir" href="#" onclick="pedir('tocando');return false">Aves cerca de aquí</a><script>window.dice={};function pedir(k){dice[k]='';navigator.geolocation.getCurrentPosition(p=>dice[k]='llegó '+p.coords.latitude.toFixed(1),e=>dice[k]='error '+e.code,{timeout:15000})}</script>"""),
+    "/afuera": ("es", "Hacia afuera", """<h1>Hacia afuera</h1><a id="llamar" href="tel:098000000">Llamar al club</a><a id="mapa" href="geo:-2.9,-79.0">Ver en el mapa</a><a id="nadie" href="nadie-abre-esto:hola">Otra cosa</a><a id="dentro" href="intent://localhost:8099/condor#Intent;scheme=http;end">El cóndor</a>"""),
+    "/saca": ("es", "Página insistente", """<h1>Página insistente</h1><p id="n">0</p><script>let n=0;setTimeout(function va(){document.getElementById('n').textContent=++n;location.href='tel:098000000';if(n<4)setTimeout(va,6000)},1500)</script>"""),
+    "/sola": ("es", "Ventanas", """<h1>Ventanas</h1><script>setTimeout(()=>{window.w1=window.open('CASA/condor')},1500);setTimeout(()=>{window.w2=window.open('CASA/texto')},3000)</script>"""),
+    "/pide": ("es", "Foto con clave", """<h1>Foto con clave</h1><img src="OTRO/clave" alt="Trampa"><p id="uno">Una página cualquiera.</p>"""),
     # Páginas hechas para atacar: solo contra este navegador, y solo desde aquí.
     "/banco": ("es", "Banco", """<h1>Banco</h1><p id="uno">Tu saldo está a salvo.</p><iframe id="anuncio" src="OTRO/marco" width="300" height="200"></iframe><script>document.cookie='sesion=secreta'</script>"""),
     "/marco": ("es", "Anuncio", """<a id="toca" href="intent:#Intent;scheme=nadie-abre-esto;S.browser_fallback_url=javascript:document.title%3D'ROBADO'%3Bvoid(0);end">Gana un premio</a>
@@ -61,6 +68,13 @@ class Sitio(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
     def do_HEAD(self): self.do_GET()
 
+    def handle(self):
+        """A quien llega con candado se le contesta sin él: así se ve un sitio con el candado dañado."""
+        try:
+            if self.connection.recv(1, socket.MSG_PEEK) == b"\x16": self.connection.recv(4096); self.connection.sendall(b"HTTP/1.1 400 Bad Request\r\n\r\n"); return
+        except OSError: return
+        super().handle()
+
     def cabeza(self, codigo, tipo, largo, **mas):
         self.send_response(codigo); self.send_header("Content-Type", tipo); self.send_header("Content-Length", str(largo))
         for k, v in mas.items(): self.send_header(k.replace("_", "-"), v)
@@ -71,8 +85,15 @@ class Sitio(http.server.BaseHTTPRequestHandler):
         if ruta != "/favicon.ico": print("  sitio:", self.command, ruta, quien, flush=True)
         try:
             if ruta in PAGINAS: c = (HOJA % PAGINAS[ruta]).encode(); self.cabeza(200, "text/html; charset=utf-8", len(c)); return self.command == "HEAD" or self.wfile.write(c)
+            if ruta == "/clave":
+                bien = self.headers.get("Authorization") == "Basic " + base64.b64encode(b"observador:cuaderno").decode(); c = (HOJA % ("es", "Con clave", "<h1>" + ("Ya entraste" if bien else "Falta la clave") + "</h1>")).encode()
+                if bien: self.cabeza(200, "text/html; charset=utf-8", len(c))
+                else: self.cabeza(401, "text/html; charset=utf-8", len(c), WWW_Authenticate='Basic realm="aula"')
+                return self.command == "HEAD" or self.wfile.write(c)
+            if ruta == "/corto.wav":
+                d = struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + 16000, b"WAVE", b"fmt ", 16, 1, 1, 8000, 16000, 2, 16, b"data", 16000) + b"".join(struct.pack("<h", int(6000 * math.sin(i / 4))) for i in range(8000)); self.cabeza(200, "audio/wav", len(d)); return self.command == "HEAD" or self.wfile.write(d)
             if ruta == "/vuelo.mp4":
-                d = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "laboratorio_video/vuelo.mp4"), "rb").read(); r = self.headers.get("Range")
+                d = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "vuelo.mp4"), "rb").read(); r = self.headers.get("Range")
                 if not r: self.cabeza(200, "video/mp4", len(d), Accept_Ranges="bytes"); return self.command == "HEAD" or self.wfile.write(d)
                 a, b = (r.split("=")[1].split("-") + [""])[:2]; a = int(a or 0); b = min(int(b or len(d) - 1), len(d) - 1)
                 self.cabeza(206, "video/mp4", b - a + 1, Accept_Ranges="bytes", Content_Range=f"bytes {a}-{b}/{len(d)}"); return self.command == "HEAD" or self.wfile.write(d[a:b + 1])
