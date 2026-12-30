@@ -47,4 +47,4 @@ jobs:
           LD_LIBRARY_PATH=$(dirname "$S") "$S" -m /tmp/m/m.gguf -c 8192 -np 1 --jinja --host 127.0.0.1 --port 8080 > /tmp/m/servidor.txt 2>&1 &
           for i in $(seq 90); do curl -sf http://127.0.0.1:8080/health >/dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:8080/health || { tail -40 /tmp/m/servidor.txt; exit 1; }
-          python3 -u pruebas/modelo/preguntar.py ${{ matrix.pide }} ${{ inputs.veces }} /tmp/m/Halley.txt /tmp/m/Grallaria_ridgelyi.txt ${{ inputs.preguntas && format('"{0}"', inputs.preguntas) }}
+          python3 -u pruebas/modelo/preguntar.py ${{ matrix.pide }} ${{ inputs.veces }} /tmp/m/Halley.txt,/tmp/m/Grallaria_ridgelyi.txt,pruebas/modelo/locro.txt,pruebas/modelo/vacia.txt ${{ inputs.preguntas && format('"{0}"', inputs.preguntas) }}
