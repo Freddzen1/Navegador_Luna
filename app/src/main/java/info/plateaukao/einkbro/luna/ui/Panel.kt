@@ -87,6 +87,8 @@ data class DatosDelPanel(
     val grande: Boolean = false,
     val hablando: Boolean = false,
     val figura: ImageBitmap? = null,
+    /** Usa el system que él escribió: el botón lleva a cambiarlo. */
+    val conSuSystem: Boolean = false,
 )
 
 interface AccionesDelPanel {
@@ -102,6 +104,7 @@ interface AccionesDelPanel {
     fun guardarNota(m: Mensaje)
     fun irAlPunto(n: Int)
     fun resolverAviso()
+    fun system()
 }
 
 val SUGERENCIAS_DE_PAGINA = listOf(
@@ -193,14 +196,15 @@ private fun Cabecera(d: DatosDelPanel, a: AccionesDelPanel, vacio: Boolean) {
         Asa()
         Row(Modifier.fillMaxWidth().padding(2.dp, 10.dp, 2.dp, 0.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             if (vacio && d.conPagina) {
-                Row(
-                    Modifier.height(38.dp).borde(CircleShape, c.linea).padding(start = 10.dp, end = 14.dp),
-                    Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
-                ) {
-                    Icono(Iconos.leyendo, 19.dp, c.pri)
-                    Texto("Leyendo esta página", 14.5, c.texto, peso = 500, lineas = 1)
+                Box(Modifier.weight(1f)) {
+                    Row(
+                        Modifier.height(38.dp).borde(CircleShape, c.linea).padding(start = 10.dp, end = 14.dp),
+                        Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
+                    ) {
+                        Icono(Iconos.leyendo, 19.dp, c.pri)
+                        Texto("Leyendo esta página", 14.5, c.texto, peso = 500, lineas = 1)
+                    }
                 }
-                Box(Modifier.weight(1f))
             } else {
                 CaritaDeLuna(46.dp, piensa = d.mensajes.lastOrNull()?.let { it.escribiendo && it.texto.isNotBlank() } == true)
                 Column(Modifier.weight(1f).padding(start = 5.dp)) {
@@ -208,6 +212,7 @@ private fun Cabecera(d: DatosDelPanel, a: AccionesDelPanel, vacio: Boolean) {
                     Texto(d.subtitulo, 13.0, c.tenue, lineas = 1)
                 }
             }
+            if (d.conSuSystem) BotonRedondo(Iconos.perillas, "Cambiar el system", tam = 40.dp, tamIcono = 24.dp, color = c.pri, alTocar = a::system)
             BotonRedondo(if (d.grande) Iconos.achicar else Iconos.agrandar, if (d.grande) "Achicar" else "Agrandar", tam = 40.dp, tamIcono = 20.dp, color = c.tenue, alTocar = a::agrandar)
             BotonRedondo(Iconos.cerrar, "Cerrar", tam = 40.dp, tamIcono = 22.dp, fondo = c.tarjeta, alTocar = a::cerrar)
         }

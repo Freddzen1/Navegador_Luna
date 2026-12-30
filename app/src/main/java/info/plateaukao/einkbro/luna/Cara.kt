@@ -142,7 +142,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     // ── Lo que se ve ─────────────────────────────────────────────────────
 
-    private enum class Pantalla { Buscar, Pestanas, Guardado, Historial, Descargas, Ajustes }
+    private enum class Pantalla { Buscar, Pestanas, Guardado, Historial, Descargas, Ajustes, System }
 
     private sealed interface Abierta {
         data object Menu : Abierta
@@ -244,6 +244,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
 
     fun poner() {
         Paleta.leer(sp)
+        SystemDeLuna.leer(sp)
         activity.findViewById<ViewGroup>(android.R.id.content).addView(
             capa, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
@@ -472,6 +473,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             hoja != null -> hoja = null
             panel != null -> cerrarPanel()
             encontrar != null -> cerrarEncontrar()
+            pantalla == Pantalla.System -> cerrarSystem()
             pantalla != null -> cerrarPantalla()
             else -> return false
         }
@@ -963,6 +965,32 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         if (!pregunta.isNullOrBlank()) p.enviar(pregunta, v.takeIf { !enInicio })
     }
 
+    // Desde qué charla se abrió el system; ninguna si fue desde Ajustes.
+    private var charlaDelSystem: Platica? = null
+
+    private fun verSystem(desde: Platica? = null) {
+        if (desde != null) cerrarPanel()
+        charlaDelSystem = desde
+        pantalla = Pantalla.System
+    }
+
+    private fun cerrarSystem() {
+        esconderTeclado()
+        pantalla = if (charlaDelSystem == null) Pantalla.Ajustes else null
+        panel = charlaDelSystem
+        charlaDelSystem = null
+    }
+
+    /** Vuelve a la página y le hace otra vez la última pregunta, ya con el system de ahora. */
+    private fun probarSystem() {
+        val aparte = charlaDelSystem?.takeIf { it.aparte != null }
+        if (aparte == null && (enInicio || vista == null)) return decir("Abre una página, y ahí lo probamos")
+        charlaDelSystem = null
+        abrirLuna()
+        if (aparte != null) panel = aparte
+        panel?.probar(vista.takeIf { aparte == null })
+    }
+
     /** Lo que dice el traductor de Google, con cómo cambiar el idioma. */
     fun avisarTraduccion(que: String, alCambiar: () -> Unit) = decir(que, "Cambiar", alCambiar)
 
@@ -1215,6 +1243,9 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                     Pantalla.Historial -> PantallaDeHistorial(paginas, deListas, albumes.albums.value.size, arriba, barras)
                     Pantalla.Descargas -> PantallaDeDescargas(descargas, deDescargas, arriba, barras)
                     Pantalla.Ajustes -> Ajustes(arriba, barras)
+                    Pantalla.System -> PantallaDelSystem(
+                        DatosDelSystem(SystemDeLuna.ORIGINAL, SystemDeLuna.mio, SystemDeLuna.esMio, SystemDeLuna.CUIDA, SystemDeLuna.TOPE), delSystem, arriba, conTeclado,
+                    )
                 }
             }
             Escena(panel, clave = { 1 }) { PanelDeLuna(datosDelPanel(it), dePanel, alto, arriba, conTeclado, dictado) }
@@ -1328,11 +1359,13 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             subtitulo = when (puente.estado) {
                 PuenteConLuna.Estado.Despertando -> "Despertándose…"
                 PuenteConLuna.Estado.Cargando -> "Cargando su modelo…"
-                else -> puente.modelo.ifBlank { "En tu celular" }.let { if (it.length > 26) "Tu modelo, en el celular" else "$it, en el celular" }
+                else -> if (p !== suelta && SystemDeLuna.esMio) "${puente.modelo.takeIf { it.isNotBlank() && it.length <= 16 } ?: "Tu modelo"}, con tu system"
+                else puente.modelo.ifBlank { "En tu celular" }.let { if (it.length > 26) "Tu modelo, en el celular" else "$it, en el celular" }
             },
             aviso = falta, botonDelAviso = boton,
             grande = panelGrande, hablando = hablando,
             figura = puente.saludo.takeIf { falta == null },
+            conSuSystem = p !== suelta && SystemDeLuna.esMio,
         )
     }
 
@@ -1377,6 +1410,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                     PuenteConLuna.Estado.AppVieja -> "Falta la versión que habla con el navegador"
                     PuenteConLuna.Estado.Despertando -> "Toca para conectarla"
                 },
+                if (SystemDeLuna.esMio) "Ahora usa el tuyo" else "Ahora usa el original",
                 BuildConfig.VERSION_NAME,
             ),
             deAjustes, arriba, abajo,
@@ -1519,6 +1553,15 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         override fun resolverAviso() {
             if (puente.estado == PuenteConLuna.Estado.SinModelo) puente.abrirApp()?.let { lanzar(it) } else puente.conectar()
         }
+        override fun system() = verSystem(panel)
+    }
+
+    private val delSystem = object : AccionesDelSystem {
+        override fun volver() = cerrarSystem()
+        override fun usar(elMio: Boolean) { esconderTeclado(); SystemDeLuna.usar(elMio, sp) }
+        override fun escribir(texto: String) = SystemDeLuna.escribir(texto, sp)
+        override fun copiado(deshacer: () -> Unit) = decir("Copié el original encima", "Deshacer", deshacer)
+        override fun probar() = probarSystem()
     }
 
     private val deAjustes = object : AccionesDeAjustes {
@@ -1545,6 +1588,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
             puente.conectar()
             if (puente.estado == PuenteConLuna.Estado.SinModelo) puente.abrirApp()?.let { lanzar(it) }
         }
+        override fun system() = verSystem()
         override fun borrarDatos() {
             hoja = Abierta.Pregunta("¿Borro los datos de navegación?", "Historial, cookies y archivos de las páginas. Se cierran tus sesiones.", "Borrar") { this@Cara.borrarDatos() }
         }

@@ -288,6 +288,7 @@ data class DatosDeAjustes(
     val delFondo: Boolean,
     val puedeDelFondo: Boolean,
     val luna: String,
+    val system: String = "Ahora usa el original",
     val version: String,
 )
 
@@ -301,6 +302,7 @@ interface AccionesDeAjustes {
     fun tema(cual: Int)
     fun delFondo()
     fun luna()
+    fun system()
     fun borrarDatos()
     fun navegadorPrincipal()
     fun todos()
@@ -326,6 +328,7 @@ fun PantallaDeAjustes(d: DatosDeAjustes, a: AccionesDeAjustes, arriba: Dp, abajo
             }
             Caja("Luna") {
                 Fila(Iconos.foco, "Tu app Luna", d.luna, c.priCaja, c.sobrePriCaja, alTocar = a::luna)
+                Fila(Iconos.perillas, "System de Luna", d.system, c.priCaja, c.sobrePriCaja, alTocar = a::system)
             }
             Caja("Cómo se ve") {
                 Segmentos(listOf("Auto" to null, "Claro" to null, "Oscuro" to null), d.tema, Modifier.padding(6.dp, 6.dp, 6.dp, 4.dp), a::tema)
