@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -1288,7 +1289,8 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
                         HojaDePermiso(h.que, h.sitio, alto, abajo, cerrar, { di(Preguntas.Respuesta.UnaVez) }, { di(Preguntas.Respuesta.Siempre) }) { di(Preguntas.Respuesta.No) }
                     }
                     is Abierta.DeSalida -> HojaDeSalida(Preguntas.tituloDeSalida(h.app), Preguntas.detalleDeSalida(h.sitio), alto, abajo, cerrar) { if (h.contestar(true)) cerrar() }
-                    is Abierta.DeClave -> HojaDeClave(h.sitio, alto, abajo, cerrar) { usuario, clave -> if (h.contestar(usuario to clave)) cerrar() }
+                    // Si el sitio la vuelve a pedir, los campos salen vacíos.
+                    is Abierta.DeClave -> key(h) { HojaDeClave(h.sitio, alto, abajo, cerrar) { usuario, clave -> if (h.contestar(usuario to clave)) cerrar() } }
                 }
             }
         }

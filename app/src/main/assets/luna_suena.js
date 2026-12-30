@@ -53,10 +53,11 @@
     }
     return [b.left + (b.width - w) / 2, b.top + (b.height - h) / 2, w, h];
   }
-  /** En partes de lo que se ve de la página: así no importa si está acercada. */
+  /** En partes de lo que se ve de la página: así no importa si está acercada. El alto sale del ancho,
+      porque en la ventanita los WebView nuevos dicen que se ve menos alto del que hay. */
   function enPartes(c) {
-    var p = window.visualViewport || { offsetLeft: 0, offsetTop: 0, width: innerWidth, height: innerHeight };
-    return [(c[0] - p.offsetLeft) / p.width, (c[1] - p.offsetTop) / p.height, c[2] / p.width, c[3] / p.height].map(function (x) { return Math.round(x * 1e4) / 1e4; });
+    var p = window.visualViewport || { offsetLeft: 0, offsetTop: 0, width: innerWidth }, alto = innerHeight * p.width / innerWidth;
+    return [(c[0] - p.offsetLeft) / p.width, (c[1] - p.offsetTop) / alto, c[2] / p.width, c[3] / alto].map(function (x) { return Math.round(x * 1e4) / 1e4; });
   }
 
   function portada(v) {

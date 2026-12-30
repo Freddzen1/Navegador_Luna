@@ -518,6 +518,14 @@ class EBWebViewClient(
 
         val leaving = if (!url.startsWith("intent:")) Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
         else runCatching { Intent.parseUri(url, Intent.URI_INTENT_SCHEME).sanitizedForWebIntent() }.getOrNull() ?: return true
+
+        // An ordinary address that names no app needs no other browser.
+        val address = leaving.dataString.orEmpty()
+        if (leaving.`package` == null && (address.startsWith("http://") || address.startsWith("https://"))) {
+            webView.loadUrl(address)
+            return true
+        }
+
         val app = context.packageManager.resolveActivity(leaving, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
 
         if (app == null) {
