@@ -585,6 +585,9 @@ def buscar_fila(titulo, vueltas=9):
             _, b, _, d = map(int, re.findall(r"\d+", m[0].get("bounds")))
             if d - b > 20 and d < (2300 if API >= 31 else 2210) and b > 330: return True
         sh("input swipe 540 1650 540 1050 350"); time.sleep(.9)
+    # Android 10 a veces dice mal dónde está algo que sí se ve; si está, se sigue, y se comprueba por lo que hace al tocarlo.
+    esta = [n.get("bounds") for n in pantalla() if n.get("text") == titulo]
+    if esta and API < 31: print("  está, pero dice:", titulo, esta); return True
     falla(f"no encontré la fila «{titulo}»"); print("  están:", textos()[:60]); return False
 
 
