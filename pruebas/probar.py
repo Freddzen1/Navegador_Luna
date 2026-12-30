@@ -1203,30 +1203,6 @@ def ventanitayt():
     volver(); ver("yt_de_vuelta", ancho=560); suena("YouTube de vuelta", 8); cierres("ventanitayt")
 
 
-def ytsiguiente():
-    """Al pasar de un video de YouTube a otro sin recargar la página, ¿se ve el otro? Con el bloqueador y sin él."""
-    instalar(False); con_sitio()
-    como = lambda: pagina("(() => { const v = document.querySelector('video') || {}, e = document.querySelector('.ytp-error-content-wrap, .ytp-error, .player-error'); return JSON.stringify({donde: location.search.slice(0, 40), va: v.currentTime, dura: v.duration, parado: v.paused, error: v.error && v.error.code, aviso: e && e.innerText, titulo: document.title.slice(0, 50)}) })()", "watch")
-    espia = """(() => { window.__r = []; const f = window.fetch, s = x => x && (x.playabilityStatus || x.playerResponse && x.playerResponse.playabilityStatus);
-      window.fetch = function (u) { const p = f.apply(this, arguments), url = String(u && u.url || u); if (/youtubei/.test(url)) p.then(r => r.clone().text().then(t => { let j; try { j = JSON.parse(t) } catch (e) {} __r.push([url.replace(/.*youtubei/, '').slice(0, 40), r.status, t.length, JSON.stringify([].concat(j || []).map(s)).slice(0, 700)]) }), e => __r.push([url.slice(0, 90), String(e)])); return p }; return 'espiando' })()"""
-    toca = lambda: (lambda c: (sh(f"input tap {int(c[0] * PUNTO)} {int(c[1] * PUNTO) + ARRIBA}"), time.sleep(6)))(json.loads(pagina("(() => { const b = document.querySelector('.html5-video-player, #player, video').getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + b.height / 2]) })()", "watch")))
-    otro = None
-    for quitar in (True, False):
-        que = "con el bloqueador" if quitar else "sin el bloqueador"
-        if not quitar: tocar("Inicio", 2); tocar("Ajustes", 2); tocar("Bloquear anuncios", 2); atras()
-        abrir("https://m.youtube.com/watch?v=dQw4w9WgXcQ&t=" + ("1" if quitar else "2"), 15)
-        if "robot" in " ".join(textos()) or "sorry" in str(pagina("location.href")): print("YouTube pide probar que no es un robot: hasta aquí"); return
-        for _ in range(2):
-            if pagina("document.querySelector('video').paused", "watch") is False: break
-            toca()
-        print(que, como(), pagina(espia, "watch"))
-        otro = pagina("(() => { const a = [...document.querySelectorAll('a[href*=\"/watch\"]')].find(a => !a.href.includes('dQw4w9WgXcQ') && a.offsetHeight > 60); if (!a) return null; a.scrollIntoView({block: 'center'}); a.click(); return a.href })()", "watch", True); print("  al otro:", otro)
-        for s in (8, 8): time.sleep(s); print("  luego:", como())
-        print("  lo que pidió:", pagina("JSON.stringify([__r, performance.getEntriesByType('resource').filter(e => /youtubei|videoplayback/.test(e.name)).slice(-8).map(e => [e.name.replace(/[?].*/, '').slice(-60), e.initiatorType, e.responseStatus, e.encodedBodySize])])", "watch")); foto("yts_" + ("con" if quitar else "sin"), ancho=560)
-    if isinstance(otro, str) and otro.startswith("http"): abrir(otro, 15); print("el otro, abierto de una vez:", como()); toca(); print("  luego:", como()); foto("yts_directo", ancho=560)
-    cierres("ytsiguiente")
-
-
 def avisos():
     """Lo que un sitio quiere y hay que preguntar: micrófono, ubicación, otra app, sin candado, ventanas solas y claves."""
     instalar(False); con_sitio(); raiz(); C = sitio.CASA; dice = lambda b, k="tocando": pagina(f"dice.{k}", b)
