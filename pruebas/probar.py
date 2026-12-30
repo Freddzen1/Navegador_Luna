@@ -1178,8 +1178,10 @@ def fondo():
     cerrar_pestana("Vuelo de la mañana"); print("al cerrar la pestaña:", sesion_(), adelante()); igual("sin servicio", adelante(), False); atras()
     # Música sin nada a la vista, con su nombre y su portada.
     con_play("/cancion"); igual("sin botón de ventanita", "Ventanita" in textos(), False); al_inicio(); suena("música de fondo", 15); print("  ficha:", sesion_()); nombre = "Canto del curiquingue" if API >= 31 else "Canción"; igual("dice qué suena", nombre in str(sesion_()), True); sh("cmd statusbar expand-notifications"); time.sleep(4); ver("fondo_musica", nombre, ancho=560); sh("cmd statusbar collapse"); time.sleep(1.5)
+    # Al acabarse una canción, la página pone la siguiente, también con la pantalla apagada.
+    volver(); cerrar_pestana("Canción"); atras(); con_play("/lista"); al_inicio(); sh("input keyevent 223"); time.sleep(2); pagina("musica.currentTime = musica.duration - 3", "/lista"); time.sleep(7); print("en el hueco:", sesion_(), adelante()); time.sleep(8); igual("va por la segunda", pagina("van", "/lista"), 2); suena("la canción que sigue", 12); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(3)
     # Un sonido cortito no saca nada.
-    volver(); cerrar_pestana("Canción"); igual("al cerrar la música se va su aviso", adelante(), False); atras(); abrir(C + "/pip", 6); tocar_en_pagina("#toca", .4); print("sonido corto:", sesion_()); igual("sin aviso para un sonido corto", adelante(), False)
+    volver(); cerrar_pestana("Lista"); igual("al cerrar la música se va su aviso", adelante(), False); atras(); abrir(C + "/pip", 6); tocar_en_pagina("#toca", .4); print("sonido corto:", sesion_()); igual("sin aviso para un sonido corto", adelante(), False)
     # De incógnito no se cuenta qué es.
     DONDE = "vuelo?x"
     tocar("Inicio", 2); tocar("Pestaña de incógnito", 3); tocar("Busca o escribe una web", 2); sh(f"input text '{C}/vuelo?x'"); time.sleep(1.5); sh("input keyevent ENTER"); time.sleep(6); tocar_en_pagina("#toca", 4); al_inicio(); print("incógnito:", sesion_()); igual("incógnito no dice qué suena", "mañana" in str(sesion_()), False); suena("incógnito de fondo", 8)
