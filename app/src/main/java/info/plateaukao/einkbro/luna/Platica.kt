@@ -42,6 +42,7 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
     private var tanda = emptyList<String>()
     private var idioma = "español"
     private var ultimoCrudo = ""
+    private var numeros = false
     private var id = 0
     private var trabajo: Job? = null
 
@@ -141,16 +142,17 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
                 }
             } else if (vista != null) leer(vista) else cabecera = ""
             puente.conectado()
+            numeros = cabecera.isNotBlank() && SystemDeLuna.pideNumeros && mensajes.lastOrNull { !it.deLuna }?.texto?.contains("viñeta", ignoreCase = true) != true
             id = puente.preguntar(
                 paraLuna(),
                 trozo = { t ->
                     ultimoCrudo += t
-                    ultimo { copy(texto = Citas.limpia(ultimoCrudo, acabada = false)) }
+                    ultimo { copy(texto = Citas.limpia(ultimoCrudo, acabada = false, numeros)) }
                 },
                 fin = { t ->
                     id = 0
                     if (t.isNotBlank()) ultimoCrudo = t
-                    ultimo { copy(texto = Citas.limpia(ultimoCrudo).trim().ifBlank { "Me quedé sin palabras. ¿Me lo preguntas otra vez?" }, escribiendo = false) }
+                    ultimo { copy(texto = Citas.limpia(ultimoCrudo, numeros = numeros).trim().ifBlank { "Me quedé sin palabras. ¿Me lo preguntas otra vez?" }, escribiendo = false) }
                     // Si mientras tanto seguiste leyendo, la página se queda donde la dejaste.
                     if (vista != null && aparte == null) marcar(vista, llevar = vista.scrollY == altura)
                 },
@@ -213,7 +215,7 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
 
     private fun marcar(vista: EBWebView, llevar: Boolean) {
         val puntos = JSONArray()
-        Citas.puntos(ultimoCrudo).forEach { puntos.put(JSONObject().put("n", it.n).put("citas", JSONArray(it.citas)).put("texto", it.texto)) }
+        Citas.puntos(ultimoCrudo, numeros).forEach { puntos.put(JSONObject().put("n", it.n).put("citas", JSONArray(it.citas)).put("texto", it.texto)) }
         if (puntos.length() == 0 || vista.url != paginaLeida) return
         val i = mensajes.lastIndex
         val texto = mensajes.last().texto
@@ -279,6 +281,8 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
               ${HelperUnit.loadAssetFile("luna_texto.js")}
               var raiz = (document.querySelector('article,main,[role="main"]') || document.body).cloneNode(true);
               raiz.querySelectorAll('script,style,noscript,template,nav,footer,button,select,textarea,[aria-hidden="true"],.mw-editsection,.wikidata-link,.luna-numero').forEach(function (e) { e.remove(); });
+              lunaSinNotas(raiz);
+              lunaTitulos(raiz);
               return lunaRenglones(raiz).slice(0, 60000);
             })()
         """.trimIndent()

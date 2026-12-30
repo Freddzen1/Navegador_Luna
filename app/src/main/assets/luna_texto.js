@@ -32,3 +32,51 @@ function lunaRenglones(raiz) {
   });
   return raiz.textContent.replace(/\s*\u0002\s*/g, ' ').replace(/\s*:?\s*\u0001\s*/g, ': ').replace(/\s*\n\s*/g, '\n').trim();
 }
+
+// Lo que no es de leer: las notas al pie son de dónde salió cada dato, y Luna las tomaba por contenido.
+function lunaSinNotas(raiz) {
+  raiz.querySelectorAll('ol.references,.mw-references-wrap,[role="doc-endnotes"]').forEach(function (e) { e.remove(); });
+}
+
+// El modo lectura bota los párrafos con muchos enlaces, creyendo que son un menú: «Se alimenta de escarabajos,
+// hormigas y lombrices», con un enlace en cada bicho. En una frase de verdad, el enlace pasa a ser texto común.
+function lunaFrases(raiz) {
+  raiz.querySelectorAll('p,li,dd,blockquote,div').forEach(function (e) {
+    var enlaces = e.querySelectorAll('a');
+    if (!enlaces.length || e.querySelector('p,li,div,table,ul,ol,h1,h2,h3,h4,h5,h6,button,input')) return;
+    var t = e.textContent.replace(/\[[^\]]{1,9}\]/g, '').replace(/\s+/g, ' ').trim(), sin = t;
+    if (t.length < 40 || !/[.!?…][»”")]?$/.test(t)) return;
+    enlaces.forEach(function (a) { sin = sin.replace(a.textContent.replace(/\s+/g, ' ').trim(), ''); });
+    if ((sin.match(/\p{L}{2,}/gu) || []).length < 3) return;
+    enlaces.forEach(function (a) { if (!a.querySelector('img,sup')) a.replaceWith(a.textContent); });
+  });
+}
+
+// Un título sin nada debajo hace que Luna invente lo que falta. Se busca en la página lo que iba ahí, y si no
+// hay nada que leer, el título se va.
+function lunaTitulos(raiz, pagina) {
+  var TITULOS = 'h1,h2,h3,h4,h5,h6';
+  function llano(t) { return t.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); }
+  function debajo(titulos, i, fin) {
+    var r = titulos[i].ownerDocument.createRange();
+    r.setStartAfter(titulos[i]);
+    if (titulos[i + 1]) r.setEndBefore(titulos[i + 1]); else r.setEnd(fin, fin.childNodes.length);
+    return r;
+  }
+  var suyos = Array.from(raiz.querySelectorAll(TITULOS)), todos = pagina ? Array.from(pagina.querySelectorAll(TITULOS)) : [];
+  suyos.map(function (h, i) {
+    return !debajo(suyos, i, raiz).toString().trim() && !(suyos[i + 1] && suyos[i + 1].tagName > h.tagName);
+  }).forEach(function (vacio, i) {
+    if (!vacio) return;
+    var h = suyos[i], k = todos.findIndex(function (t) { return llano(t.textContent) === llano(h.textContent); }), t = '';
+    if (k >= 0) {
+      var caja = h.ownerDocument.createElement('div');
+      caja.appendChild(debajo(todos, k, pagina).cloneContents());
+      caja.querySelectorAll('script,style,noscript,template,nav,footer,button,select,textarea,figure,table,.mw-editsection,.wikidata-link,.luna-numero').forEach(function (e) { e.remove(); });
+      lunaSinNotas(caja);
+      t = lunaRenglones(caja).slice(0, 3000);
+    }
+    if (!/\p{L}{3}[^\n]{20,}[.!?…]/u.test(t)) { h.remove(); return; }
+    t.split('\n').reverse().forEach(function (linea) { var p = h.ownerDocument.createElement('p'); p.textContent = linea; h.after(p); });
+  });
+}

@@ -347,12 +347,15 @@ class WebViewJsBridge(private val webView: WebView) {
                 var scopedDoc = (typeof getReadabilityScopedDocument === 'function') ? getReadabilityScopedDocument() : null;
                 var documentClone = scopedDoc || document.cloneNode(true);
                 documentClone.querySelectorAll('.luna-numero,.mw-editsection,.wikidata-link').forEach(function(e) { e.remove(); });
+                try { lunaSinNotas(documentClone); lunaFrases(documentClone); } catch (e) {}
                 var article = new Readability(documentClone, ${readabilityOptions(keepExtraContent)}).parse();
                 if (!article) return '';
                 var text = article.textContent;
                 try {
                     // textContent runs paragraphs together: put each block on its own line.
-                    text = lunaRenglones(new DOMParser().parseFromString(article.content, 'text/html').body) || text;
+                    var leido = new DOMParser().parseFromString(article.content, 'text/html').body;
+                    try { lunaTitulos(leido, document.body); } catch (e) {}
+                    text = lunaRenglones(leido) || text;
                 } catch (e) {}
                 return (article.title ? article.title + '\n' : '') + text;
             })()

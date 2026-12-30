@@ -11,21 +11,65 @@ object Citas {
 
     /**
      * La respuesta como se lee. Mientras escribe ([acabada] en falso), una cita sale solo cuando ya se sabe si se queda:
-     * así nada aparece para después borrarse.
+     * así nada aparece para después borrarse. Con [numeros], una lista de viñetas sale numerada, para poder tocar cada punto.
      */
-    fun limpia(crudo: String, acabada: Boolean = true): String {
-        val renglones = sinEnlaces(enOrden(enUnRenglon(sinFormulas(crudo, acabada), acabada))).lines()
+    fun limpia(crudo: String, acabada: Boolean = true, numeros: Boolean = false): String {
+        val renglones = sinSueltas(renglones(crudo, acabada, numeros), acabada).map { it.first }
         return renglones.mapIndexed { i, r ->
             if (acabada || i < renglones.lastIndex) renglon(r, true).trimEnd()
+            else if (SOLO_MARCA.matches(r)) ""
             else cerradas(renglon(r.replace(Regex("""]] ?\((?:h[a-z]*:?/?|w*)$"""), "]]"), false))
         }.joinToString("\n")
     }
 
     /** Los puntos numerados, con lo que copió de la página en cada uno. */
-    fun puntos(crudo: String): List<Punto> = sinEnlaces(enOrden(enUnRenglon(sinFormulas(crudo, true), true))).lines().mapNotNull { r ->
+    fun puntos(crudo: String, numeros: Boolean = false): List<Punto> = sinSueltas(renglones(crudo, true, numeros), true).mapNotNull { (r, sueltas) ->
         val m = PUNTO.find(r) ?: return@mapNotNull null
-        Punto(m.groupValues[1].toInt(), CITA.findAll(r).map { it.groupValues[1].trim() }.toList(), renglon(m.groupValues[2], true).replace("**", "").trim())
+        val texto = renglon(m.groupValues[2], true).replace("**", "").trim()
+        Punto(m.groupValues[1].toInt(), citasDe(r) + sueltas.filter { repite(it, texto) >= .5 }, texto)
     }
+
+    private fun renglones(crudo: String, acabada: Boolean, numeros: Boolean) =
+        sinEnlaces(enOrden(enUnRenglon(sinFormulas(crudo, acabada), acabada))).lines().let { if (numeros) enNumeros(it) else it }
+
+    /** Si la primera lista viene con viñetas, sus puntos se cuentan; los que van más adentro siguen de viñeta. */
+    private fun enNumeros(renglones: List<String>): List<String> {
+        val primera = renglones.firstOrNull { VINETA.containsMatchIn(it) || PUNTO.matches(it) }?.takeIf(VINETA::containsMatchIn) ?: return renglones
+        fun sangria(r: String) = r.length - r.trimStart().length
+        var n = 0
+        return renglones.map { r ->
+            val marca = PUNTO_ABRE.find(r) ?: VINETA.find(r)?.takeIf { sangria(r) <= sangria(primera) }
+            if (marca == null) r else "${++n}. " + r.substring(marca.range.last + 1)
+        }
+    }
+
+    /**
+     * Una cita sola en su renglón, debajo de una lista ya completa, es de dónde salió lo de arriba y no algo que leer: se va,
+     * y queda junto al último renglón que sí se ve. Si es el dato que faltaba («Masa:» y abajo la cita), se queda.
+     */
+    private fun sinSueltas(renglones: List<String>, acabada: Boolean): List<Pair<String, List<String>>> {
+        val quedan = ArrayList<Pair<String, List<String>>>()
+        var ultimo = -1 // el último con algo escrito
+        var enLista = false
+        for ((i, r) in renglones.withIndex()) {
+            if (ultimo >= 0 && (acabada || i < renglones.lastIndex) && SOLO_CITAS.matches(r)) {
+                val arriba = renglon(quedan[ultimo].first, true).replace(ALGO, "").replace("**", "").trim()
+                val pide = espera(arriba) || arriba.lastOrNull() !in FINALES && palabras(arriba).size <= 4
+                val citas = citasDe(r)
+                if (!pide && (enLista || citas.all { c -> repite(c, quedan.joinToString(" ") { renglon(it.first, true) }) >= .6 })) {
+                    quedan[ultimo] = quedan[ultimo].let { it.first to it.second + citas }
+                    continue
+                }
+            }
+            quedan += r to emptyList()
+            if (r.isNotBlank()) { ultimo = quedan.lastIndex; if (ALGO.containsMatchIn(r)) enLista = true }
+        }
+        // Sin la cita, los renglones en blanco del final sobran.
+        if (acabada && quedan.size < renglones.size) while (quedan.size > 1 && quedan.last().first.isBlank()) quedan.removeAt(quedan.lastIndex)
+        return quedan
+    }
+
+    private fun citasDe(r: String) = CITA.findAll(r).map { it.groupValues[1].trim() }.toList()
 
     /** Los modelos chicos escriben el número del punto de varias formas («1..», «**1.**», «1.Algo»): todas quedan «1. ». */
     private fun enOrden(t: String) = t
@@ -194,6 +238,11 @@ object Citas {
     /** Lo que dice el ejemplo de la instrucción: a veces lo repiten tal cual. */
     private val MOLDE = Regex("palabras (?:seguidas )?copiadas", RegexOption.IGNORE_CASE)
     private val ENLACE_INVENTADO = Regex("""!?\[{1,3}([^\[\]\n]+)]{1,3} ?\((?:https?:|www\.|//?\w|#)[^()\s]*(?:\([^()\s]*\)?[^()\s]*)*\)?]{0,2}""")
+    private val PUNTO_ABRE = Regex("""^\s*\d{1,2}[.)]\s+(?=\S)""")
+    private val VINETA = Regex("""^\s*[-*•](?!\*)\s+(?=\S)""")
+    private val SOLO_MARCA = Regex("""\s*[-*•]\s*""")
+    private val SOLO_CITAS = Regex("""\s*(?:\[\[[^\[\]]*]]?[\s.,;]*)+""")
+    private val FINALES = setOf<Char?>('.', '!', '?', '…')
     private val CITA = Regex("""\[\[(.+?)]]""")
 
     /** El número o la viñeta con que empieza el renglón. */

@@ -35,6 +35,9 @@ object SystemDeLuna {
 
     val puesto get() = if (esMio) mio.trim() else ORIGINAL
 
+    /** Pide la lista con números: si a Luna le salen viñetas, se cuentan. Si él la quiere con viñetas, así se queda. */
+    val pideNumeros get() = Regex("""numerad|(?m)^\s*1[.)]\s""", RegexOption.IGNORE_CASE).containsMatchIn(puesto)
+
     fun leer(sp: SharedPreferences) {
         esMio = sp.getBoolean(K_ES_MIO, false)
         mio = sp.getString(K_MIO, null) ?: ORIGINAL

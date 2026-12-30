@@ -81,6 +81,15 @@ class CitasTest {
         "a[0] = b" to "a[0] = b",
         "Hola.\n\nQué tal" to "Hola.\n\nQué tal",
         "1. Pasó cerca. [[pasó cerca de la Tierra]] Después se alejó." to "1. Pasó cerca. Después se alejó.",
+        // Una cita sola debajo de lo que ya dijo no es otro párrafo; si es el dato, sí.
+        "- Mide 22 cm.\n- Se alimenta de insectos y lombrices.\n\n[[Grallaria ridgelyi Krabbe, Agro & Sornoza, 1999 en Avibase]]." to "- Mide 22 cm.\n- Se alimenta de insectos y lombrices.",
+        "1. Mide 22 cm.\n2. Vive en Ecuador y Perú.\n[[Se encuentra en Ecuador y Perú]]\n[[Fue descubierto en 1997]]" to "1. Mide 22 cm.\n2. Vive en Ecuador y Perú.",
+        "1. Mide 22 cm.\n[[Mide 22 cm de longitud]]\n2. Vive en Perú.\n[[norte de Perú]]" to "1. Mide 22 cm.\n2. Vive en Perú.",
+        "El cóndor planea por horas casi sin aletear.\n\n[[planea por horas casi sin aletear]]" to "El cóndor planea por horas casi sin aletear.",
+        "Sí.\n[[pone dos huevos blancos]]" to "Sí.\nPone dos huevos blancos",
+        "La página dice:\n\n[[pone dos huevos]]." to "La página dice:\n\nPone dos huevos.",
+        "1. **Nombre:**\n[[Tororoí jocotoco]]\n2. **Masa**\n[[200 gramos]]" to "1. **Nombre:**\nTororoí jocotoco\n2. **Masa**\n200 gramos",
+        "Es un ave de Ecuador que vive en el bosque.\n[[Mide 22 cm de longitud]]" to "Es un ave de Ecuador que vive en el bosque.\nMide 22 cm de longitud",
     )
 
     @Test
@@ -100,6 +109,34 @@ class CitasTest {
                 antes = va
             }
         }
+    }
+
+    private val conNumeros = listOf(
+        "Es un ave chica.\n\n- Está en peligro. [[En peligro]]\n- Mide 22 cm.\n\n[[Krabbe, Agro & Sornoza, 1999 en Avibase]]." to "Es un ave chica.\n\n1. Está en peligro.\n2. Mide 22 cm.",
+        "*   **Clase:** ave.\n    *   Muy chica.\n    *   Gris.\n*   **Casa:** Ecuador." to "1. **Clase:** ave.\n    *   Muy chica.\n    *   Gris.\n2. **Casa:** Ecuador.",
+        "• [[Vive en Ecuador]]\n• [[Mide 22 cm]]" to "1. Vive en Ecuador\n2. Mide 22 cm",
+        "* uno\n* dos\n\nPasos:\n1. tres\n2. cuatro" to "1. uno\n2. dos\n\nPasos:\n3. tres\n4. cuatro",
+        "- Datos:\n  1. Mide 22 cm.\n  2. Es gris." to "1. Datos:\n2. Mide 22 cm.\n3. Es gris.",
+        "1. Mide 22 cm.\n   - Es chica.\n2. Vive en Perú." to "1. Mide 22 cm.\n   - Es chica.\n2. Vive en Perú.",
+        "**Nombre:** Tororoí\n**Masa:** 200 g" to "**Nombre:** Tororoí\n**Masa:** 200 g",
+        "Hola, ¿qué tal? -dijo" to "Hola, ¿qué tal? -dijo",
+    )
+
+    @Test
+    fun `una lista de viñetas sale con sus números, también mientras escribe`() {
+        for ((crudo, debe) in conNumeros) {
+            assertEquals(crudo, debe, Citas.limpia(crudo, numeros = true))
+            var antes = ""
+            for (i in 1..crudo.length) {
+                val va = Citas.limpia(crudo.substring(0, i), acabada = false, numeros = true)
+                assertFalse(va, "[[" in va || "]]" in va)
+                assertTrue("«$antes» → «$va»", va.replace("*", "").startsWith(antes.replace("*", "").trimEnd('.', ',', ' ', ':', ';', '(', '-', '1', '2', '3', '4', ')', '\n')))
+                antes = va
+            }
+        }
+        val p = Citas.puntos("- Está en peligro. [[En peligro (UICN 3.1)]]\n- Vive en Ecuador y Perú.\n\n[[Se encuentra en Ecuador y Perú]]\n[[1999 en Avibase]]", numeros = true)
+        assertEquals(listOf(1, 2), p.map { it.n })
+        assertEquals(listOf(listOf("En peligro (UICN 3.1)"), listOf("Se encuentra en Ecuador y Perú")), p.map { it.citas })
     }
 
     @Test
