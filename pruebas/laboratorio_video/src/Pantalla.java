@@ -24,7 +24,7 @@ public class Pantalla extends Activity {
     static JSONObject suena;
     static Bitmap foto; static String deQuien = "";
     private boolean fondo, ventanita;
-    WebView web;
+    WebView web; Marco marco;
 
     /** Cree que siempre se ve: así la página no se entera de que la escondieron. */
     class Vista extends WebView {
@@ -32,11 +32,34 @@ public class Pantalla extends Activity {
         @Override protected void onWindowVisibilityChanged(int v) { super.onWindowVisibilityChanged(fondo ? View.VISIBLE : v); }
     }
 
+    /** En la ventanita la página sigue midiendo lo mismo, para que no se entere, y se acerca hasta que
+     *  el video la llena. Si la página se achicara, YouTube pararía su video. */
+    class Marco extends android.widget.FrameLayout {
+        int ancho, alto; boolean chica;
+        Marco(Context c) { super(c); }
+        @Override protected void onMeasure(int aw, int ah) {
+            int w = MeasureSpec.getSize(aw), h = MeasureSpec.getSize(ah);
+            chica = Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode() || ancho > 0 && w < ancho * .7 && h < alto * .5;
+            if (!chica) { ancho = w; alto = h; }
+            web.measure(MeasureSpec.makeMeasureSpec(ancho, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(alto, MeasureSpec.EXACTLY));
+            setMeasuredDimension(w, h); acercar(w, h);
+        }
+        @Override protected void onLayout(boolean c, int l, int t, int r, int b) { web.layout(0, 0, ancho, alto); }
+        void acercar(int w, int h) {
+            JSONArray c = suena == null ? null : suena.optJSONArray("caja"); float d = getResources().getDisplayMetrics().density, k = 1, x = 0, y = 0;
+            if (chica && c != null && c.optDouble(2) > 1) {
+                k = (float) Math.min(w / (c.optDouble(2) * d), h / (c.optDouble(3) * d));
+                x = (float) (w - c.optDouble(2) * d * k) / 2 - (float) c.optDouble(0) * d * k; y = (float) (h - c.optDouble(3) * d * k) / 2 - (float) c.optDouble(1) * d * k;
+            }
+            web.setPivotX(0); web.setPivotY(0); web.setScaleX(k); web.setScaleY(k); web.setTranslationX(x); web.setTranslationY(y);
+        }
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); yo = this;
         fondo = getIntent().getBooleanExtra("fondo", true); ventanita = getIntent().getBooleanExtra("ventanita", false);
         WebView.setWebContentsDebuggingEnabled(true);
-        web = new Vista(this); setContentView(web);
+        web = new Vista(this); marco = new Marco(this); marco.setBackgroundColor(Color.BLACK); marco.addView(web); setContentView(marco);
         WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setMediaPlaybackRequiresUserGesture(false);
         s.setUserAgentString(s.getUserAgentString().replace("; wv", "").replaceAll("Version/\\d+\\.\\d+ ", ""));
         web.addJavascriptInterface(new Object() { @JavascriptInterface public void dice(String e) { runOnUiThread(() -> llega(e)); } }, "lunaSuena");
@@ -82,6 +105,7 @@ public class Pantalla extends Activity {
         if (va && fondo) { if (Build.VERSION.SDK_INT >= 26) startForegroundService(new Intent(this, Sonando.class)); }
         else if (Sonando.yo != null) Sonando.yo.enPausa();
         if (ventanita && Build.VERSION.SDK_INT >= 26) setPictureInPictureParams(medidas());
+        if (marco.chica) marco.requestLayout();
     }
 
     private void ficha() {
@@ -110,9 +134,8 @@ public class Pantalla extends Activity {
         if (ventanita && Build.VERSION.SDK_INT >= 26 && Build.VERSION.SDK_INT < 31 && suena != null && suena.optBoolean("suena")) enterPictureInPictureMode(medidas());
     }
 
-    @Override public void onPictureInPictureModeChanged(boolean si, Configuration c) { super.onPictureInPictureModeChanged(si, c); Log.i("prueba", "ventanita " + si); manda("cine", si ? 1 : 0); }
-    @Override protected void onStop() { super.onStop(); Log.i("prueba", "ya no se ve"); if (fondo) manda("escondida", 1); }
-    @Override protected void onStart() { super.onStart(); manda("escondida", 0); }
+    @Override public void onPictureInPictureModeChanged(boolean si, Configuration c) { super.onPictureInPictureModeChanged(si, c); Log.i("prueba", "ventanita " + si); marco.requestLayout(); }
+    @Override protected void onStop() { super.onStop(); Log.i("prueba", "ya no se ve"); }
     @Override protected void onDestroy() { super.onDestroy(); Log.i("prueba", "se cerró"); stopService(new Intent(this, Sonando.class)); sesion.release(); web.destroy(); }
 
     /** Lo que le dice a Android que hay música: sin esto, desde Android 17 la calla. */

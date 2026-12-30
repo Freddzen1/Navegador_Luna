@@ -1121,12 +1121,12 @@ def laboratorio(url, nombre, seg=30):
     sh("input keyevent 223"); time.sleep(3); suena("con la pantalla apagada", seg + 20); print("  ", sh("dumpsys power | grep mWakefulness=").strip()); pagina("document.querySelector('video').currentTime = 5"); sh("dumpsys battery unplug; dumpsys deviceidle force-idle"); suena("dormido del todo", seg); sh("dumpsys deviceidle unforce; dumpsys battery reset")
     sh("input keyevent 224"); time.sleep(3); foto(nombre + "_bloqueada", ancho=560); sh("wm dismiss-keyguard"); time.sleep(2)
     abre(fondo=True, ventanita=True); toca_play(); sh("input keyevent HOME"); time.sleep(4); foto(nombre + "_ventanita", ancho=560); print("  medidas:", pagina("JSON.stringify([innerWidth, innerHeight, ...Object.values(document.querySelector('video').getBoundingClientRect().toJSON()).slice(0, 4).map(Math.round)])"))
-    igual("está en ventanita", "ventanita true" in adb("logcat", "-d", "-s", "prueba:I"), True); suena("en ventanita", 20); sh("am start -a android.settings.SETTINGS"); time.sleep(3); foto(nombre + "_ventanita_otra_app", ancho=560); suena("en ventanita con otra app", 15)
+    igual("está en ventanita", "ventanita true" in adb("logcat", "-d", "-s", "prueba:I"), True); suena("en ventanita", 20); sh("am start -a android.settings.SETTINGS"); time.sleep(3); foto(nombre + "_ventanita_otra_app", ancho=560); suena("en ventanita con otra app", 110 if "youtube" in url else 40)
     caja = re.findall(r"mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)[^\n]*pinned|pinned[^\n]*mBounds=Rect\((\d+), (\d+) - (\d+), (\d+)\)", sh("dumpsys activity activities | grep -i -E 'pinned'")); print("  ventanita en:", caja, sh("dumpsys activity activities | grep -i -m3 pinned").strip()[:300])
     c = [int(x) for x in caja[0] if x] if caja else [540, 1700, 1040, 2000]; sh(f"input tap {(c[0] + c[2]) // 2} {(c[1] + c[3]) // 2}"); time.sleep(1); foto(nombre + "_ventanita_botones", ancho=560)
     antes = va(); tocar("Adelantar 10 segundos", 2, obligado=False); print("  el +10 de la ventanita:", antes, "→", va())
-    sh("input keyevent 223"); time.sleep(4); suena("ventanita y pantalla apagada", 20, None); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2)
-    sh("am start -n prueba.video/.Pantalla"); time.sleep(4); foto(nombre + "_de_vuelta"); print("  cine quitado:", pagina("!document.getElementById('luna-cine')")); cierres(nombre)
+    sh("input keyevent 223"); time.sleep(4); suena("ventanita y pantalla apagada", 20); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2)
+    sh("am start -n prueba.video/.Pantalla"); time.sleep(4); foto(nombre + "_de_vuelta"); print("  de vuelta mide:", pagina("innerWidth + 'x' + innerHeight")); cierres(nombre)
 
 
 def video(url=None, nombre="lab"):
