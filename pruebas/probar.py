@@ -1131,7 +1131,11 @@ def laboratorio(url, nombre, seg=30):
 
 def video(url=None, nombre="lab"):
     global P
-    con_sitio(); print(adb("install", "-r", "-g", os.path.join(os.path.dirname(APK), "laboratorio.apk"), t=120).strip()); P = "prueba.video"; sh("cmd uimode night yes"); sh("settings put global window_animation_scale 1")
+    # Al cambiar el idioma, el emulador reinicia el sistema un rato después de prender: hay que esperar a que se quede quieto.
+    for _ in range(12):
+        s = sh("pidof system_server").strip(); r = adb("install", "-r", "-g", os.path.join(os.path.dirname(APK), "laboratorio.apk"), t=120); time.sleep(12)
+        if "Success" in r and s and s == sh("pidof system_server").strip() and "es-EC" in sh("getprop persist.sys.locale"): break
+    print("instalada:", r.strip()[-60:], "| idioma:", sh("getprop persist.sys.locale").strip()); con_sitio(); P = "prueba.video"; sh("cmd uimode night yes"); sh("settings put global window_animation_scale 1")
     laboratorio(url or sitio.CASA + "/vuelo", nombre)
     if not url:  # un video de otro sitio puesto en la página
         sh("am force-stop prueba.video"); sh(f"am start -n prueba.video/.Pantalla -d '{sitio.CASA}/marcado' --ez fondo true --ez ventanita true"); time.sleep(6); foto("lab_marco")
