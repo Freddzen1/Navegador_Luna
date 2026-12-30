@@ -42,6 +42,19 @@ jobs:
         run: herramientas/listas.sh
       - name: Compilar
         run: ./gradlew :app:assembleRelease -Pnumero=${{ github.run_number }} --console=plain
+      - name: Firmar con la llave nueva, si ya existe
+        env:
+          LLAVE: ${{ secrets.LLAVE_NUEVA }}
+          NUEVA_CLAVE: ${{ secrets.LLAVE_NUEVA_CLAVE }}
+          VIEJA: signing/debug.keystore
+          VIEJA_CLAVE: android
+        run: |
+          [ -n "$LLAVE" ] || { echo "Sin llave nueva: queda la de siempre."; exit 0; }
+          export NUEVA="$RUNNER_TEMP/llave.p12"; trap 'rm -f -- "$RUNNER_TEMP/llave.p12"' EXIT
+          (umask 077; base64 -d <<< "$LLAVE" > "$NUEVA"); unset LLAVE
+          for f in app/build/outputs/apk/release/*.apk; do
+            herramientas/firmar.sh "$f" "$RUNNER_TEMP/firmado.apk"; mv "$RUNNER_TEMP/firmado.apk" "$f"
+          done
       - name: Juntar los APK
         run: |
           mkdir apk

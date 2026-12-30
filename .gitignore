@@ -3,6 +3,8 @@ gen/
 local.properties
 keystore.properties
 *.keystore
+*.jks
+*.p12
 !signing/debug.keystore
 .idea/
 .gradle

@@ -1159,7 +1159,16 @@ def llaves():
     ahora = preferencias(); perdidos = [k for k in ajustes_ if k not in ahora]; print("ajustes perdidos:", perdidos)
     abrir(sitio.CASA + "/cuarto", 6); igual("sigue lo que guardó la página, y sus cookies", pagina("antes", "/cuarto"), '["casa","casa"]')
     # Con la app Luna pasa lo mismo, y siguen hablándose aunque solo una haya cambiado.
-    boton_de_luna(8); ver("llaves_luna_una"); atras(); print("Luna encima:", pone(firmar(LUNA, f"{aqui}/luna_rotada.apk", "nueva_de_luna"))); time.sleep(3); boton_de_luna(8); ver("llaves_luna_dos", "Luna E4B"); atras()
+    def guarda_luna():
+        sh("am start -W -n com.freddzen.luna/prueba.Pantalla")
+        for _ in range(20):
+            time.sleep(2); x = next((x for x in textos() if "charlas" in x or x.startswith("falla")), "")
+            if x: break
+        print("Luna guarda:", x); foto("llaves_luna_guarda"); sh("am force-stop com.freddzen.luna"); return x
+    boton_de_luna(8); ver("llaves_luna_una"); atras(); antes_l = guarda_luna(); luna_ = firmar(LUNA, f"{aqui}/luna_rotada.apk", "nueva_de_luna"); print("Luna encima:", pone(luna_)); time.sleep(3)
+    igual("Luna guarda lo mismo: charlas, ajustes, claves y modelo", guarda_luna(), antes_l.replace("recién hecha", "ya estaba")); igual("y lo tenía todo", "charlas 400" in antes_l and "300 MB" in antes_l and "secreto de prueba" in antes_l, True)
+    abrir(sitio.CASA + "/cuarto", 5); boton_de_luna(8); ver("llaves_luna_dos", "Luna E4B"); atras()
+    x = pone(LUNA); print("Luna con la llave vieja:", x); igual("la Luna vieja ya no entra", "Failure" in x or "INSTALL_FAILED" in x, True)
     # Lo que ya no entra.
     x = pone(nuevo); print("con la llave vieja:", x); igual("la vieja ya no entra", "Failure" in x or "INSTALL_FAILED" in x, True)
     x = pone(firmar(nuevo, f"{aqui}/falsa.apk", "de_un_ladron")); print("con la vieja y otra inventada:", x); igual("ni una inventada con el permiso de la vieja", "Failure" in x or "INSTALL_FAILED" in x, True)
