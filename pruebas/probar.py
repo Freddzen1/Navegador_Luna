@@ -1098,7 +1098,7 @@ def suena(que, seg, debe=True):
 
 def laboratorio(url, nombre, seg=30):
     """La app de laboratorio con una página: al salir, con otra app, con la pantalla apagada y en ventanita."""
-    def caidas(): x = adb("logcat", "-d", "-b", "crash").strip().splitlines()[-14:]; x and print("  se cayó:", " | ".join(l[-170:] for l in x))
+    def caidas(): x = adb("logcat", "-d", "-b", "crash").strip().splitlines()[:26]; x and print("  se cayó:", " | ".join(l[-170:] for l in x))
     def abre(**e):
         sh("am force-stop prueba.video"); caidas(); adb("logcat", "-b", "all", "-c")
         for _ in range(6):

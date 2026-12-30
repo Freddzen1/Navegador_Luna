@@ -21,7 +21,12 @@
     for (const donde of [window, document]) donde.addEventListener(que, e => { if (e.target === window || e.target === document) { console.log('luna-tapa ' + que); e.stopImmediatePropagation(); } }, true);
   try { for (const [k, v] of [['hidden', false], ['visibilityState', 'visible'], ['webkitHidden', false], ['webkitVisibilityState', 'visible']]) Object.defineProperty(document, k, { get: () => v, configurable: true }); } catch (e) {}
   const pausar = HTMLMediaElement.prototype.pause;
-  HTMLMediaElement.prototype.pause = function () { if (!this.paused) console.log('luna-pausa ' + new Error().stack.split('\n').slice(2, 6).join(' < ').slice(0, 600)); return pausar.call(this); };
+  // Al achicarse, YouTube cree que su reproductor ya no se ve y lo para: en la ventanita solo pausa quien la toca.
+  let manda = false;
+  HTMLMediaElement.prototype.pause = function () {
+    if (!this.paused) console.log('luna-pausa ' + (cine && !manda ? 'no: ' : 'sí: ') + new Error().stack.split('\n').slice(3, 14).map(l => (l.match(/at ([^(]+)/) || [0, l])[1].trim()).join(' < ').slice(0, 700));
+    if (cine && !manda) return; return pausar.call(this);
+  };
 
   const cuenta = v => v.muted || !v.volume ? 0 : 1;
   function elegir() {
@@ -70,7 +75,7 @@ html,body{background:#000!important;overflow:hidden!important}
     const v = elegir(), suyo = manejadores[que];
     if (suyo && que !== 'play' && que !== 'pause') { suyo({ action: que, seekTime: dato, seekOffset: 10 }); return true; }
     if (!v) return false;
-    if (que === 'play') v.play(); else if (que === 'pause') v.pause();
+    if (que === 'play') v.play(); else if (que === 'pause') { manda = true; try { v.pause(); } finally { manda = false; } }
     else if (que === 'seekto') v.currentTime = dato;
     else if (que === 'seekbackward') v.currentTime -= 10; else if (que === 'seekforward') v.currentTime += 10;
     else return false;
