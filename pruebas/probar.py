@@ -1333,6 +1333,63 @@ def citas():
     tocar("Cerrar", 2, obligado=False); cierres("citas")
 
 
+def system():
+    """Lo que se le pide a Luna, a la vista: se cambia, se prueba, y es lo que de verdad le llega."""
+    instalar(); con_sitio(); raiz()
+    CUIDA, LISTA, MIO, SUYO = "La página no lo dice", "lista numerada", "luna_system_mio", "Contesta en dos frases."
+    def llego():
+        r = [l.split("al final: ")[1].strip() for l in sh("logcat -d -s prueba:I").splitlines() if "al final: " in l]; print("LE LLEGÓ:", r[-1:]); return r[-1] if r else ""
+    def cuantos():
+        r = re.findall(r"mensajes (\d+), página", sh("logcat -d -s prueba:I")); return r[-1] if r else None
+    def caja(abajo=False):
+        """Toca donde se escribe: en medio, o casi al final de la caja."""
+        for n in pantalla():
+            if n.get("class") == "android.widget.EditText":
+                a, b, c, d = map(int, re.findall(r"\d+", n.get("bounds"))); print("  la caja mide", (a, b, c, d)); sh(f"input tap {(a + c) // 2} {d - 30 if abajo else (b + d) // 2}"); time.sleep(2.5); return
+        falla("no está la caja para escribir")
+    def borrar():
+        for _ in range(5): sh("input keyevent" + " 67" * 180, t=120); sh("input keyevent" + " 112" * 180, t=120)
+    def espera():
+        for _ in range(25):
+            t = textos()
+            if "«Copiar»" in t and "«Parar»" not in t: return t
+            time.sleep(1)
+        falla("no terminó de contestar"); return textos()
+    tocar("Ajustes", 2); buscar_fila("System de Luna"); igual("en Ajustes, de entrada", debajo("System de Luna"), "Ahora usa el original"); foto("ajustes")
+    tocar("System de Luna", 2.5); ver("original", "Esto va siempre, y no se cambia", CUIDA, "Lo que le pide a Luna", LISTA, "Cambiarlo a mi manera")
+    tocar("Cambiarlo a mi manera", 2); ver("mio", "Escribe lo que quieras que haga", LISTA, "Copiar el original", "Probar"); igual("cuál usa", guardado("luna_system_es_mio"), "true")
+    tocar("Probar", 1); ver("sin_pagina", "Abre una página, y ahí lo probamos")
+    caja(); foto("mio_teclado"); borrar(); sh("input text 'Contesta%sen%sdos%sfrases.'"); time.sleep(1.5); foto("escrito"); print("  teclado:", teclado())
+    igual("lo guardado", guardado(MIO), SUYO); atras(2); ver("sin_corchetes", SUYO, "Sin los [[ ]]")
+    atras(2); igual("en Ajustes, con el suyo", debajo("System de Luna"), "Ahora usa el tuyo"); atras(2)
+    abrir(sitio.CASA + "/cometa", 6); boton_de_luna(6); ver("panel", "Leyendo esta página", "Cambiar el system")
+    tocar("Resúmemela en cortito", 3); t = espera(); r = llego()
+    if CUIDA not in r or not r.endswith(SUYO) or LISTA in r: falla("no le llegó su system")
+    if "Luna E4B, con tu system" not in t: falla("el panel no dice que usa el suyo")
+    foto("contesta"); tocar("Cambiar el system", 2.5); caja(abajo=True); sh("input keyevent 123"); sh("input text '%sY%ssaluda.'"); time.sleep(1.5); foto("cambio"); tocar("Probar", 3); foto("probando"); espera(); r = llego()
+    if not r.endswith("frases. Y saluda."): falla("al probar no le llegó el cambio")
+    igual("lo que se le cuenta al probar", cuantos(), "2"); ver("probado", "Resúmemela en cortito", "Luna E4B, con tu system", "Cambiar el system")
+    tocar("Cambiar el system", 2.5); tocar("Copiar el original", .3)
+    # «Deshacer» dura poco a la vista: primero se busca, y se mira lo demás después de tocarlo.
+    ns = [n for n in pantalla() if n.get("text") == "Deshacer"]; hay = guardado(MIO) or ""
+    if LISTA not in hay: falla(f"no copió el original: {hay[:80]}")
+    if ns: a, b, c, d = map(int, re.findall(r"\d+", ns[0].get("bounds"))); sh(f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(1.5); igual("deshacer", guardado(MIO), SUYO + " Y saluda.")
+    else: falla("no salió Deshacer")
+    foto("deshecho")
+    caja(); borrar()
+    for _ in range(8): sh("input text '" + "abcdefghi%s" * 40 + "'", t=120)
+    time.sleep(2); igual("lo más largo que entra", len(guardado(MIO) or ""), 3000); atras(1.5); ver("tope", "Hasta ahí cabe")
+    caja(); borrar(); sh("input text 'Contesta%sen%sdos%sfrases.'"); time.sleep(1.5); atras(1.5)
+    tocar("Original", 1.5); atras(2); t = textos(); print("de vuelta en el panel:", t)
+    if "«Cambiar el system»" in t or not any("en el celular" in x for x in t): falla("con el original, el panel sigue como con el suyo")
+    campo(); sh("input text hola"); time.sleep(1); tocar("Enviar", 4); espera(); r = llego()
+    if LISTA not in r or CUIDA not in r or SUYO in r: falla("no volvió al original")
+    sh(f"am force-stop {P}"); time.sleep(2); volver(8); abrir(sitio.CASA + "/cometa", 5); barra(); tocar("Menú", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(1); tocar("Ajustes", 2.5); buscar_fila("System de Luna"); tocar("System de Luna", 2); tocar("El mío", 2); ver("sigue_ahi", SUYO)
+    tocar("Copiar el original", 6); pantalla_chica(720, 1280, 320); foto("chico"); caja(abajo=True); time.sleep(1); foto("chico_teclado"); sh("input text 'Listo.'"); time.sleep(1.5); foto("chico_escribe")
+    print("al final quedó:", (guardado(MIO) or "")[-60:]); atras(2); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(5); foto("acostado", ancho=640); cierres("acostado")
+    sh("settings put system user_rotation 0; wm size reset; wm density reset"); time.sleep(4)
+
+
 def halley():
     """Cómo le llega a Luna una página de verdad con ficha lateral, exponentes y llamadas de nota."""
     instalar(); abrir("https://es.m.wikipedia.org/wiki/1P/Halley", 14); foto("halley")
