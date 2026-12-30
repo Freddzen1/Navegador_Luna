@@ -124,8 +124,8 @@ public class Puente extends Service {
     }
 
     /** Las dos formas en que los modelos de verdad se enredan con las citas: el dato adentro, o la cita antes que la frase. */
-    private static final String COMO_LUNA_MAX = "El cometa Quinde da la vuelta al Sol cada 31 años en promedio. [[da la vuelta al Sol cada 31 años en promedio]].\n\nDatos clave:\n\n"
-        + "1. **Descubrimiento:** [[Lo vio por primera vez una maestra de escuela en 1902]].\n2. **Masa:** [[3.1 × 10¹⁵ kg]].\n3. **Última y próxima vuelta:** [[4 de marzo de 1995]], [[12 de abril de 2026]].\n4. Su cola casi no se nota [[Su cola mide menos de un grado, así que casi nunca se nota]].";
+    private static final String COMO_LUNA_MAX = "El cometa Quinde da la vuelta al Sol cada 31 años en promedio. [[da la vuelta al Sol cada 31 años en promedio]]. Pesa $3.1 \\times 10^{15} \\text{ kg}$.\n\nDatos clave:\n\n"
+        + "1. **Descubrimiento:** [[Lo vio por primera vez una maestra de escuela en 1902]].\n2. **Masa:** [[3.1 × 10¹⁵ kg]].\n3. **Última y próxima vuelta:** [[4 de marzo de 1995]], [[12 de abril de 2026]].\n4. Su cola casi no se nota [[Su cola mide menos de un grado, así que casi nunca se nota]].\n5. **Nombre:** [[el nombre del quinde que comía en su ventana](https://example.org/wiki/Quinde_(cometa))].";
     private static final String COMO_LUNA = "Es un cometa pequeño.\n\n1. [[una maestra de escuela en 1902]]. En 1902, una maestra de escuela lo vio desde el páramo.\n2.. Tiene una masa de 3.1 × 10¹⁵ kg. [[3.1 × 10¹⁵ kg]]\n**3.** Vuelve el 12 de abril de 2026 [[12 de abril de 2026]].";
 
     private void soltar(int id, List<String> t, int i, String todo, long pausa) {

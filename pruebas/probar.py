@@ -1319,14 +1319,14 @@ def citas():
         for t in vistos:
             for x in t:
                 if "[[" in x or "]]" in x or re.search(r"\d\.\.|[a-z]\.\.|:\s*[.,]", x): falla(f"se ve «{x}»")
-        time.sleep(5); foto(nombre); t = textos(); print(nombre, t)
+        time.sleep(5); foto(nombre); tocar("Agrandar", 2, obligado=False); foto(nombre + "_grande"); t = textos(); print(nombre, t)
         for d in deben:
             if d not in t: falla(f"en {nombre} falta «{d}»")
         hay = json.loads(pagina("JSON.stringify([...document.querySelectorAll('mark.luna-marca')].map(m=>[m.dataset.luna,m.textContent]))", "cometa")); print("marcas:", hay); return {n for n, _ in hay}
     van = pide("como%sluna", "citas_luna", "En 1902, una maestra de escuela lo vio desde el páramo.", "Tiene una masa de 3.1 × 10¹⁵ kg.", "Vuelve el 12 de abril de 2026.", "1", "2", "3")
     igual("los puntos señalados con Luna", van, {"1", "2", "3"})
-    van = pide("como%smax", "citas_max", "El cometa Quinde da la vuelta al Sol cada 31 años en promedio.", "Descubrimiento: Lo vio por primera vez una maestra de escuela en 1902.", "Masa: 3.1 × 10¹⁵ kg.", "Última y próxima vuelta: 4 de marzo de 1995, 12 de abril de 2026.", "Su cola casi no se nota.")
-    igual("los puntos señalados con Luna Max", van, {"1", "2", "3", "4"})
+    van = pide("como%smax", "citas_max", "El cometa Quinde da la vuelta al Sol cada 31 años en promedio. Pesa 3.1 × 10¹⁵ kg.", "Descubrimiento: Lo vio por primera vez una maestra de escuela en 1902.", "Masa: 3.1 × 10¹⁵ kg.", "Última y próxima vuelta: 4 de marzo de 1995, 12 de abril de 2026.", "Su cola casi no se nota.", "Nombre: el nombre del quinde que comía en su ventana.")
+    igual("los puntos señalados con Luna Max", van, {"1", "2", "3", "4", "5"})
     r = [l.split("renglón: ")[1].strip() for l in sh("logcat -d -s prueba:I").splitlines() if "renglón: " in l]; print("lo que leyó:", r)
     for d in ("Masa: 3.1 × 10¹⁵ kg", "Última vuelta: 4 de marzo de 1995", "Próxima vuelta: 12 de abril de 2026", "Hielo: H₂O"):
         if d not in r: falla(f"no le llegó «{d}»")
