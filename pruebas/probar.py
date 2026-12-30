@@ -584,7 +584,8 @@ def buscar_fila(titulo, vueltas=9):
         if m:
             if API < 31: print("  fila:", titulo, [n.get("bounds") for n in m])
             _, b, _, d = map(int, re.findall(r"\d+", m[0].get("bounds")))
-            if d - b > 20 and d < (2300 if API >= 31 else 2210) and b > 330: return True
+            # Con «Solo aquí» debajo, Android 10 dice que el título mide 13: le resta lo que ocupa ese botón.
+            if d - b > (8 if API < 31 else 20) and d < (2300 if API >= 31 else 2210) and b > 330: return True
         sh("input swipe 540 1650 540 1050 350"); time.sleep(.9)
     # Android 10 a veces dice mal dónde está algo que sí se ve; si está, se sigue, y se comprueba por lo que hace al tocarlo.
     esta = [n.get("bounds") for n in pantalla() if n.get("text") == titulo]
