@@ -14,14 +14,15 @@ object Citas {
      * así nada aparece para después borrarse.
      */
     fun limpia(crudo: String, acabada: Boolean = true): String {
-        val renglones = enOrden(crudo).lines()
+        val renglones = sinEnlaces(enOrden(enUnRenglon(sinFormulas(crudo, acabada), acabada))).lines()
         return renglones.mapIndexed { i, r ->
-            if (acabada || i < renglones.lastIndex) renglon(r, true).trimEnd() else negritasCerradas(renglon(r, false))
+            if (acabada || i < renglones.lastIndex) renglon(r, true).trimEnd()
+            else cerradas(renglon(r.replace(Regex("""]] ?\((?:h[a-z]*:?/?|w*)$"""), "]]"), false))
         }.joinToString("\n")
     }
 
     /** Los puntos numerados, con lo que copió de la página en cada uno. */
-    fun puntos(crudo: String): List<Punto> = enOrden(crudo).lines().mapNotNull { r ->
+    fun puntos(crudo: String): List<Punto> = sinEnlaces(enOrden(enUnRenglon(sinFormulas(crudo, true), true))).lines().mapNotNull { r ->
         val m = PUNTO.find(r) ?: return@mapNotNull null
         Punto(m.groupValues[1].toInt(), CITA.findAll(r).map { it.groupValues[1].trim() }.toList(), renglon(m.groupValues[2], true).replace("**", "").trim())
     }
@@ -33,48 +34,61 @@ object Citas {
         .replace(Regex("""(?m)^(\s*\d{1,2})[.)](?:[ \t]*[.):]+)+[ \t]*"""), "$1. ")
         .replace(Regex("""(?m)^(\s*\d{1,2}[.)])(?=[\p{Lu}¿¡«"*\[])"""), "$1 ")
 
+    /** Una cita que copió dos renglones de la página sigue siendo una. */
+    private fun enUnRenglon(t: String, acabada: Boolean) =
+        t.replace(Regex("""\[\[([^\[\]\n]*)\n([^\[\]\n]*)(]]${if (acabada) "" else "|]?$"})"""), "[[$1 $2$3")
+
+    /** A veces la cita sale como enlace, «[[Tororoí](https://…)]», y la dirección se la inventa: queda la cita sola. */
+    private fun sinEnlaces(t: String) = t.replace(ENLACE_INVENTADO, "[[$1]]")
+
     private fun renglon(r: String, completo: Boolean): String {
         val va = StringBuilder()
         var i = 0
         var seVio = false // la cita de antes se quedó a la vista
         var pegar = false // acaba de pasar una cita: cuidado con el punto y el espacio que siguen
+        var adentro = false // una cita dentro de otra: «[[1705 [[predicción]]]]»
         while (true) {
             val abre = r.indexOf("[[", i)
+            val entre = r.substring(i, if (abre < 0) i else abre)
             seguir(va, r.substring(i, if (abre < 0) r.length else abre), pegar, seVio)
             if (abre < 0) break
             val desde = abre + 2
             val doble = r.indexOf("]]", desde)
-            val cierra = when { doble >= 0 -> doble; completo -> r.indexOf(']', desde).takeIf { it >= 0 } ?: r.length; else -> -1 }
+            val otra = r.indexOf("[[", desde).takeIf { it > desde && (doble < 0 || it < doble) }
+            val cierra = when { otra != null -> otra; doble >= 0 -> doble; completo -> r.indexOf(']', desde).takeIf { it >= 0 } ?: r.length; else -> -1 }
             val antes = ALGO.replace(va, "").replace("**", "").trim()
             if (cierra < 0) {
                 // Después de «Periodo:» lo que venga es el dato: puede ir saliendo.
-                if (antes.lastOrNull() in ABREN) poner(va, r.substring(desde).trim('[', ']'), false)
+                if (espera(antes)) poner(va, r.substring(desde).trimStart('[').substringBefore(']'), false)
                 break
             }
             val cita = r.substring(desde, cierra).trim(' ', '[', ']')
             i = r.indexOfFirst(cierra) { it != ']' }
-            val entre = r.substring(r.lastIndexOf("]]", abre).coerceAtLeast(0), abre)
-            val queda = if (seVio && ENLACE.matches(entre)) cita.isNotEmpty() else seQueda(antes, cita, r.substring(i), completo, ALGO.containsMatchIn(r))
+            val queda = when {
+                adentro -> seVio && cita.isNotEmpty() && repite(cita, antes) < .6
+                seVio && ENLACE.matches(entre) -> cita.isNotEmpty()
+                else -> seQueda(antes, cita, r.substring(i), completo, ALGO.containsMatchIn(r) || r.trimStart().startsWith("**"))
+            }
             if (queda == null) break
             if (queda) {
-                val titulo = antes.isNotEmpty() && antes.last().isLetter() && antes.last() !in ABREN && esTitulo(antes, va) && !r.substring(i).trimStart().startsWithLower()
+                val titulo = antes.isNotEmpty() && antes.last().isLetter() && esTitulo(antes, va) && !r.substring(i).trimStart().startsWithLower()
                 if (titulo) { while (va.isNotEmpty() && va.last() == ' ') va.setLength(va.length - 1); va.append(": ") }
-                poner(va, cita, antes.isEmpty())
+                poner(va, if (adentro) "($cita)" else cita, antes.isEmpty())
             } else while (va.isNotEmpty() && va.last() == ' ') va.setLength(va.length - 1)
             seVio = queda
             pegar = true
+            adentro = otra != null
         }
         val listo = va.toString().replace("]]", "")
-        return if (completo) listo else listo.removeSuffix("[")
+        // Un corchete abierto al final todavía puede volverse un enlace.
+        return if (completo) listo else listo.replace(Regex("""!?\[[^\[\]]*(](\([^)]*)?)?$"""), "")
     }
 
     /** Verdadero: es el dato y se queda. Falso: repite la frase y se quita. Nulo: falta ver qué sigue. */
     private fun seQueda(antes: String, cita: String, despues: String, completo: Boolean, enLista: Boolean): Boolean? {
-        if (cita.isEmpty() || cita.lowercase().let { "palabras copiadas" in it && it.length < 40 }) return false
-        if (antes.isNotEmpty() && antes.last() in ABREN) return true
-        val dichas = claves(antes)
-        val suyas = claves(cita).ifEmpty { palabras(cita) }
-        val repite = suyas.count { it in dichas || it in palabras(antes) }.toDouble() / suyas.size.coerceAtLeast(1)
+        if (cita.isEmpty() || cita.startsWith("http") || cita.lowercase().let { "palabras copiadas" in it && it.length < 40 }) return false
+        if (espera(antes)) return true
+        val repite = repite(cita, antes)
         if (antes.isNotEmpty()) {
             if (repite >= .6) return false
             if (antes.last() in ".!?…") return false
@@ -86,8 +100,19 @@ object Citas {
         // La cita puede ir antes que la frase: «1. [[vuelve cada 76 años]]. El cometa vuelve cada 76 años».
         if (antes.isEmpty()) return !(sigue.isNotEmpty() && (sigue[0].isUpperCase() || sigue[0] in "¿¡«\"" || !pegado && sigue[0].isDigit()))
         if (pegado && sigue[0].isLowerCase()) return true
-        return enLista && palabras(antes).size <= 4 && dichas.none { c -> c.any(Char::isDigit) } || repite == 0.0
+        return enLista && palabras(antes).size <= 4 && antes.none(Char::isDigit) ||
+            repite == 0.0 && cita.any(Char::isDigit) && antes.last() !in ")»\""
     }
+
+    /** Qué parte de la cita ya está dicha, de 0 a 1. */
+    private fun repite(cita: String, antes: String): Double {
+        val dichas = palabras(antes).toSet()
+        val suyas = palabras(cita).let { p -> p.filter { it.length > 3 || it.any(Char::isDigit) }.ifEmpty { p } }
+        return suyas.count { it in dichas }.toDouble() / suyas.size.coerceAtLeast(1)
+    }
+
+    /** Lo dicho pide que venga algo: «Periodo:», «(», unas comillas abiertas. */
+    private fun espera(antes: String) = when (val c = antes.lastOrNull()) { null -> false; '"' -> antes.count { it == c } % 2 == 1; else -> c in ABREN }
 
     private fun esTitulo(antes: String, va: CharSequence) = palabras(antes).size <= 4 && ALGO.containsMatchIn(va) && palabras(antes).last() !in ENLAZAN
 
@@ -105,31 +130,75 @@ object Citas {
             val solo = ALGO.replace(va, "").isBlank()
             if (solo || fin != null && fin in ".!?…:(") s = s.trimStart(' ').let { x -> if (x.startsWith(".") || !seVio && x.firstOrNull() in SIGNOS) x.dropWhile { it in SIGNOS } else s }
             else if (fin == ',' || fin == ';') s.trimStart(' ').let { x -> if (x.firstOrNull() in SIGNOS) { va.setLength(va.trimEnd().length - 1); s = x } }
-            if (va.isNotEmpty() && va.last() != ' ' && s.isNotEmpty() && (s[0].isLetterOrDigit() || s[0] in "¿¡«\"(")) va.append(' ')
+            if (va.isNotEmpty() && va.last() != ' ' && s.isNotEmpty() && (s[0].isLetterOrDigit() || s[0] in "¿¡«(" || s[0] == '"' && va.count { it == '"' } % 2 == 0)) va.append(' ')
         }
         va.append(s)
     }
 
-    /** Mientras escribe, lo que va en negrita sale ya en negrita y no con sus asteriscos. */
-    private fun negritasCerradas(t: String): String {
-        val s = if (t.endsWith("*") && !t.endsWith("**")) t.dropLast(1) else t
-        if (Regex("""\*\*""").findAll(s).count() % 2 == 0) return s
-        return if (s.trimEnd().endsWith("**")) s.trimEnd().dropLast(2) else s.trimEnd() + "**"
+    /** Mientras escribe, lo que va en negrita o en cursiva sale ya así y no con sus asteriscos. */
+    private fun cerradas(t: String): String {
+        val desde = ALGO.find(t)?.range?.last?.plus(1) ?: 0
+        val abiertas = ArrayList<String>()
+        val marcas = Regex("""\*{1,2}""").findAll(t, desde).toList()
+        for (m in marcas) if (abiertas.lastOrNull() == m.value) abiertas.removeAt(abiertas.lastIndex) else abiertas += m.value
+        if (abiertas.isEmpty()) return t
+        val fin = t.trimEnd()
+        // Un asterisco solo, al final, puede ser el primero de dos.
+        if (fin.endsWith("*")) return cerradas(fin.trimEnd('*').ifEmpty { return "" }).takeIf { fin.length > desde } ?: t
+        return fin + abiertas.asReversed().joinToString("")
+    }
+
+    /** Los modelos chicos vuelven fórmula lo que lleva exponente: «$2.2 \times 10^{14}$» se lee «2.2 × 10¹⁴». */
+    private fun sinFormulas(t: String, acabada: Boolean): String {
+        val s = FORMULA.replace(t) { llana(it.value) }
+        if (acabada) return s
+        val abre = s.lastIndexOf('$')
+        if (abre < 0 || s.indexOf('\n', abre) >= 0) return s
+        val cola = s.substring(abre + 1)
+        return when {
+            // Todavía no se sabe si es dinero o una fórmula.
+            cola.length < 3 || cola.all { it.isDigit() || it in "., -−" } -> s.substring(0, abre).trimEnd('$')
+            DE_FORMULA.containsMatchIn(cola) -> s.substring(0, abre).trimEnd('$') + llana(cola.replace(Regex("""(\\[a-zA-Z]*|[\^_]\{?[^{}]*|\\[a-z]+\{[^{}]*)$"""), ""))
+            else -> s
+        }
+    }
+
+    private fun llana(formula: String): String {
+        var s = formula.trim('$').replace(Regex("""^\\[(\[]|\\[)\]]$"""), "")
+        for ((de, a) in SIGNOS_DE_FORMULA) s = s.replace(Regex("\\\\(?:$de)(?![a-zA-Z])"), a)
+        s = s.replace(Regex("""\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]*)\}"""), "$1")
+            .replace(Regex("""\\d?frac\{([^{}]*)\}\{([^{}]*)\}"""), "$1/$2").replace(Regex("""\^\{?°\}?"""), "°")
+            .replace(Regex("""\^(?:\{([^{}]*)\}|(\w))""")) { m -> elevado(m.groupValues[1] + m.groupValues[2], ARRIBA, "^") }
+            .replace(Regex("""_(?:\{([^{}]*)\}|(\w))""")) { m -> elevado(m.groupValues[1] + m.groupValues[2], ABAJO, "_") }
+        return s.replace(Regex("""\\[,;:! ]|~"""), " ").replace(Regex("""\\([%$&#_{}])"""), "$1").replace(Regex(" {2,}"), " ").trim()
+    }
+
+    private fun elevado(t: String, letras: String, si: String): String {
+        val s = t.trim().replace('−', '-')
+        return if (s.all { it in NORMAL }) s.map { letras[NORMAL.indexOf(it)] }.joinToString("") else if (s.length == 1) s else "$si($s)"
     }
 
     private fun String.startsWithLower() = firstOrNull()?.isLowerCase() == true
     private inline fun String.indexOfFirst(desde: Int, que: (Char) -> Boolean): Int { for (k in desde until length) if (que(this[k])) return k; return length }
     private fun palabras(t: String) = Normalizer.normalize(t.lowercase(), Normalizer.Form.NFKD).replace(Regex("\\p{M}+"), "").split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
-    private fun claves(t: String) = palabras(t).filter { it.length > 3 || it.any(Char::isDigit) }
+
+    /** Entre signos de dólar o \\( \\), si adentro hay algo de fórmula: «$5 a $10» es dinero. */
+    private val FORMULA = Regex("""\$\$?[^$\n]*?(?:\\[a-zA-Z,;%]|[\^_][\w{])[^$\n]*\$\$?|\$[\d.,]+\$|\\\([^\n]*?\\\)|\\\[[^\n]*?\\]""")
+    private val DE_FORMULA = Regex("""\\[a-zA-Z]?|[\^_]""")
+    private val SIGNOS_DE_FORMULA = listOf("times" to "×", "cdot" to "·", "approx" to "≈", "sim" to "~", "pm" to "±", "leq?" to "≤", "geq?" to "≥", "neq?" to "≠", "circ" to "°", "degree" to "°", "infty" to "∞", "(?:right|long)arrow|to" to "→", "pi" to "π", "alpha" to "α", "beta" to "β", "mu" to "μ", "lambda" to "λ", "Delta" to "Δ", "sqrt" to "√", "quad" to " ", "left|right" to "")
+    private const val NORMAL = "0123456789+-=()n"
+    private const val ARRIBA = "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿ"
+    private const val ABAJO = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₙ"
 
     private val PUNTO = Regex("""^\s*(\d{1,2})[.)]\s+(.*)$""")
+    private val ENLACE_INVENTADO = Regex("""!?\[{1,3}([^\[\]\n]+)]{1,3} ?\((?:https?:|www\.|//?\w|#)[^()\s]*(?:\([^()\s]*\)?[^()\s]*)*\)?]{0,2}""")
     private val CITA = Regex("""\[\[(.+?)]]""")
 
     /** El número o la viñeta con que empieza el renglón. */
     private val ALGO = Regex("""^\s*(?:\d{1,2}[.)]|[-*•](?!\*))\s*""")
     private val ENLACE = Regex("""(?:]])?[\s.,;:/]*(?:y|e|o|u|a|hasta|and)?[\s]*""")
     private val SIGNOS = setOf<Char?>('.', ',', ';', ':')
-    private val ABREN = setOf<Char?>(':', '(', '«', '"', '“', '–', '—', '-', '=', '→')
+    private val ABREN = setOf(':', '(', '«', '“', '–', '—', '-', '=', '→')
     private val ENLAZAN = (
         "a al ante con contra de del desde durante e el en entre es son era eran fue fueron sera seran esta estan hacia hasta la las lo los mas mide o para pero pesa por que se " +
             "segun sin sobre su sus tiene tienen tuvo u un una unas unos y cada como aproximadamente unicamente llamado llamada the of is was in at to and"
