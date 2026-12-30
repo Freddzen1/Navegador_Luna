@@ -12,7 +12,8 @@ function (puntos, llevar) {
   });
 
   function plano(c) {
-    var x = c.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    // Así ¹⁴ cuenta como 14, que es como está en la página.
+    var x = c.normalize('NFKD').toLowerCase().replace(/[\u0300-\u036f]/g, '');
     return /[\p{L}\p{N}]/u.test(x) ? x.charAt(0) : ' ';
   }
 
@@ -33,6 +34,8 @@ function (puntos, llevar) {
       var p = n.parentElement;
       if (!p || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|TEMPLATE|OPTION|BUTTON)$/.test(p.tagName)) return NodeFilter.FILTER_REJECT;
       if (p.closest('nav,header,footer,[aria-hidden="true"]') && !p.closest('article,main')) return NodeFilter.FILTER_REJECT;
+      var s = p.closest('sup');
+      if (s && !lunaElevado(s)) return NodeFilter.FILTER_REJECT;
       if (p.checkVisibility && !p.checkVisibility()) return NodeFilter.FILTER_REJECT;
       return NodeFilter.FILTER_ACCEPT;
     }
@@ -48,7 +51,7 @@ function (puntos, llevar) {
   }
   cerrar();
 
-  function limpio(t) { return Array.from(t || '').map(plano).join('').replace(/ +/g, ' ').trim(); }
+  function limpio(t) { return Array.from((t || '').replace(/\^\(?|_\(/g, '')).map(plano).join('').replace(/ +/g, ' ').trim(); }
   var VACIAS = ' para como este esta esto estos estas pero porque cuando donde desde hasta sobre entre tiene tienen puede pueden sus del los las una unos unas que con por mas muy son fue ser hay the and that with from this have which ';
   function claves(t) {
     return Array.from(new Set(limpio(t).split(' ').filter(function (p) { return (p.length > 3 || /\d/.test(p)) && VACIAS.indexOf(' ' + p + ' ') < 0; })));
@@ -78,7 +81,7 @@ function (puntos, llevar) {
 
   var usados = [], hallados = [], cortes = {};
   puntos.forEach(function (p) {
-    var r = exacta(p.cita) || parecida(p.texto + ' ' + (p.cita || ''));
+    var r = p.citas.reduce(function (r, c) { return r || exacta(c); }, null) || parecida(p.texto + ' ' + p.citas.join(' '));
     if (!r) return;
     var a = r[0], z = r[1];
     while (a < z && texto[a] === ' ') a++;

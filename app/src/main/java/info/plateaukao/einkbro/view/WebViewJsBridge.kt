@@ -343,17 +343,16 @@ class WebViewJsBridge(private val webView: WebView) {
 
         private fun getReaderModeBodyTextJs(keepExtraContent: Boolean) = """
             javascript:(function() {
+                ${HelperUnit.loadAssetFile("luna_texto.js")}
                 var scopedDoc = (typeof getReadabilityScopedDocument === 'function') ? getReadabilityScopedDocument() : null;
                 var documentClone = scopedDoc || document.cloneNode(true);
+                documentClone.querySelectorAll('.luna-numero,.mw-editsection,.wikidata-link').forEach(function(e) { e.remove(); });
                 var article = new Readability(documentClone, ${readabilityOptions(keepExtraContent)}).parse();
                 if (!article) return '';
                 var text = article.textContent;
                 try {
                     // textContent runs paragraphs together: put each block on its own line.
-                    var body = new DOMParser().parseFromString(article.content, 'text/html').body;
-                    body.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,tr,dt,dd,blockquote,figure,figcaption,pre,div,section,br').forEach(function(e) { e.before('\n'); });
-                    body.querySelectorAll('td,th').forEach(function(e) { e.before(' '); });
-                    text = body.textContent.replace(/\s*\n\s*/g, '\n').trim() || text;
+                    text = lunaRenglones(new DOMParser().parseFromString(article.content, 'text/html').body) || text;
                 } catch (e) {}
                 return (article.title ? article.title + '\n' : '') + text;
             })()

@@ -1513,7 +1513,7 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         override fun masCosas() {
             hoja = Abierta.Pregunta("¿Empezamos de nuevo?", "Se borra esta charla con Luna.", "Empezar") {
                 panel?.vaciar()
-                vista?.evaluateJavascript("(${info.plateaukao.einkbro.unit.HelperUnit.loadAssetFile("luna_marcas.js").trim()})([])", null)
+                vista?.evaluateJavascript(Platica.marcas("[]"), null)
             }
         }
         override fun resolverAviso() {
