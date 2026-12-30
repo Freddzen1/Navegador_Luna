@@ -80,7 +80,7 @@ public class Puente extends Service {
                 for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).getString("role").equals("system")) sistema += a.getJSONObject(i).getString("content");
                 Log.i("prueba", "mensajes " + a.length() + ", página " + sistema.length() + " letras: " + sistema.substring(0, Math.min(220, sistema.length())).replace("\n", " / "));
                 Log.i("prueba", "comillas " + (sistema.split("\"\"\"", -1).length - 1) + ", renglones antes " + sistema.split("\"\"\"", -1)[0].split("\n").length);
-                Log.i("prueba", "al final: " + sistema.substring(sistema.lastIndexOf("\"\"\"") + 3).trim().replace("\n", " / "));
+                Log.i("prueba", "al final: " + (sistema.contains("\"\"\"") ? sistema.substring(sistema.lastIndexOf("\"\"\"") + 3).trim() : "").replace("\n", " / "));
                 StringBuilder r = new StringBuilder();
                 if (sistema.startsWith("Traduce al ")) traducir(sistema.contains("al inglés"), a.getJSONObject(a.length() - 1).getString("content"), r);
                 int p = r.length() > 0 ? 0 : sistema.indexOf("\"\"\"");
