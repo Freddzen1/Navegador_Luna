@@ -1201,6 +1201,24 @@ def ventanitayt():
     volver(); ver("yt_de_vuelta", ancho=560); suena("YouTube de vuelta", 8); cierres("ventanitayt")
 
 
+def ytsiguiente():
+    """Cuando un video de YouTube se acaba, ¿sigue el otro? Primero a la vista, y después con otra app encima."""
+    instalar(False); con_sitio(); abrir("https://m.youtube.com/watch?v=dQw4w9WgXcQ", 16); t = " ".join(textos())
+    if "robot" in t or "sorry" in str(pagina("location.href")): print("YouTube pide probar que no es un robot: hasta aquí"); return
+    como = lambda: pagina("(() => { const v = document.querySelector('video') || {}, e = document.querySelector('.ytp-error-content-wrap, .ytp-error, ytm-player-error-message-renderer, .player-error, .playability-status-message'), n = document.querySelector('.playability-reason'); return JSON.stringify({donde: location.search, va: v.currentTime, dura: v.duration, parado: v.paused, seacabo: v.ended, falla: v.error && v.error.message, aviso: [(e || {}).innerText, (n || {}).innerText], titulo: document.title}) })()")
+    c = json.loads(pagina("(() => { const b = document.querySelector('.html5-video-player, #player, video').getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + b.height / 2]) })()"))
+    for _ in range(3):
+        if parado() is False: break
+        sh(f"input tap {int(c[0] * PUNTO)} {int(c[1] * PUNTO) + ARRIBA}"); time.sleep(6)
+    if parado() is not False: falla("no arrancó"); return
+    def acaba(que):
+        antes = pagina("location.search"); print(que, "antes:", como()); pagina("(() => { const v = document.querySelector('video'); v.currentTime = v.duration - 4 })()")
+        for s in (8, 12, 15): time.sleep(s); print(f"  {que}, luego:", como())
+        a = va(); time.sleep(6); b = va(); print(f"  {que}: suena el siguiente:", isinstance(a, (int, float)) and isinstance(b, (int, float)) and b - a > 4, antes, "→", pagina("location.search"), sesion_(), adelante())
+    acaba("a la vista"); foto("yts_a_la_vista", ancho=560)
+    al_inicio(6); acaba("en ventanita"); foto("yts_en_ventanita", ancho=560); volver(); foto("yts_de_vuelta", ancho=560); print(como()); cierres("ytsiguiente")
+
+
 def avisos():
     """Lo que un sitio quiere y hay que preguntar: micrófono, ubicación, otra app, sin candado, ventanas solas y claves."""
     instalar(False); con_sitio(); raiz(); C = sitio.CASA; dice = lambda b, k="tocando": pagina(f"dice.{k}", b)
