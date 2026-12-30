@@ -84,6 +84,10 @@ public class Puente extends Service {
                 if (sistema.startsWith("Traduce al ")) traducir(sistema.contains("al inglés"), a.getJSONObject(a.length() - 1).getString("content"), r);
                 int p = r.length() > 0 ? 0 : sistema.indexOf("\"\"\"");
                 if (r.length() > 0) Log.i("prueba", "traduce " + r.length() + " letras");
+                else if (p >= 0 && sistema.contains("Cometa Quinde")) {
+                    for (String l : sistema.substring(p + 3).split("\n")) if (l.length() < 90) Log.i("prueba", "renglón: " + l);
+                    r.append(a.getJSONObject(a.length() - 1).getString("content").contains("max") ? COMO_LUNA_MAX : COMO_LUNA);
+                }
                 else if (p < 0) r.append("Hola, soy una Luna de mentira. Aquí no hay página, así que solo converso.");
                 else {
                     r.append("Esto es lo más importante de la página:\n\n");
@@ -118,6 +122,11 @@ public class Puente extends Service {
             r.append(va).append("\n\n");
         }
     }
+
+    /** Las dos formas en que los modelos de verdad se enredan con las citas: el dato adentro, o la cita antes que la frase. */
+    private static final String COMO_LUNA_MAX = "El cometa Quinde da la vuelta al Sol cada 31 años en promedio. [[da la vuelta al Sol cada 31 años en promedio]].\n\nDatos clave:\n\n"
+        + "1. **Descubrimiento:** [[Lo vio por primera vez una maestra de escuela en 1902]].\n2. **Masa:** [[3.1 × 10¹⁵ kg]].\n3. **Última y próxima vuelta:** [[4 de marzo de 1995]], [[12 de abril de 2026]].\n4. Su cola casi no se nota [[Su cola mide menos de un grado, así que casi nunca se nota]].";
+    private static final String COMO_LUNA = "Es un cometa pequeño.\n\n1. [[una maestra de escuela en 1902]]. En 1902, una maestra de escuela lo vio desde el páramo.\n2.. Tiene una masa de 3.1 × 10¹⁵ kg. [[3.1 × 10¹⁵ kg]]\n**3.** Vuelve el 12 de abril de 2026 [[12 de abril de 2026]].";
 
     private void soltar(int id, List<String> t, int i, String todo, long pausa) {
         if (parada == id) { Log.i("prueba", "parada " + id); return; }

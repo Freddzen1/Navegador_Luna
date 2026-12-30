@@ -1304,6 +1304,35 @@ def teclado():
 def pelicula(): recorrido(graba, 720, 1600, 280); escala(1)
 
 
+def citas():
+    """Las respuestas como las escriben los modelos de verdad: nada queda en blanco, con signos sueltos ni con corchetes a la vista."""
+    instalar(); con_sitio(); abrir(sitio.CASA + "/cometa", 6); boton_de_luna(6)
+    def pide(que, nombre, *deben):
+        sh("setprop debug.luna.lenta 5"); campo(); sh(f"input text '{que}'"); time.sleep(1); tocar("Enviar", 6)
+        vistos = []
+        for i in range(14):
+            t = textos(); vistos.append(t)
+            if i in (2, 4, 6): foto(f"{nombre}_escribe{i}")
+            if "«Copiar»" in t: break
+            time.sleep(1)
+        print("vueltas:", len(vistos), "| de camino:", [x for v in vistos[-6:-1] for x in v if len(x) > 25][-6:])
+        for t in vistos:
+            for x in t:
+                if "[[" in x or "]]" in x or re.search(r"\d\.\.|[a-z]\.\.|:\s*[.,]", x): falla(f"se ve «{x}»")
+        time.sleep(5); foto(nombre); t = textos(); print(nombre, t)
+        for d in deben:
+            if d not in t: falla(f"en {nombre} falta «{d}»")
+        hay = json.loads(pagina("JSON.stringify([...document.querySelectorAll('mark.luna-marca')].map(m=>[m.dataset.luna,m.textContent]))", "cometa")); print("marcas:", hay); return {n for n, _ in hay}
+    van = pide("como%sluna", "citas_luna", "En 1902, una maestra de escuela lo vio desde el páramo.", "Tiene una masa de 3.1 × 10¹⁵ kg.", "Vuelve el 12 de abril de 2026.", "1", "2", "3")
+    igual("los puntos señalados con Luna", van, {"1", "2", "3"})
+    van = pide("como%smax", "citas_max", "El cometa Quinde da la vuelta al Sol cada 31 años en promedio.", "Descubrimiento: Lo vio por primera vez una maestra de escuela en 1902.", "Masa: 3.1 × 10¹⁵ kg.", "Última y próxima vuelta: 4 de marzo de 1995, 12 de abril de 2026.", "Su cola casi no se nota.")
+    igual("los puntos señalados con Luna Max", van, {"1", "2", "3", "4"})
+    r = [l.split("renglón: ")[1].strip() for l in sh("logcat -d -s prueba:I").splitlines() if "renglón: " in l]; print("lo que leyó:", r)
+    for d in ("Masa: 3.1 × 10¹⁵ kg", "Última vuelta: 4 de marzo de 1995", "Próxima vuelta: 12 de abril de 2026", "Hielo: H₂O"):
+        if d not in r: falla(f"no le llegó «{d}»")
+    tocar("Cerrar", 2, obligado=False); cierres("citas")
+
+
 def halley():
     """Cómo le llega a Luna una página de verdad con ficha lateral, exponentes y llamadas de nota."""
     instalar(); abrir("https://es.m.wikipedia.org/wiki/1P/Halley", 14); foto("halley")

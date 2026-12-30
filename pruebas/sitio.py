@@ -36,6 +36,23 @@ PAGINAS = {
     "/texto": ("es", "Vuelo del cóndor", """<style>p a{display:inline}</style><h1>Vuelo del cóndor</h1><p id="uno">El <a href="/condor">cóndor andino</a> planea sobre el <b>páramo</b>.<sup>[1]</sup> Casi nunca aletea. Vive en <i>las alturas</i>, lejos de todo.</p>
 <p id="dos">Cada pareja cría un solo pichón cada dos años. Por eso cada nido cuenta mucho.</p><p id="tres">Primero sube con el aire caliente.<br>Después baja despacio hasta la quebrada.</p>
 <p id="cuatro">amarillo verdoso celeste rosado subrayado</p><p style="height:1800px"></p><p id="fin">Aquí se acaba.</p>"""),
+    "/cometa": ("es", "Cometa Quinde", """<h1>Cometa Quinde</h1><p>El cometa Quinde es un cometa pequeño<sup class="reference"><a href="#n1">[1]</a></sup> que da la vuelta al Sol cada 31 años en promedio. Lo vio por primera vez una maestra de escuela en 1902<sup><a href="#n2">2</a></sup> desde el páramo, y le puso el nombre del quinde que comía en su ventana.</p>
+<table class="infobox"><tbody><tr>
+<th colspan="2">Datos</th></tr>
+<tr>
+<th>Masa</th>
+<td> 3.1<span>&nbsp;</span>×<span>&nbsp;</span>10<sup>15</sup> kg</td></tr>
+<tr>
+<th>Última vuelta</th>
+<td> 4 de marzo de 1995<sup class="reference">[2]</sup></td></tr>
+<tr>
+<th>Próxima vuelta</th>
+<td> 12 de abril de 2026</td></tr>
+<tr>
+<th>Hielo</th>
+<td> H<sub>2</sub>O</td></tr></tbody></table>
+<p>Su cola mide menos de un grado, así que casi nunca se nota sin binoculares. Los vecinos del barrio la buscan en las noches sin nubes, y anotan en un cuaderno a qué hora sale por encima de los cerros.</p>
+<p>La órbita lo lleva más allá de Saturno, donde pasa la mayor parte del tiempo, congelado y sin cola. Cuando vuelve a acercarse, el calor le suelta el polvo y el gas que se ven desde la Tierra.</p><p id="n1">Notas del club.</p>"""),
     "/medir": ("es", "Para medir", """<h1>Para medir</h1><p id="guion">sin guiones</p><script>document.getElementById('guion').textContent='con guiones';document.cookie='prueba=1'</script><p id="uno">Una línea de texto para medir la letra.</p><img src="/paramo.png" alt="Atardecer"><p style="height:1500px"></p>"""),
     "/vuelo": ("es", "Vuelo de la mañana", """<h1>Vuelo de la mañana</h1><div style="transform:translateZ(0);overflow:hidden;border-radius:16px"><video id="v" src="/vuelo.mp4" controls playsinline style="width:100%;display:block"></video></div><a id="toca" href="#" onclick="v.muted=false;v.play();return false">Reproducir</a><p>El club grabó el primer vuelo del día sobre el páramo.</p><img src="/paramo.png" alt="Atardecer"><p style="height:900px"></p>"""),
     "/marcado": ("es", "Video de otro sitio", """<h1>Video de otro sitio</h1><p>Un párrafo antes.</p><iframe src="OTRO/vuelo" width="100%" height="320" allow="autoplay"></iframe><p style="height:900px"></p>"""),

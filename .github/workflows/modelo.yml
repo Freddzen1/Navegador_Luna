@@ -25,8 +25,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p /tmp/m && cd /tmp/m
-          gh release list -R ggml-org/llama.cpp -L 3
-          gh release download -R ggml-org/llama.cpp -p '*bin-ubuntu-x64.*' && ls && for f in llama-*; do case "$f" in *.zip) unzip -q "$f";; *.tar.gz) tar xzf "$f";; esac; done
+          # La más nueva a veces todavía no tiene sus archivos: se prueba con las que siguen.
+          for v in $(gh release list -R ggml-org/llama.cpp -L 12 --json tagName --jq '.[].tagName'); do gh release download "$v" -R ggml-org/llama.cpp -p '*bin-ubuntu-x64.*' && break; done
+          for f in llama-*; do case "$f" in *.zip) unzip -q "$f";; *.tar.gz) tar xzf "$f";; esac; done
+          ls; find . -name llama-server | grep . || { gh release view "$v" -R ggml-org/llama.cpp --json assets --jq '.assets[].name'; exit 1; }
           curl -sSfL -o m.gguf "https://huggingface.co/unsloth/gemma-4-${{ matrix.cual }}-it-GGUF/resolve/main/gemma-4-${{ matrix.cual }}-it-Q4_K_M.gguf" && ls -la m.gguf
           npm i --silent jsdom
       - name: Leer las páginas como las lee el navegador
