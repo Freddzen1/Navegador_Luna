@@ -62,7 +62,7 @@ public class Pantalla extends Activity {
         web.loadUrl(getIntent().getDataString());
     }
 
-    void manda(String que, double dato) { web.evaluateJavascript("__lunaSuena.mandar('" + que + "'," + dato + ")", null); }
+    void manda(String que, double dato) { if (web != null) web.evaluateJavascript("window.__lunaSuena && __lunaSuena.mandar('" + que + "'," + dato + ")", null); }
 
     private String leer(String n) { try (Scanner x = new Scanner(getAssets().open(n), "UTF-8").useDelimiter("\\A")) { return x.next(); } catch (Exception e) { throw new RuntimeException(e); } }
 
@@ -111,7 +111,8 @@ public class Pantalla extends Activity {
     }
 
     @Override public void onPictureInPictureModeChanged(boolean si, Configuration c) { super.onPictureInPictureModeChanged(si, c); Log.i("prueba", "ventanita " + si); manda("cine", si ? 1 : 0); }
-    @Override protected void onStop() { super.onStop(); Log.i("prueba", "ya no se ve"); }
+    @Override protected void onStop() { super.onStop(); Log.i("prueba", "ya no se ve"); if (fondo) manda("escondida", 1); }
+    @Override protected void onStart() { super.onStart(); manda("escondida", 0); }
     @Override protected void onDestroy() { super.onDestroy(); Log.i("prueba", "se cerró"); stopService(new Intent(this, Sonando.class)); sesion.release(); web.destroy(); }
 
     /** Lo que le dice a Android que hay música: sin esto, desde Android 17 la calla. */

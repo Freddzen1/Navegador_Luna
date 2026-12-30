@@ -1116,7 +1116,7 @@ def laboratorio(url, nombre, seg=30):
     abre(fondo=True); toca_play(); foto(nombre + "_pagina"); print("  ve:", pagina("JSON.stringify(__lunaSuena.estado())"))
     sh("input keyevent HOME"); time.sleep(2); suena("al salir", seg); caidas()
     sh("cmd statusbar expand-notifications"); time.sleep(3); foto(nombre + "_aviso", ancho=560); sh("cmd statusbar collapse"); time.sleep(1.5)
-    sh("cmd media_session dispatch pause"); time.sleep(3); igual("la pausa del aviso", pagina(video_ + ".paused"), True); print("  servicio en pausa:", "isForeground=true" in sh("dumpsys activity services prueba.video")); sh("cmd media_session dispatch play"); time.sleep(3); igual("y seguir", pagina(video_ + ".paused"), False)
+    sh("cmd media_session dispatch pause || media dispatch pause" if API >= 31 else "media dispatch pause"); time.sleep(3); igual("la pausa del aviso", pagina(video_ + ".paused"), True); print("  servicio en pausa:", "isForeground=true" in sh("dumpsys activity services prueba.video")); sh("cmd media_session dispatch play" if API >= 31 else "media dispatch play"); time.sleep(3); igual("y seguir", pagina(video_ + ".paused"), False)
     sh("am start -a android.settings.SETTINGS"); time.sleep(3); suena("con otra app delante", seg)
     sh("input keyevent 223"); time.sleep(3); suena("con la pantalla apagada", seg + 20); print("  ", sh("dumpsys power | grep mWakefulness=").strip()); pagina("document.querySelector('video').currentTime = 5"); sh("dumpsys battery unplug; dumpsys deviceidle force-idle"); suena("dormido del todo", seg); sh("dumpsys deviceidle unforce; dumpsys battery reset")
     sh("input keyevent 224"); time.sleep(3); foto(nombre + "_bloqueada", ancho=560); sh("wm dismiss-keyguard"); time.sleep(2)

@@ -21,11 +21,12 @@
     for (const donde of [window, document]) donde.addEventListener(que, e => { if (e.target === window || e.target === document) { console.log('luna-tapa ' + que); e.stopImmediatePropagation(); } }, true);
   try { for (const [k, v] of [['hidden', false], ['visibilityState', 'visible'], ['webkitHidden', false], ['webkitVisibilityState', 'visible']]) Object.defineProperty(document, k, { get: () => v, configurable: true }); } catch (e) {}
   const pausar = HTMLMediaElement.prototype.pause;
-  // Al achicarse, YouTube cree que su reproductor ya no se ve y lo para: en la ventanita solo pausa quien la toca.
-  let manda = false;
+  // Al achicarse, YouTube cree que su reproductor ya no se ve y lo para: en la ventanita, o con la app
+  // escondida, solo pausa quien toca los botones.
+  let manda = false, escondida = false;
   HTMLMediaElement.prototype.pause = function () {
-    if (!this.paused) console.log('luna-pausa ' + (cine && !manda ? 'no: ' : 'sí: ') + new Error().stack.split('\n').slice(3, 14).map(l => (l.match(/at ([^(]+)/) || [0, l])[1].trim()).join(' < ').slice(0, 700));
-    if (cine && !manda) return; return pausar.call(this);
+    if (!this.paused) console.log('luna-pausa ' + ((cine || escondida) && !manda ? 'no: ' : 'sí: ') + new Error().stack.split('\n').slice(3, 14).map(l => (l.match(/at ([^(]+)/) || [0, l])[1].trim()).join(' < ').slice(0, 700));
+    if ((cine || escondida) && !manda) return; return pausar.call(this);
   };
 
   const cuenta = v => v.muted || !v.volume ? 0 : 1;
@@ -71,6 +72,7 @@ html,body{background:#000!important;overflow:hidden!important}
     return true;
   }
   function mandar(que, dato) {
+    if (que === 'escondida') { escondida = !!dato; return false; }
     if (que === 'cine') return ponerCine(!!dato);
     const v = elegir(), suyo = manejadores[que];
     if (suyo && que !== 'play' && que !== 'pause') { suyo({ action: que, seekTime: dato, seekOffset: 10 }); return true; }
@@ -89,7 +91,7 @@ html,body{background:#000!important;overflow:hidden!important}
   window.__lunaSuena = {
     estado, contar,
     mandar(que, dato) {
-      if (elegir()) return mandar(que, dato);
+      if (que === 'escondida') mandar(que, dato); else if (elegir()) return mandar(que, dato);
       const marco = [...document.querySelectorAll('iframe')].sort((a, b) => b.offsetWidth * b.offsetHeight - a.offsetWidth * a.offsetHeight)[0];
       if (que === 'cine') ponerCine(!!dato, marco);
       [...frames].forEach(f => f.postMessage({ lunaOrden: { que, dato } }, '*'));
