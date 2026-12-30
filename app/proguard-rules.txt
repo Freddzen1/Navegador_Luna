@@ -36,3 +36,9 @@
 # that no longer matches BrowserActionCatalog ids.
 -keepnames class info.plateaukao.einkbro.browser.BrowserAction
 -keepnames class info.plateaukao.einkbro.browser.BrowserAction$* { }
+
+# Lo que se anota para programar trae direcciones de páginas: en el APK no queda.
+-assumenosideeffects class android.util.Log {
+    public static int d(...);
+    public static int v(...);
+}

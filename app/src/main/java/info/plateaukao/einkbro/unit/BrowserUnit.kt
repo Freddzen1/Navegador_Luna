@@ -359,6 +359,8 @@ object BrowserUnit : KoinComponent {
     }
 
     fun restartApp(activity: Activity) {
+        // The process ends right below: what was just changed has to reach the disk first.
+        android.preference.PreferenceManager.getDefaultSharedPreferences(activity).edit().commit()
         finishAffinity(activity) // Finishes all activities.
         activity.startActivity(activity.packageManager.getLaunchIntentForPackage(activity.packageName))    // Start the launch activity
         activity.disablePendingTransitions()

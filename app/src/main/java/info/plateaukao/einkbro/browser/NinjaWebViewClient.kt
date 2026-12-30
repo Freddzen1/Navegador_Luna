@@ -448,6 +448,8 @@ class EBWebViewClient(
 
         // Start page actions (assets/start_page.html)
         if (url.startsWith("einkbro://")) {
+            // They belong to the start page; a site has no business opening our dialogs.
+            if (webView.url.orEmpty().startsWith("http")) return true
             webView.post {
                 when {
                     url.startsWith(Constants.START_PAGE_URL) ->

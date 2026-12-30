@@ -24,7 +24,7 @@ object UrlHelper : KoinComponent {
     private const val SEARCH_ENGINE_GOOGLE = "https://www.google.com/search?q="
     private const val SEARCH_ENGINE_DUCKDUCKGO = "https://duckduckgo.com/?q="
     private const val SEARCH_ENGINE_STARTPAGE = "https://startpage.com/do/search?query="
-    private const val SEARCH_ENGINE_BING = "http://www.bing.com/search?q="
+    private const val SEARCH_ENGINE_BING = "https://www.bing.com/search?q="
     private const val SEARCH_ENGINE_BAIDU = "https://www.baidu.com/s?wd="
     private const val SEARCH_ENGINE_QWANT = "https://www.qwant.com/?q="
     private const val SEARCH_ENGINE_ECOSIA = "https://www.ecosia.org/search?q="
