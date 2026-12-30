@@ -575,12 +575,16 @@ def debajo(titulo):
 
 def buscar_fila(titulo, vueltas=9):
     """Baja por la lista hasta que esa fila quede a la vista."""
-    for i in range(vueltas):
-        m = [n for n in pantalla() if n.get("text") == titulo]
+    for i in range(2 * vueltas):
+        # A veces Android 10 no deja leer la pantalla a la primera y se baja de más: se vuelve arriba y se busca otra vez.
+        if i == vueltas: print("  otra vez desde arriba:", titulo); subir()
+        ns = pantalla()
+        if not ns: time.sleep(1); continue
+        m = [n for n in ns if n.get("text") == titulo]
         if m:
             _, b, _, d = map(int, re.findall(r"\d+", m[0].get("bounds")))
             if d - b > 20 and d < (2300 if API >= 31 else 2210) and b > 330: return True
-        sh("input swipe 540 1650 540 1050 350" if i < vueltas - 1 else "input swipe 540 700 540 2300 200"); time.sleep(.9)
+        sh("input swipe 540 1650 540 1050 350"); time.sleep(.9)
     falla(f"no encontré la fila «{titulo}»"); print("  están:", textos()[:60]); return False
 
 
@@ -972,10 +976,13 @@ def movimiento():
 
 def codigo():
     """El teclado no tapa los botones, y la pantalla para pegar código sale con su nombre."""
+    # Si no, el emulador se queda con el teclado de la computadora y no enseña el suyo.
+    sh("settings put secure show_ime_with_hard_keyboard 1")
     instalar(False); con_sitio(); raiz(); abrir(sitio.CASA + "/medir")
     def donde(x): return [(n.get("text") or "«" + n.get("content-desc") + "»", n.get("bounds")) for n in pantalla() if x in (n.get("text"), n.get("content-desc"))]
     def a_la_vista(x):
         hay = donde(x); print(x, hay); alto = teclado()
+        if alto < 400: falla(f"no salió el teclado: {alto}")
         if not hay or int(re.findall(r"\d+", hay[0][1])[3]) > H - alto + 10: falla(f"«{x}» queda detrás del teclado: {hay}, el teclado mide {alto}")
     entrar(); buscar_fila("Reserva al pasar de página"); tocar("Reserva al pasar de página", 2); tocar("Altura", 2); foto("codigo_valor"); a_la_vista("Listo"); tocar("Cancelar", 2)
     for x in ("CSS propio", "JavaScript propio"):
