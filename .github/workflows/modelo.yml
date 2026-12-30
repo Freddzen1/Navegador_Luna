@@ -14,6 +14,9 @@ on:
       veces:
         description: 'Cuántas veces cada pregunta'
         default: '2'
+      paginas:
+        description: 'De Wikipedia, cuáles, o - para ninguna; las de ejemplo van siempre'
+        default: '1P/Halley Grallaria_ridgelyi'
 permissions:
   contents: read
 jobs:
@@ -40,11 +43,11 @@ jobs:
           npm i --silent jsdom
       - name: Leer las páginas como las lee el navegador
         run: |
-          for p in 1P/Halley Grallaria_ridgelyi; do NODE_PATH=/tmp/m/node_modules node pruebas/modelo/leer.js "https://es.wikipedia.org/wiki/$p" app/src/main/assets > "/tmp/m/$(basename $p).txt"; wc -c "/tmp/m/$(basename $p).txt"; done
+          for p in ${{ inputs.paginas }}; do [ "$p" = - ] && continue; NODE_PATH=/tmp/m/node_modules node pruebas/modelo/leer.js "https://es.wikipedia.org/wiki/$p" app/src/main/assets > "/tmp/m/$(basename $p).txt"; wc -c "/tmp/m/$(basename $p).txt"; done
       - name: Preguntar
         run: |
           S=$(find /tmp/m -name llama-server -type f | head -1); chmod +x "$S"
           LD_LIBRARY_PATH=$(dirname "$S") "$S" -m /tmp/m/m.gguf -c 8192 -np 1 --jinja --host 127.0.0.1 --port 8080 > /tmp/m/servidor.txt 2>&1 &
           for i in $(seq 90); do curl -sf http://127.0.0.1:8080/health >/dev/null && break; sleep 2; done
           curl -sf http://127.0.0.1:8080/health || { tail -40 /tmp/m/servidor.txt; exit 1; }
-          python3 -u pruebas/modelo/preguntar.py ${{ matrix.pide }} ${{ inputs.veces }} /tmp/m/Halley.txt,/tmp/m/Grallaria_ridgelyi.txt,pruebas/modelo/locro.txt,pruebas/modelo/vacia.txt ${{ inputs.preguntas && format('"{0}"', inputs.preguntas) }}
+          python3 -u pruebas/modelo/preguntar.py ${{ matrix.pide }} ${{ inputs.veces }} $(ls /tmp/m/Halley.txt /tmp/m/Grallaria_ridgelyi.txt pruebas/modelo/*.txt 2>/dev/null | paste -sd,) ${{ inputs.preguntas && format('"{0}"', inputs.preguntas) }}

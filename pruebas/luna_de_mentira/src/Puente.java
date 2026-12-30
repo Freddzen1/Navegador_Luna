@@ -89,6 +89,10 @@ public class Puente extends Service {
                     for (String l : sistema.substring(p + 3).split("\n")) if (l.length() < 90) Log.i("prueba", "renglón: " + l);
                     r.append(a.getJSONObject(a.length() - 1).getString("content").contains("max") ? COMO_LUNA_MAX : COMO_LUNA);
                 }
+                else if (p >= 0 && sistema.contains("Tororoí de las quebradas")) {
+                    for (String l : sistema.substring(p + 3).split("\n")) Log.i("prueba", "renglón: " + l);
+                    r.append(COMO_LUNA_VINETAS);
+                }
                 else if (p < 0) r.append("Hola, soy una Luna de mentira. Aquí no hay página, así que solo converso.");
                 else {
                     r.append("Esto es lo más importante de la página:\n\n");
@@ -127,6 +131,8 @@ public class Puente extends Service {
     /** Las dos formas en que los modelos de verdad se enredan con las citas: el dato adentro, o la cita antes que la frase. */
     private static final String COMO_LUNA_MAX = "El cometa Quinde da la vuelta al Sol cada 31 años en promedio. [[da la vuelta al Sol cada 31 años en promedio]]. Pesa $3.1 \\times 10^{15} \\text{ kg}$.\n\nDatos clave:\n\n"
         + "1. **Descubrimiento:** [[Lo vio por primera vez una maestra de escuela en 1902]].\n2. **Masa:** [[3.1 × 10¹⁵ kg]].\n3. **Última y próxima vuelta:** [[4 de marzo de 1995]], [[12 de abril de 2026]].\n4. Su cola casi no se nota [[Su cola mide menos de un grado, así que casi nunca se nota]].\n5. **Nombre:** [[el nombre del quinde que comía en su ventana](https://example.org/wiki/Quinde_(cometa))].";
+    private static final String COMO_LUNA_VINETAS = "Es un ave chica que camina por el suelo del bosque.\n\n* Vive en los Andes del sur, entre los 2300 y los 2680 metros. [[en un pedazo muy chico de los Andes del sur]]\n"
+        + "* Mide 22 centímetros, tiene la corona negra y un bigote blanco.\n* Come insectos, larvas y lombrices. [[escarabajos, hormigas, otros insectos y sus larvas]]\n\n[[Tororoí de las quebradas, Pérez, Agila, Salinas & Ortiz, 1999 en Avilista]].";
     private static final String COMO_LUNA = "Es un cometa pequeño.\n\n1. [[una maestra de escuela en 1902]]. En 1902, una maestra de escuela lo vio desde el páramo.\n2.. Tiene una masa de 3.1 × 10¹⁵ kg. [[3.1 × 10¹⁵ kg]]\n**3.** Vuelve el 12 de abril de 2026 [[12 de abril de 2026]].";
 
     private void soltar(int id, List<String> t, int i, String todo, long pausa) {

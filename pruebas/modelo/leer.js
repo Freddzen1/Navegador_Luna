@@ -7,7 +7,9 @@ const { JSDOM } = require('jsdom'); const fs = require('fs');
   for (const f of ['MozReadability.js', 'luna_texto.js']) w.eval(fs.readFileSync(assets + '/' + f, 'utf8') + (f[0] === 'M' ? ';window.Readability=Readability' : ''));
   process.stdout.write(w.eval(`(function () {
     var d = document.cloneNode(true); d.querySelectorAll('.mw-editsection,.wikidata-link').forEach(function (e) { e.remove(); });
+    lunaSinNotas(d); lunaFrases(d);
     var a = new Readability(d).parse();
-    return document.title + '\\n' + a.title + '\\n' + lunaRenglones(new DOMParser().parseFromString(a.content, 'text/html').body);
+    var b = new DOMParser().parseFromString(a.content, 'text/html').body; lunaTitulos(b, document.body);
+    return document.title + '\\n' + a.title + '\\n' + lunaRenglones(b);
   })()`));
 })();

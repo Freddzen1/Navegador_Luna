@@ -1401,6 +1401,30 @@ def system():
     sh("settings put system user_rotation 0; wm size reset; wm density reset; settings put secure show_ime_with_hard_keyboard 0"); time.sleep(4)
 
 
+def vinetas():
+    """Una lista que Luna escribe con viñetas se puede tocar igual, su última cita no queda suelta, y le llega el párrafo de puros enlaces."""
+    instalar(); con_sitio(); abrir(sitio.CASA + "/tororoi", 6); boton_de_luna(6)
+    sh("setprop debug.luna.lenta 5"); tocar("Resúmemela en cortito", 6); vistos = []
+    for i in range(20):
+        t = textos(); vistos.append(t)
+        if i in (2, 5, 8): foto(f"escribe{i}")
+        if "«Copiar»" in t and "«Parar»" not in t: break
+        time.sleep(1)
+    for t in vistos:
+        for x in t:
+            if "[[" in x or "]]" in x or "Avilista" in x or x.strip() in ("*", "-", "•"): falla(f"se ve «{x}»")
+    time.sleep(5); foto("listo"); t = textos(); print("vueltas:", len(vistos), t)
+    for d in ("Es un ave chica que camina por el suelo del bosque.", "1", "2", "3", "Come insectos, larvas y lombrices."):
+        if d not in t: falla(f"falta «{d}»")
+    hay = json.loads(pagina("JSON.stringify([...document.querySelectorAll('mark.luna-marca')].map(m=>[m.dataset.luna,m.textContent]))", "tororoi")); print("marcas:", hay)
+    igual("los puntos señalados", {n for n, _ in hay}, {"1", "2", "3"})
+    antes = pagina("scrollY", "tororoi"); tocar("3", 3); print("de", antes, "a", pagina("scrollY", "tororoi")); foto("en_la_comida")
+    r = [l.split("renglón: ")[1].strip() for l in sh("logcat -d -s prueba:I").splitlines() if "renglón: " in l]; print("lo que leyó:", r)
+    if not any("lombrices" in x for x in r): falla("no le llegó lo que come")
+    if any("Avilista" in x or x == "Notas" for x in r): falla("le llegaron las notas al pie")
+    cierres("vinetas")
+
+
 def halley():
     """Cómo le llega a Luna una página de verdad con ficha lateral, exponentes y llamadas de nota."""
     instalar(); abrir("https://es.m.wikipedia.org/wiki/1P/Halley", 14); foto("halley")
