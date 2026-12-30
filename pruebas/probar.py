@@ -1080,8 +1080,11 @@ def negro():
 
 
 que_suena = "(window.musica || document.querySelector('video,audio') || {})"
-va = lambda: pagina(que_suena + ".currentTime")
-parado = lambda: pagina(que_suena + ".paused")
+DONDE = ""  # Un pedazo de la dirección de la pestaña que suena.
+va = lambda: pagina(que_suena + ".currentTime", DONDE)
+parado = lambda: pagina(que_suena + ".paused", DONDE)
+def rebobina(): pagina(que_suena + ".currentTime = 3", DONDE); time.sleep(1.5)
+MEDIDAS = "(() => { const v = visualViewport, b = (document.querySelector('video,iframe') || document.body).getBoundingClientRect(); return JSON.stringify({ventana: [innerWidth, innerHeight], fuera: [outerWidth, outerHeight], se_ve: [v.width, v.height, v.offsetLeft, v.offsetTop, v.scale], pagina: [document.documentElement.clientWidth, document.documentElement.clientHeight], densidad: devicePixelRatio, video: [b.left, b.top, b.width, b.height]}) })()"
 
 
 def suena(que, seg, debe=True):
@@ -1104,7 +1107,9 @@ en_ventanita = lambda: bool(re.search(r"mWindowingMode=pinned|windowingMode=2\b|
 def al_inicio(t=4): sh("input keyevent HOME"); time.sleep(t)
 def volver(t=4): sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity >/dev/null"); time.sleep(t)
 def manda(que): sh(f"cmd media_session dispatch {que}" if API >= 31 else f"media dispatch {que}"); time.sleep(3)
-def con_play(ruta, t=6): abrir(sitio.CASA + ruta, t); tocar_en_pagina("#toca", 4); igual(f"{ruta} suena", parado(), False)
+def con_play(ruta, t=6):
+    global DONDE; DONDE = ruta
+    abrir(sitio.CASA + ruta, t); tocar_en_pagina("#toca", 4); igual(f"{ruta} suena", parado(), False)
 
 
 def toca_ventanita():
@@ -1112,28 +1117,37 @@ def toca_ventanita():
     c = [int(x) for x in ventanita_en()] or [560, 1900, 1040, 2170]; print("  ventanita:", c, round((c[2] - c[0]) / max(1, c[3] - c[1]), 2)); sh(f"input tap {(c[0] + c[2]) // 2} {(c[1] + c[3]) // 2}"); time.sleep(1); return c
 
 
+def en_la_ventanita(boton, espera=2.5):
+    """Toca la ventanita y uno de sus botones. En los Android nuevos no salen en la lista de la pantalla: van por su sitio."""
+    c = toca_ventanita()
+    if API < 31: return tocar(boton, espera)
+    x, y = {"Regresar 10 segundos": (.252, .8), "Pausar": (.5, .8), "Seguir": (.5, .8), "Adelantar 10 segundos": (.74, .8), "Cerrar": (.89, .19)}[boton]
+    sh(f"input tap {int(c[0] + (c[2] - c[0]) * x)} {int(c[1] + (c[3] - c[1]) * y)}"); time.sleep(espera); return True
+
+
 def ventanita():
     """El video en ventanita: con su botón, al salir, encima de otra app, y con sus controles."""
     instalar(False); con_sitio(); sh("locksettings set-disabled false"); C = sitio.CASA
-    abrir(C + "/vuelo", 7); print("antes de tocarlo:", [t for t in textos() if t == "Ventanita"]); tocar_en_pagina("#toca", 4); ver("vent_boton", "Ventanita"); mide = pagina("innerWidth + 'x' + innerHeight"); print("la página mide:", mide)
+    global DONDE; DONDE = "/vuelo"; mirar = lambda b="/vuelo": print("  medidas:", pagina(MEDIDAS, b))
+    abrir(C + "/vuelo", 7); mirar(); print("antes de tocarlo:", [t for t in textos() if t == "Ventanita"]); tocar_en_pagina("#toca", 4); ver("vent_boton", "Ventanita"); mide = pagina("innerWidth + 'x' + innerHeight"); print("la página mide:", mide)
     # Con el botón.
-    tocar("Ventanita", 4); foto("vent_con_boton", ancho=560); igual("se hizo ventanita", en_ventanita(), True); igual("la página no se enteró", pagina("innerWidth + 'x' + innerHeight"), mide); suena("en ventanita", 15)
-    sh("am start -a android.settings.SETTINGS"); time.sleep(4); foto("vent_otra_app", ancho=560); c = toca_ventanita(); foto("vent_botones", ancho=560); antes = va(); tocar("Adelantar 10 segundos", 2); ahora = va(); print("+10:", antes, "→", ahora)
+    mirar(); tocar("Ventanita", 6); foto("vent_con_boton", ancho=560); mirar(); igual("se hizo ventanita", en_ventanita(), True); igual("la página no se enteró", pagina("innerWidth + 'x' + innerHeight"), mide); suena("en ventanita", 15)
+    sh("am start -a android.settings.SETTINGS"); time.sleep(4); foto("vent_otra_app", ancho=560); toca_ventanita(); foto("vent_botones", ancho=560); time.sleep(4); mirar(); rebobina(); antes = va(); en_la_ventanita("Adelantar 10 segundos", 2); ahora = va(); print("+10:", antes, "→", ahora)
     if not isinstance(ahora, (int, float)) or ahora - antes < 9: falla("el +10 no adelantó")
-    toca_ventanita(); tocar("Pausar", 2.5); igual("la pausa", parado(), True); toca_ventanita(); foto("vent_en_pausa", ancho=560); tocar("Seguir", 2.5); igual("y seguir", parado(), False); suena("en ventanita con otra app", 30)
+    time.sleep(4); en_la_ventanita("Pausar"); igual("la pausa", parado(), True); foto("vent_en_pausa", ancho=560); time.sleep(4); en_la_ventanita("Seguir"); igual("y seguir", parado(), False); rebobina(); suena("en ventanita con otra app", 30)
     sh("input keyevent 223"); time.sleep(3); suena("ventanita con la pantalla apagada", 20); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(3)
     volver(); ver("vent_de_vuelta", "Ventanita"); igual("de vuelta mide lo mismo", pagina("innerWidth + 'x' + innerHeight"), mide); igual("ya no es ventanita", en_ventanita(), False); suena("de vuelta", 8)
     # Sola, al salir; y al cerrarla con su X se calla.
-    al_inicio(); foto("vent_al_salir", ancho=560); igual("sale sola", en_ventanita(), True); toca_ventanita(); cerro = any(tocar(x, 3, obligado=False) for x in ("Cerrar", "Close") if x in textos() or f"«{x}»" in textos()); print("con la X:", cerro, [t for t in textos()][:12])
-    if cerro: igual("al cerrarla se calla", parado(), True); igual("y se va", en_ventanita(), False)
+    rebobina(); al_inicio(6); foto("vent_al_salir", ancho=560); igual("sale sola", en_ventanita(), True); time.sleep(2); foto("vent_al_salir_luego", ancho=560); suena("sola", 8)
+    if API >= 31: en_la_ventanita("Cerrar", 4); igual("al cerrarla se calla", parado(), True); igual("y se va", en_ventanita(), False)
     # Abrir los ajustes del navegador no es irse.
     volver(); barra(); tocar_en_pagina("#toca", 3); tocar("Inicio", 1.5, obligado=False); print("en el inicio, el video:", parado()); cierres("ventanita 1")
     # Un video de otro sitio, puesto en la página.
-    abrir(C + "/marcado", 7); x, y = json.loads(pagina("(() => { const f = document.querySelector('iframe'); f.scrollIntoView({block:'center'}); const b = f.getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + 150]) })()", "/marcado")); time.sleep(1); sh(f"input tap {int(x * PUNTO)} {int(y * PUNTO) + ARRIBA}"); time.sleep(4); ver("vent_marco"); print("  el de adentro sale:", "Ventanita" in textos())
-    if "Ventanita" in textos(): tocar("Ventanita", 4); foto("vent_marco_chica", ancho=560); igual("la de otro sitio también", en_ventanita(), True); volver()
+    abrir(C + "/marcado", 7); x, y = json.loads(pagina("(() => { const f = document.querySelector('iframe'); f.scrollIntoView({block:'center'}); const b = f.getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + 150]) })()", "/marcado")); time.sleep(1); sh(f"input tap {int(x * PUNTO)} {int(y * PUNTO) + ARRIBA}"); time.sleep(6); ver("vent_marco"); mirar("/marcado"); print("  el de adentro sale:", "Ventanita" in textos())
+    if "Ventanita" in textos(): tocar("Ventanita", 7); foto("vent_marco_chica", ancho=560); igual("la de otro sitio también", en_ventanita(), True); volver()
     elif API >= 31: falla("el video de otro sitio no sacó el botón")
     # En pantalla completa.
-    abrir(C + "/vuelo?completa", 7); tocar_en_pagina("#toca", 3); print("pantalla completa:", pagina("document.querySelector('video').requestFullscreen().then(() => 'sí', e => e.name)", "?completa", True)); time.sleep(4); foto("vent_completa", ancho=560); al_inicio(); foto("vent_desde_completa", ancho=560); igual("desde pantalla completa", en_ventanita(), True); suena("desde pantalla completa", 10)
+    abrir(C + "/vuelo?completa", 7); tocar_en_pagina("#toca", 3); print("pantalla completa:", pagina("document.querySelector('video').requestFullscreen().then(() => 'sí', e => e.name)", "?completa", True)); time.sleep(4); tocar("Entendido", 1.5, obligado=False); foto("vent_completa", ancho=560); mirar("?completa"); al_inicio(7); foto("vent_desde_completa", ancho=560); mirar("?completa"); igual("desde pantalla completa", en_ventanita(), True); suena("desde pantalla completa", 10)
     volver(); foto("vent_completa_de_vuelta", ancho=560); atras(3); ver("vent_sale_de_completa", "Menú"); cierres("ventanita")
 
 
