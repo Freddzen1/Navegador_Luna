@@ -56,6 +56,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -371,6 +372,8 @@ private fun ConNegritas(texto: String, tam: Double, peso: Int, modifier: Modifie
                 i = r.range.last + 1
             }
             append(texto.substring(i))
+            // La letra de la app solo trae ¹²³: así todo el exponente sale del mismo tamaño.
+            for (r in Regex("[¹²³⁰-ⁿ₀-₎]+").findAll(toAnnotatedString().text)) addStyle(SpanStyle(fontFamily = FontFamily.SansSerif), r.range.first, r.range.last + 1)
         }
     }
     BasicText(listo, modifier, estilo(tam, c.texto, peso, 1.4))

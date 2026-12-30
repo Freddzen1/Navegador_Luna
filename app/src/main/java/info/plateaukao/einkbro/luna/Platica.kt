@@ -178,7 +178,8 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
             append("Si te pide un resumen o varios datos, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. ")
             append("Cada punto es una frase completa tuya y, al final, entre dobles corchetes, de cinco a diez palabras seguidas copiadas igualitas de la página. ")
             append("Así:\n1. Tu frase, con el dato escrito. [[palabras seguidas copiadas de la página]]\n")
-            append("Si te hace una pregunta suelta, contesta solo eso, en una o dos frases. Si el texto no trae el dato, dile que la página no lo dice.")
+            append("Si te hace una pregunta suelta, contesta solo eso, en una o dos frases. Si pide un dato de la página y el texto no lo trae, dile que la página no lo dice. ")
+            append("Si solo te saluda o te conversa, contéstale como en una charla, sin hablar de la página.")
         }
     }
 
