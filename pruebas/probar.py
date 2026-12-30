@@ -1358,8 +1358,9 @@ def system():
     tocar("Ajustes", 2); buscar_fila("System de Luna"); igual("en Ajustes, de entrada", debajo("System de Luna"), "Ahora usa el original"); foto("ajustes")
     tocar("System de Luna", 2.5); ver("original", "Esto va siempre, y no se cambia", CUIDA, "Lo que le pide a Luna", LISTA, "Cambiarlo a mi manera")
     tocar("Cambiarlo a mi manera", 2); ver("mio", "Escribe lo que quieras que haga", LISTA, "Copiar el original", "Probar"); igual("cuál usa", guardado("luna_system_es_mio"), "true")
-    tocar("Probar", 1); ver("sin_pagina", "Abre una página, y ahí lo probamos")
-    caja(); foto("mio_teclado"); borrar(); sh("input text 'Contesta%sen%sdos%sfrases.'"); time.sleep(1.5); foto("escrito"); print("  teclado:", teclado())
+    tocar("Probar", .1); t = textos(); foto("sin_pagina")
+    if "Abre una página, y ahí lo probamos" not in t: falla("sin página, no dice que abra una")
+    sh("settings put secure show_ime_with_hard_keyboard 1"); caja(); time.sleep(1); foto("mio_teclado"); print("  teclado:", teclado()); borrar(); sh("input text 'Contesta%sen%sdos%sfrases.'"); time.sleep(1.5); foto("escrito")
     igual("lo guardado", guardado(MIO), SUYO); atras(2); ver("sin_corchetes", SUYO, "Sin los [[ ]]")
     atras(2); igual("en Ajustes, con el suyo", debajo("System de Luna"), "Ahora usa el tuyo"); atras(2)
     abrir(sitio.CASA + "/cometa", 6); boton_de_luna(6); ver("panel", "Leyendo esta página", "Cambiar el system")
@@ -1376,18 +1377,28 @@ def system():
     if ns: a, b, c, d = map(int, re.findall(r"\d+", ns[0].get("bounds"))); sh(f"input tap {(a + c) // 2} {(b + d) // 2}"); time.sleep(1.5); igual("deshacer", guardado(MIO), SUYO + " Y saluda.")
     else: falla("no salió Deshacer")
     foto("deshecho")
-    caja(); borrar()
-    for _ in range(8): sh("input text '" + "abcdefghi%s" * 40 + "'", t=120)
-    time.sleep(2); igual("lo más largo que entra", len(guardado(MIO) or ""), 3000); atras(1.5); ver("tope", "Hasta ahí cabe")
-    caja(); borrar(); sh("input text 'Contesta%sen%sdos%sfrases.'"); time.sleep(1.5); atras(1.5)
+    if "«Cambiar el system»" not in textos(): atras(1.5) if teclado() else None
     tocar("Original", 1.5); atras(2); t = textos(); print("de vuelta en el panel:", t)
     if "«Cambiar el system»" in t or not any("en el celular" in x for x in t): falla("con el original, el panel sigue como con el suyo")
     campo(); sh("input text hola"); time.sleep(1); tocar("Enviar", 4); espera(); r = llego()
     if LISTA not in r or CUIDA not in r or SUYO in r: falla("no volvió al original")
-    sh(f"am force-stop {P}"); time.sleep(2); volver(8); abrir(sitio.CASA + "/cometa", 5); barra(); tocar("Menú", 2); sh("input swipe 540 1900 540 900 300"); time.sleep(1); tocar("Ajustes", 2.5); buscar_fila("System de Luna"); tocar("System de Luna", 2); tocar("El mío", 2); ver("sigue_ahi", SUYO)
-    tocar("Copiar el original", 6); pantalla_chica(720, 1280, 320); foto("chico"); caja(abajo=True); time.sleep(1); foto("chico_teclado"); sh("input text 'Listo.'"); time.sleep(1.5); foto("chico_escribe")
+    def otra_vez(cambio=""):
+        """Cierra la app, le toca algo por dentro si hace falta, y vuelve a la pantalla."""
+        sh("input keyevent HOME"); time.sleep(2); sh(f"am force-stop {P}"); time.sleep(1)
+        if cambio: print(sh(cambio))
+        volver(8)
+        if "«Ajustes»" not in textos(): tocar("Inicio", 2.5)
+        tocar("Ajustes", 2.5); buscar_fila("System de Luna"); tocar("System de Luna", 2)
+        if "Copiar el original" not in textos(): tocar("El mío", 2)
+    otra_vez(); ver("sigue_ahi", SUYO)
+    # Uno larguísimo: entra hasta el tope, y ahí avisa.
+    largo = ("abcdefghi " * 300)[:2990]
+    otra_vez(f"sed -i 's|name=.{MIO}.>[^<]*<|name=\"{MIO}\">{largo}<|' /data/data/{P}/shared_prefs/{P}_preferences.xml"); foto("largo"); caja(abajo=True); sh("input keyevent 123"); sh("input text 'doce%sletras%sy%salgo%smas'"); time.sleep(2)
+    igual("lo más largo que entra", len(guardado(MIO) or ""), 3000); foto("tope_escribe"); atras(1.5); ver("tope", "Hasta ahí cabe")
+    tocar("Copiar el original", 7); foto("copiado")
+    pantalla_chica(720, 1280, 320); otra_vez(); foto("chico"); caja(abajo=True); time.sleep(1); foto("chico_teclado"); sh("input text 'Listo.'"); time.sleep(1.5); foto("chico_escribe")
     print("al final quedó:", (guardado(MIO) or "")[-60:]); atras(2); sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(5); foto("acostado", ancho=640); cierres("acostado")
-    sh("settings put system user_rotation 0; wm size reset; wm density reset"); time.sleep(4)
+    sh("settings put system user_rotation 0; wm size reset; wm density reset; settings put secure show_ime_with_hard_keyboard 0"); time.sleep(4)
 
 
 def halley():
