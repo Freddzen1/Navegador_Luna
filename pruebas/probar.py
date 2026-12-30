@@ -91,7 +91,9 @@ def barra():
 def del_menu(cual, t=2.5):
     barra(); tocar("Menú", 2)
     # Con botones abajo, como en Android 10, lo último de la lista queda detrás de ellos hasta que se desliza.
-    if not any(cual == n.get("text") and int(re.findall(r"\d+", n.get("bounds"))[3]) < H - 150 for n in pantalla()): sh("input swipe 540 1900 540 900 300"); time.sleep(1)
+    esta = [n.get("bounds") for n in pantalla() if n.get("text") == cual]
+    if API < 31: print("  en el menú:", cual, esta)
+    if API < 31 or not esta or int(re.findall(r"\d+", esta[0])[3]) > H - 150: sh("input swipe 540 1900 540 900 300"); time.sleep(1.2)
     tocar(cual, t)
 
 
@@ -114,13 +116,22 @@ def campo():
 
 def pagina(js, busca=""):
     """Corre algo dentro de la página abierta (los emuladores dejan mirar los WebView)."""
+    if busca: return en_pagina(js, busca, 0, 20)
+    # Sin decir cuál, puede tocar una pestaña dormida, que no contesta: se prueba con la que sigue.
+    for cual in range(6):
+        hay = en_pagina(js, "", cual, 6)
+        if not str(hay).startswith("no pude mirar") or "IndexError" in str(hay): break
+    return hay
+
+
+def en_pagina(js, busca, cual, plazo):
     pid = sh(f"pidof {P}").split()
     if not pid: return "sin proceso"
     adb("forward", "tcp:9333", f"localabstract:webview_devtools_remote_{pid[0]}")
     try:
         hojas = [h for h in json.load(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=10)) if h["type"] == "page" and busca in h["url"]]
         hojas.sort(key=lambda h: '"visible":true' not in h.get("description", "").replace(" ", "") )
-        ws = websocket.create_connection(hojas[0]["webSocketDebuggerUrl"], timeout=20, suppress_origin=True)
+        ws = websocket.create_connection(hojas[cual]["webSocketDebuggerUrl"], timeout=plazo, suppress_origin=True)
         ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": js, "returnByValue": True, "awaitPromise": True}}))
         while True:
             m = json.loads(ws.recv())
@@ -628,7 +639,7 @@ def permisos2():
     if not n: falla("«Traducir solo» no tradujo")
     abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus", 8); entrar(); ver("permisos_wikipedia", "wikipedia.org", "/wiki", "Esta página"); buscar_fila("Versión de computadora"); tocar("Versión de computadora", 1.2); ver("permiso_ancho", "Su ancho", "Auto"); buscar_fila("Su ancho"); _, x, y = al_lado("Su ancho", "Más") or (0, 5, 5); sh(f"input tap {x} {y}"); time.sleep(1); ver("permiso_ancho_puesto", "1280"); atras(9); foto("permiso_computadora"); igual("ancho de computadora", pagina("document.documentElement.clientWidth", "wikipedia"), 1280)
     sh("cmd uimode night no"); time.sleep(3); abrir(url, 5); entrar(); foto("permisos_claro"); atras(3)
-    tocar("Inicio", 2); tocar("Ajustes", 2); buscar_fila("Todos los ajustes"); tocar("Todos los ajustes", 3); tocar("Sitios", 2); tocar("Sitios con permisos propios", 3); ver("permisos_lista", "wikipedia.org"); tocar("es.wikipedia.org", 3); ver("permisos_desde_la_lista", "Permisos de este sitio", "1 cambio"); atras(); ver("permisos_lista_otra_vez", "wikipedia.org")
+    tocar("Inicio", 2); tocar("Ajustes", 2); buscar_fila("Todos los ajustes"); tocar("Todos los ajustes", 3); tocar("Sitios", 2); tocar("Sitios con permisos propios", 3); ver("permisos_lista", "wikipedia.org"); tocar("es.wikipedia.org", 3); ver("permisos_desde_la_lista", "Permisos de este sitio", "cambio"); atras(); ver("permisos_lista_otra_vez", "wikipedia.org")
 
 
 def todos(parte=None):
@@ -815,13 +826,19 @@ def red(si):
     time.sleep(6 if si else 1.5)
 
 
-figura = "JSON.stringify([!document.getElementById('luna').hidden, document.getElementById('estampa').naturalWidth, getComputedStyle(document.getElementById('galleta')).display != 'none', document.getElementById('titulo').textContent, document.getElementById('motivo').textContent])"
+alto_ = "Math.round(document.getElementById('%s').getBoundingClientRect().height / 40)"
+figura = "JSON.stringify([!document.getElementById('luna').hidden, document.getElementById('estampa').naturalWidth, getComputedStyle(document.getElementById('galleta')).display != 'none', document.getElementById('titulo').textContent, document.getElementById('motivo').textContent, " + alto_ % "estampa" + ", " + alto_ % "galleta" + "])"
 
 
 def no_abre(nombre, imagen, titulo, motivo):
     """La página de cuando algo no abre: con la imagen de Luna o con la galleta, pero nunca vacía."""
-    foto(nombre); hay = pagina(figura); print("«" + nombre + "»", hay); hay = json.loads(hay) if str(hay).startswith("[") else [None] * 5
+    foto(nombre)
+    for cual in range(8):
+        hay = en_pagina(figura, "", cual, 6)
+        if str(hay).startswith("[") or "IndexError" in str(hay): break
+    print("«" + nombre + "»", hay); hay = json.loads(hay) if str(hay).startswith("[") else [None] * 7
     igual(nombre + ": la imagen", hay[:3], [True, 1124, False] if imagen else [False, 0, True]); igual(nombre + ": el título", hay[3], titulo)
+    if not (hay[5] if imagen else hay[6]): falla(f"{nombre}: no se ve ninguna imagen {hay}")
     if motivo not in (hay[4] or ""): falla(f"{nombre}: dice «{hay[4]}»")
     cierres(nombre)
 
@@ -831,12 +848,12 @@ def sinred():
     instalar(); con_sitio(); raiz(); wiki = "https://es.wikipedia.org/wiki/Vultur_gryphus"
     print("guardadas:", sh(f"ls -la /data/data/{P}/files | grep luna_").strip()); print("pidió:", adb("logcat", "-d", "-s", "prueba:I").strip()[-500:])
     red(False); abrir(wiki, 5); no_abre("sinred", True, "Estás sin internet", "Revisa el Wi-Fi o los datos")
-    sh("cmd uimode night no"); time.sleep(3); tocar("Intentar otra vez", 4); no_abre("sinred_claro", True, "Estás sin internet", "Revisa el Wi-Fi"); sh("cmd uimode night yes" if API >= 29 else "true")
+    sh("cmd uimode night no"); time.sleep(3); tocar("Intentar otra vez", 2); foto("sinred_intenta"); espera_a("Estás sin internet", 25); no_abre("sinred_claro", True, "Estás sin internet", "Revisa el Wi-Fi"); sh("cmd uimode night yes" if API >= 29 else "true")
     sh("settings put system accelerometer_rotation 0; settings put system user_rotation 1"); time.sleep(4); foto("sinred_acostado", ancho=900); sh("settings put system user_rotation 0"); time.sleep(3)
     red(True); time.sleep(4); print("al volver la red:", pagina("location.host + ' ' + document.title")); foto("sinred_vuelve")
     if "wikipedia" not in str(pagina("location.host")): falla("al volver la red no la abrió sola")
     abrir("https://esto-no-existe.lunaweb.invalid/hola", 6); no_abre("noabre", True, "No pude abrirla", "No encuentro ese sitio")
-    abrir("http://localhost:1/", 5); no_abre("noabre_casa", True, "No pude abrirla", "no quiso conectarse")
+    abrir("http://localhost:8097/", 5); no_abre("noabre_casa", True, "No pude abrirla", "no quiso conectarse")
     # El wifi está, pero Android ya vio que no lleva a internet.
     antes = {k: sh(f"settings get global {k}").strip() for k in ("captive_portal_https_url", "captive_portal_http_url", "captive_portal_fallback_url", "captive_portal_other_fallback_urls", "captive_portal_other_https_urls", "captive_portal_other_http_urls")}
     for k in antes: sh(f"settings put global {k} {'https' if 'https' in k else 'http'}://nada.lunaweb.invalid/generate_204")

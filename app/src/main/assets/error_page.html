@@ -14,8 +14,10 @@
     -webkit-tap-highlight-color: transparent;
   }
   #galleta { width: 132px; height: 132px; margin-bottom: 28px; }
-  #luna { position: relative; width: min(330px, 84vw, 70vh); aspect-ratio: 330 / 296; margin-bottom: 26px; }
-  #luna svg { position: absolute; left: 5.15%; top: 0; height: 100%; }
+  /* Sin min() ni aspect-ratio: los WebView de los celulares viejos no los conocen y la dejaban sin alto. */
+  #luna { position: relative; width: 330px; max-width: 84vw; margin-bottom: 26px; }
+  #luna::before { content: ""; display: block; padding-top: 89.7%; }
+  #luna svg { position: absolute; left: 5.15%; top: 0; width: 89.7%; height: 100%; }
   #luna img { position: absolute; left: .6%; top: 50%; width: 98.8%; transform: translateY(-49%); }
   [hidden] { display: none !important; }
   h1 { font-size: 26px; font-weight: 500; letter-spacing: -.4px; margin: 0 0 10px; }
@@ -27,6 +29,14 @@
   }
   button:active { opacity: .85; }
   button[disabled] { opacity: .6; }
+  @media (orientation: landscape) and (max-height: 560px) {
+    /* Con el celular acostado no caben una debajo de otra: la imagen va a la izquierda y el texto a la derecha. */
+    body { position: relative; align-items: flex-start; text-align: left; padding: 0 32px 84px 52vw; }
+    #luna, #galleta { position: absolute; right: 52vw; top: 50%; }
+    #luna { width: 250px; margin: -154px 0 0; }
+    #galleta { margin: -108px 0 0; }
+    button { margin-top: 20px; }
+  }
 </style>
 </head>
 <body>
