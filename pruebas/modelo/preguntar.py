@@ -1,5 +1,5 @@
 """Le pregunta a un modelo de verdad lo mismo que el navegador le pregunta a Luna, con varias instrucciones, y enseña lo que contesta sin tocarlo."""
-import json, sys, time, urllib.request
+import json, re, sys, time, urllib.request
 CUALES, VECES = sys.argv[1].split(","), int(sys.argv[2])
 # Lo que la app Luna pone delante de todo.
 HOY = "Hoy es miércoles 30 de diciembre de 2026. Lo que aprendiste en tu entrenamiento es anterior a esta fecha: para hechos recientes puede estar desactualizado."
@@ -21,8 +21,12 @@ Si te hace una pregunta suelta, contesta solo eso, en una o dos frases. Si el te
     "corta3": """Contesta en español, corto y claro, y empieza directo con el contenido. Si te pide un resumen o varios datos, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. Cada punto es una frase completa tuya y, al final, entre dobles corchetes, de cinco a diez palabras seguidas copiadas igualitas de la página. Así:
 1. Tu frase, con el dato escrito. [[palabras seguidas copiadas de la página]]
 Si te hace una pregunta suelta, contesta solo eso, en una o dos frases. Si el texto no trae el dato, dile que la página no lo dice.""",
+    "corta4": """Contesta en español, corto y claro, y empieza directo con el contenido. Si te pide un resumen o varios datos, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. Cada punto es una frase completa tuya y, al final, entre dobles corchetes, de cinco a diez palabras seguidas copiadas igualitas de la página. Así:
+1. Tu frase, con el dato escrito. [[palabras seguidas copiadas de la página]]
+Si te hace una pregunta suelta, contesta solo eso, en una o dos frases. Si pide un dato de la página y el texto no lo trae, dile que la página no lo dice. Si solo te saluda o te conversa, contéstale como en una charla, sin hablar de la página.""",
 }
-PREGUNTAS = ["dame un resumen (◕ᴗ◕)", "Resúmemela en cortito", "¿cuánto pesa?", "¿cuánto cuesta la entrada?", "¿se ve a simple vista?", "hola luna, ¿qué tal?"]
+PREGUNTAS = ["dame un resumen (◕ᴗ◕)", "Resúmemela en cortito", "¿cuánto pesa?", "¿cuánto cuesta la entrada?", "¿se ve a simple vista?", "hola luna, ¿qué tal?", "jajaja qué chévere, ¿a ti te gusta?"]
+if len(sys.argv) > 5: PREGUNTAS = [p for p in PREGUNTAS if re.search(sys.argv[5], p)]
 
 
 def pide(mensajes, semilla):
@@ -31,7 +35,7 @@ def pide(mensajes, semilla):
     return json.load(urllib.request.urlopen(r, timeout=900))["choices"][0]["message"]["content"]
 
 
-for archivo in sys.argv[3:]:
+for archivo in sys.argv[3:5]:
     titulo, _, texto = open(archivo).read().partition("\n")
     print("TEXTO", archivo, len(texto)); print(texto[:2600]); print("FIN TEXTO")
     for nombre in CUALES:
