@@ -582,6 +582,7 @@ def buscar_fila(titulo, vueltas=9):
         if not ns: time.sleep(1); continue
         m = [n for n in ns if n.get("text") == titulo]
         if m:
+            if API < 31: print("  fila:", titulo, [n.get("bounds") for n in m])
             _, b, _, d = map(int, re.findall(r"\d+", m[0].get("bounds")))
             if d - b > 20 and d < (2300 if API >= 31 else 2210) and b > 330: return True
         sh("input swipe 540 1650 540 1050 350"); time.sleep(.9)
