@@ -579,7 +579,7 @@ def buscar_fila(titulo, vueltas=9):
             _, b, _, d = map(int, re.findall(r"\d+", m[0].get("bounds")))
             if d - b > 20 and d < (2300 if API >= 31 else 2210) and b > 330: return True
         sh("input swipe 540 1650 540 1050 350" if i < vueltas - 1 else "input swipe 540 700 540 2300 200"); time.sleep(.9)
-    falla(f"no encontré la fila «{titulo}»"); return False
+    falla(f"no encontré la fila «{titulo}»"); print("  están:", textos()[:60]); return False
 
 
 def subir(n=4):
@@ -590,7 +590,10 @@ def subir(n=4):
 def regla(camino=""): return sh(f"sqlite3 /data/data/{P}/databases/einkbro_db \"select configuration from domain_configuration where domain='localhost{camino}'\"").strip()
 
 
-def entrar(): barra(); del_menu("Permisos de este sitio", 3)
+def entrar():
+    barra(); del_menu("Permisos de este sitio", 3)
+    if "Todo el sitio" in textos(): return
+    print("  no entró, otra vez:", textos()[:30]); foto("no_entro"); atras(); barra(); del_menu("Permisos de este sitio", 4)
 
 
 def permisos():
