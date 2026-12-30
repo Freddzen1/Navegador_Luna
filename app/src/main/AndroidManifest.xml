@@ -120,7 +120,8 @@
             android:name=".activity.SettingActivity"
             android:exported="false"
             android:label="@string/title_activity_setting"
-            android:theme="@style/AppTheme">
+            android:theme="@style/AppTheme"
+            android:windowSoftInputMode="adjustResize">
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="" />
@@ -269,7 +270,8 @@
         <activity
             android:name=".activity.SiteSettingsActivity"
             android:exported="false"
-            android:label="@string/site_settings" />
+            android:label="@string/site_settings"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".activity.SiteRuleListActivity"
             android:exported="false"
