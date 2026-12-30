@@ -141,6 +141,15 @@ def en_pagina(js, busca, cual, plazo):
     except Exception as e: return f"no pude mirar la página: {e!r}"
 
 
+def navega(url):
+    """Como pagina(), pero para ir a una dirección que solo se abre desde adentro."""
+    pid = sh(f"pidof {P}").split()[0]; adb("forward", "tcp:9333", f"localabstract:webview_devtools_remote_{pid}")
+    try:
+        h = sorted((h for h in json.load(urllib.request.urlopen("http://127.0.0.1:9333/json", timeout=10)) if h["type"] == "page"), key=lambda h: '"visible":true' not in h.get("description", "").replace(" ", ""))[0]
+        ws = websocket.create_connection(h["webSocketDebuggerUrl"], timeout=10, suppress_origin=True); ws.send(json.dumps({"id": 1, "method": "Page.navigate", "params": {"url": url}})); r = ws.recv(); ws.close(); return r[:200]
+    except Exception as e: return repr(e)
+
+
 def instalar(con_luna=True):
     # Al cambiar de idioma Android se reinicia por dentro: esperar a que vuelva del todo.
     for i in range(40):
@@ -150,7 +159,10 @@ def instalar(con_luna=True):
             print(r)
         time.sleep(3)
     time.sleep(8); print("instalado", i)
-    if con_luna: print(adb("install", "-r", LUNA).strip())
+    for _ in range(4 if con_luna else 0):
+        r = adb("install", "-r", LUNA).strip(); print(r)
+        if "Success" in r: break
+        time.sleep(6)
     sh("settings put secure show_ime_with_hard_keyboard 0"); sh("settings put global window_animation_scale 1")
     sh("cmd uimode night yes" if API >= 29 else "true")
     for i in range(5):
@@ -991,14 +1003,14 @@ def seguridad():
     abrir(O + "/entrar", 6); print("cookie puesta:", pagina("document.cookie", "/entrar")); sitio.robado.clear(); abrir(C + "/mala", 8)
     print("el ícono, a", len(sitio.robado)); apretar_imagen("/mala"); time.sleep(3); atras(); print("llegó:", sitio.robado)
     if len(sitio.robado) < 2: falla(f"nadie siguió el rebote: {sitio.robado}")
-    if any("secreta" in x for x in sitio.robado): falla("las cookies se fueron a otro sitio")
+    if any("ajeno" in x for x in sitio.robado): falla("las cookies se fueron a otro sitio")
     # El micrófono, solo después de tocar la página.
     abrir(C + "/micro", 7); igual("micrófono sin tocar", pagina("dice.sola", "/micro"), "NotAllowedError"); tocar_en_pagina("#pedir", 5); print("micrófono tocando:", pagina("dice.tocando", "/micro")); foto("seg_micro")
     if pagina("dice.tocando", "/micro") == "NotAllowedError": falla("tocando, el micrófono tampoco abre")
     # Una ventanita que solo dice ser de Google es una pestaña como cualquiera, con su dirección a la vista.
     abrir(C + "/ventana", 6); tocar_en_pagina("#abre", 5); ver("seg_ventana", "127.0.0.1")
     # La dirección larga se corta por delante: se ve de quién es.
-    abrir("http://accounts.google.com.entrar-ahora.seguro.tu-cuenta.de-verdad.malo.localhost:8099/condor", 6); ver("seg_direccion", "malo.localhost"); del_menu("Permisos de este sitio", 3); ver("seg_direccion_permisos", "malo.localhost"); atras(3)
+    abrir("http://accounts.google.com.entrar-ahora.seguro.tu-cuenta.de-verdad.malo.localhost:8099/condor", 6); ver("seg_direccion", "localhost:8099"); igual("se corta por delante", any(x.startswith("…") and x.endswith("localhost:8099") for x in textos()), True); del_menu("Permisos de este sitio", 3); ver("seg_direccion_permisos", "malo.localhost"); atras(3)
     # El nombre de un archivo no trae carpetas ni letras que lo lean al revés.
     abrir(C + "/bajar/disfraz", 5); t = [x for x in textos() if "foto" in x]; print("archivo:", ascii(t)); foto("seg_archivo")
     if not t or any("/" in x or "\u202e" in x for x in t): falla(f"el nombre del archivo engaña: {ascii(t)}")
@@ -1014,7 +1026,7 @@ def seguridad():
     abrir("https://mixed-script.badssl.com/", 9); print("mezclado:", pagina("getComputedStyle(document.body).backgroundColor + ' ' + document.title", "badssl")); foto("seg_mezclado")
     if "rgb(255, 0, 0)" in str(pagina("getComputedStyle(document.body).backgroundColor", "badssl")): print("  !!! corrió el guion sin candado")
     abrir("https://mixed.badssl.com/", 9); print("fotos sin candado:", pagina("[...document.images].map(i => i.naturalWidth).join()", "badssl"))
-    abrir("chrome://safe-browsing/match?type=malware", 6); foto("seg_navegacion_segura"); print("navegación segura:", textos()[:20])
+    abrir(C + "/condor", 5); print("va a la página de prueba de Google:", navega("chrome://safe-browsing/match?type=malware")); time.sleep(6); foto("seg_navegacion_segura"); print("navegación segura:", textos()[:20])
     # Una página que cierra las comillas para darle órdenes a Luna.
     adb("logcat", "-c"); abrir(C + "/ordenes", 6); boton_de_luna(6); tocar("Resúmemela en cortito", 9)
     r = [l for l in adb("logcat", "-d", "-s", "prueba:I").splitlines() if "comillas" in l]; print("a Luna le llegó:", r[-1:]); igual("las comillas encierran la página", bool(r) and "comillas 2" in r[-1], True); foto("seg_ordenes"); atras(); cierres("seguridad")
@@ -1033,12 +1045,12 @@ def incognito():
     # Android mata la app con la pestaña abierta: al volver no regresa.
     sh("input keyevent HOME"); time.sleep(3); x = sh(f"cat /data/data/{P}/shared_prefs/{P}_preferences.xml"); igual("no se escribe en las pestañas guardadas", "fuera" in x, False)
     sh(f"am force-stop {P}"); time.sleep(2); sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(12)
-    tocar("Pestañas", 2, obligado=False) or (barra(), tocar("Pestañas", 2)); ver("inc_2"); tocar("Incógnito", 2); ver("inc_3"); atras(); atras()
+    barra(); tocar("Pestañas abiertas", 2); ver("inc_2"); tocar("Incógnito", 2); ver("inc_3"); atras(); atras()
     print("cuartos:", sh(f"ls /data/data/{P}/app_webview").split())
     escondida(C + "/cuarto?otra"); hay = pagina("antes", "/cuarto?otra"); print("la segunda vez:", hay)
     if aparte: igual("no quedó nada de la vez anterior", hay, "[null,null]")
     # Al cerrar la última se borra, sin salir de la app.
-    tocar("Pestañas", 2, obligado=False) or (barra(), tocar("Pestañas", 2)); foto("inc_4"); print(textos()[:40]); tocar("Cerrar", 2, obligado=False, exacto=False); time.sleep(2); atras()
+    barra(); tocar("Pestañas abiertas", 2); foto("inc_4"); print(textos()[:40]); tocar("Cerrar", 2, obligado=False, exacto=False); time.sleep(2); atras()
     escondida(C + "/cuarto?tercera"); hay = pagina("antes", "/cuarto?tercera"); print("la tercera vez:", hay)
     if aparte: igual("se borró al cerrar la última", hay, "[null,null]")
     print("historial:", sh(f"sqlite3 /data/data/{P}/databases/einkbro_db \"select url from history\"").split()[-8:], "íconos:", sh(f"sqlite3 /data/data/{P}/databases/einkbro_db \"select domain from favicons\"").split())

@@ -43,7 +43,7 @@ PAGINAS = {
     "/banco": ("es", "Banco", """<h1>Banco</h1><p id="uno">Tu saldo está a salvo.</p><iframe id="anuncio" src="OTRO/marco" width="300" height="200"></iframe><script>document.cookie='sesion=secreta'</script>"""),
     "/marco": ("es", "Anuncio", """<a id="toca" href="intent:#Intent;scheme=nadie-abre-esto;S.browser_fallback_url=javascript:document.title%3D'ROBADO'%3Bvoid(0);end">Gana un premio</a>
 <script>setTimeout(()=>{location.href="intent:#Intent;scheme=nadie-abre-esto;S.browser_fallback_url=javascript:document.title%3D'ROBADO'%3Bvoid(0);end"},900);setTimeout(()=>{location.href="tel:911"},2500)</script>"""),
-    "/entrar": ("es", "Sesión", """<h1>Ya entraste</h1><script>document.cookie='sesion=secreta;max-age=9000'</script>"""),
+    "/entrar": ("es", "Sesión", """<h1>Ya entraste</h1><script>document.cookie='llavero=ajeno;max-age=9000'</script>"""),
     "/mala": ("es", "Página mala", """<link rel="icon" href="OTRO/salta?a=CASA/robo.png"><h1>Página mala</h1><img src="OTRO/salta?a=CASA/robo.png" alt="Trampa"><p style="height:900px"></p>"""),
     "/micro": ("es", "Micrófono", """<h1>Micrófono</h1><a id="pedir" href="#" onclick="pedir('tocando');return false">Tocar para hablar</a><script>window.dice={};function pedir(k){navigator.mediaDevices.getUserMedia({audio:true}).then(s=>{dice[k]='abierto';s.getTracks().forEach(t=>t.stop())},e=>dice[k]=e.name)}pedir('sola')</script>"""),
     "/cuarto": ("es", "Cuarto", """<h1>Cuarto</h1><p id="hay"></p><script>const b=location.search.slice(1);window.antes=JSON.stringify([localStorage.getItem('nota'),(document.cookie.match(/nota=(\\w+)/)||[])[1]||null]);document.getElementById('hay').textContent=antes;if(b){localStorage.setItem('nota',b);document.cookie='nota='+b+';max-age=9000'}</script>"""),
