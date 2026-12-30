@@ -1149,7 +1149,7 @@ def videohoy():
     instalar(False); con_sitio(); raiz(); f = f"/data/data/{P}/shared_prefs/{P}_preferences.xml"
     for con in (False, True):
         sh(f"am force-stop {P}"); sh(f"grep -v sp_media_continue {f} | sed 's#</map>#<boolean name=\"sp_media_continue\" value=\"{str(con).lower()}\" /></map>#' > /data/local/tmp/p.xml; cat /data/local/tmp/p.xml > {f}")
-        abrir(sitio.CASA + "/vuelo", 10); tocar_en_pagina("#v", 2); print("  play:", pagina("(async () => { const v = document.querySelector('video'); if (v.paused) await v.play(); return String(v.paused) })()", "/vuelo", True)); time.sleep(3)
+        abrir(sitio.CASA + "/vuelo", 10); x, y = json.loads(pagina("(() => { const b = document.querySelector('video').getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + b.height / 2]) })()", "/vuelo")); sh(f"input tap {int(x * PUNTO)} {int(y * PUNTO) + ARRIBA}"); time.sleep(3); print("  play:", pagina("(async () => { const v = document.querySelector('video'); try { if (v.paused) await v.play() } catch (e) { return e.name + ': ' + e.message } return String(v.paused) })()", "/vuelo", True)); time.sleep(3)
         sh("input keyevent HOME"); time.sleep(2); suena(f"hoy, seguir={con}, al salir", 25, None); sh("input keyevent 223"); time.sleep(2); suena(f"hoy, seguir={con}, pantalla apagada", 40, None); sh("input keyevent 224; wm dismiss-keyguard"); time.sleep(2)
 
 
