@@ -1191,7 +1191,7 @@ def ventanitayt():
     instalar(False); con_sitio(); abrir("https://m.youtube.com/watch?v=dQw4w9WgXcQ", 16); foto("yt_llega", ancho=560); t = " ".join(textos())
     if "robot" in t or "sorry" in str(pagina("location.href")): print("YouTube pide probar que no es un robot: hasta aquí"); return
     for _ in range(3):
-        c = json.loads(pagina("(() => { const v = document.querySelector('video'); if (!v) return '[0,0]'; const b = v.getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + b.height / 2]) })()")); print("video en:", c, "parado:", parado())
+        c = json.loads(pagina("(() => { const v = document.querySelector('.html5-video-player, #player, video'); if (!v) return '[0,0]'; const b = v.getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + b.height / 2]) })()")); print("video en:", c, "parado:", parado())
         if parado() is False: break
         if c[0]: sh(f"input tap {int(c[0] * PUNTO)} {int(c[1] * PUNTO) + ARRIBA}"); time.sleep(5)
     print("suena:", pagina(que_suena + ".muted"), sesion_()); ver("yt_suena", ancho=560)
