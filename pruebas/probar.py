@@ -1156,8 +1156,8 @@ def ventanita():
     if "Ventanita" in textos(): tocar("Ventanita", 7); foto("vent_marco_chica", ancho=560); igual("la de otro sitio también", en_ventanita(), True); volver()
     elif API >= 31: falla("el video de otro sitio no sacó el botón")
     # En pantalla completa.
-    abrir(C + "/vuelo?completa", 7); tocar_en_pagina("#toca", 3); print("pantalla completa:", pagina("document.querySelector('video').requestFullscreen().then(() => 'sí', e => e.name)", "?completa", True)); time.sleep(4); tocar("Entendido", 1.5, obligado=False); foto("vent_completa", ancho=560); mirar("?completa"); al_inicio(7); foto("vent_desde_completa", ancho=560); mirar("?completa"); igual("desde pantalla completa", en_ventanita(), True); suena("desde pantalla completa", 10)
-    volver(); foto("vent_completa_de_vuelta", ancho=560); atras(3); ver("vent_sale_de_completa", "Menú"); cierres("ventanita")
+    abrir(C + "/vuelo?completa", 7); tocar_en_pagina("#toca", 3); print("pantalla completa:", pagina("document.querySelector('video').requestFullscreen().then(() => 'sí', e => e.name)", "?completa", True)); time.sleep(4); tocar("Entendido", 1.5, obligado=False); ver("vent_completa", ancho=560); igual("nada encima del video", [t for t in textos() if t in ("«Menú»", "Ventanita")], []); mirar("?completa"); al_inicio(7); foto("vent_desde_completa", ancho=560); mirar("?completa"); igual("desde pantalla completa", en_ventanita(), True); suena("desde pantalla completa", 10)
+    volver(); foto("vent_completa_de_vuelta", ancho=560); igual("de vuelta, tampoco", [t for t in textos() if t in ("«Menú»", "Ventanita")], []); atras(3); ver("vent_sale_de_completa", "Menú"); cierres("ventanita")
 
 
 def fondo():
