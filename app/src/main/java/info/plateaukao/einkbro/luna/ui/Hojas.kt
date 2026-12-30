@@ -112,7 +112,7 @@ fun HojaDelMenu(d: DatosDelMenu, altoPantalla: Dp, abajo: Dp, alCerrar: () -> Un
                 val fondo by animateColorAsState(if (marcado) c.pri else c.tarjeta)
                 Box(
                     Modifier.weight(1f).height(56.dp)
-                        .then(if (puede) Modifier.toque(forma, fondo, alCompartirLargo.takeIf { orden == Orden.Compartir }) { alPedir(orden) } else Modifier.background(fondo, forma)),
+                        .then(if (puede) Modifier.toque(forma, fondo, alCompartirLargo.takeIf { orden == Orden.Compartir }, cambia = true) { alPedir(orden) } else Modifier.background(fondo, forma)),
                     Alignment.Center,
                 ) { Icono(icono, 24.dp, if (marcado) c.sobrePri else c.texto.copy(alpha = if (puede) 1f else .3f), dice = dice) }
             }

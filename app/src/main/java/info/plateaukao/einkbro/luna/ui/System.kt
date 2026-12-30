@@ -22,13 +22,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -59,6 +64,17 @@ fun PantallaDelSystem(d: DatosDelSystem, a: AccionesDelSystem, arriba: Dp, abajo
     val c = LocalColores.current
     val escribiendo = abajo > 120.dp
     val campo = rememberTextFieldState(d.mio)
+    val desliza = rememberScrollState()
+    var alto by remember { mutableIntStateOf(0) }
+    val letras = remember { arrayOf<() -> TextLayoutResult?>({ null }) }
+    // Al salir el teclado la caja se achica: que el renglón donde escribe siga a la vista.
+    LaunchedEffect(alto, escribiendo) {
+        val r = letras[0]()
+        if (escribiendo && r != null) {
+            val abajoDelCursor = r.getCursorRect(campo.selection.end.coerceAtMost(r.layoutInput.text.length)).bottom.toInt()
+            if (abajoDelCursor > desliza.value + alto) desliza.scrollTo(abajoDelCursor - alto)
+        }
+    }
     LaunchedEffect(Unit) { snapshotFlow { campo.text.toString() }.drop(1).collect(a::escribir) }
     val forma = RoundedCornerShape(28.dp)
     Column(Modifier.fillMaxSize().aparece().background(c.fondo).clickable(remember { MutableInteractionSource() }, null) {}.corre().padding(top = arriba)) {
@@ -88,10 +104,11 @@ fun PantallaDelSystem(d: DatosDelSystem, a: AccionesDelSystem, arriba: Dp, abajo
                     Texto(if (d.esMio) "Escribe lo que quieras que haga" else "Lo que le pide a Luna", 14.5, c.pri, peso = 600)
                     if (d.esMio) {
                         BasicTextField(
-                            campo, Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp).semantics { contentDescription = "Tu system" },
+                            campo, Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp).onSizeChanged { alto = it.height }.semantics { contentDescription = "Tu system" },
                             inputTransformation = InputTransformation { if (length > d.tope) replace(d.tope, length, "") },
                             textStyle = estilo(15.5, c.texto, alto = 1.45), cursorBrush = SolidColor(c.pri),
                             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
+                            scrollState = desliza, onTextLayout = { letras[0] = it },
                         )
                         val nota = when {
                             campo.text.length >= d.tope -> "Hasta ahí cabe. Lo demás es para el texto de la página."

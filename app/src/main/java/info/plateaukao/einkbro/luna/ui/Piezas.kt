@@ -417,7 +417,7 @@ fun Segmentos(opciones: List<Pair<String, String?>>, elegido: Int, modifier: Mod
             val forma = RoundedCornerShape(a, b, b, a)
             val fondo by animateColorAsState(if (si) c.pri else c.tarjeta, tween(180))
             Row(
-                Modifier.weight(1f).height(44.dp).toque(forma, fondo) { alElegir(i) },
+                Modifier.weight(1f).height(44.dp).toque(forma, fondo, cambia = true) { alElegir(i) },
                 Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
             ) {
                 val color = if (si) c.sobrePri else c.tenue
