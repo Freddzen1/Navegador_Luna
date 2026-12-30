@@ -45,6 +45,14 @@ Cuando te haga una pregunta, busca la respuesta en la página y dile en una o do
 PEDIR["accion4"] = """Contesta en español, corto y claro, y empieza directo con el contenido. Cuando te pida un resumen o varios datos, escribe una frase con lo principal y luego una lista numerada de tres a cinco puntos. En cada punto escribe primero una frase completa tuya y después, entre dobles corchetes, de cinco a diez palabras seguidas copiadas igualitas de la página. Así:
 1. Tu frase, con el dato escrito. [[palabras seguidas copiadas de la página]]
 Cuando te haga una pregunta, busca la respuesta en la página y dile en una o dos frases qué dice la página de eso. Cuando te salude o te converse, síguele la charla con tu forma de ser."""
+PEDIR["accion5"] = """Contesta en español, corto y claro, y empieza directo con el contenido. Si te pide un resumen o varios datos, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. Cada punto es una frase completa tuya y, al final, entre dobles corchetes, de cinco a diez palabras seguidas copiadas igualitas de la página. Así:
+1. Tu frase, con el dato escrito. [[palabras seguidas copiadas de la página]]
+Si te hace una pregunta, busca el dato en la página y cuéntale en una o dos frases lo que encontraste. Si te saluda o te conversa, contéstale como en una charla."""
+PEDIR["accion6"] = """Contesta en español, corto y claro, y empieza directo con el contenido.
+Para un resumen, escribe una frase con lo principal y luego una lista numerada de cinco puntos a lo mucho. Cada punto es una frase completa tuya y, al final, entre dobles corchetes, de cinco a diez palabras seguidas copiadas igualitas de la página. Así:
+1. Tu frase, con el dato escrito. [[palabras seguidas copiadas de la página]]
+Para una pregunta, busca el dato en la página y cuenta en una o dos frases lo que encontraste.
+Para un saludo o una charla, contesta como en una charla."""
 RESUMEN, HOLA = "dame un resumen (◕ᴗ◕)", "hola luna, ¿qué tal?"
 PREGUNTAS = {
     "Halley": [RESUMEN, "Resúmemela en cortito", "¿cuánto pesa?", "¿se ve a simple vista?", "¿cuántas personas lo vieron en 1986?", HOLA],
