@@ -30,6 +30,10 @@
   function largo(v) { return isFinite(v.duration) ? v.duration >= 5 : v.readyState > 0; }
   function area(v) { return (v.offsetWidth || 0) * (v.offsetHeight || 0); }
 
+  // Entre una canción y la que sigue, el reproductor queda vacío un momento: hasta pasado un rato no se da por acabado.
+  var HUECO = 30000, sonaba = false, seCallo = 0, mirarLuego = 0;
+  function enElHueco() { return sonaba || Date.now() - seCallo < HUECO; }
+
   function elegir() {
     var todos = conocidos.slice();
     [].forEach.call(document.querySelectorAll('video,audio'), function (v) { if (todos.indexOf(v) < 0) todos.push(v); });
@@ -38,9 +42,14 @@
       if (fuerte(v)) sonaron.add(v);
       return sonaron.has(v);
     });
+    if (sonaba && !suenan.length) seCallo = Date.now();
+    sonaba = suenan.length > 0;
     if (suenan.length) actual = suenan.sort(function (a, b) { return fuerte(b) - fuerte(a) || area(b) - area(a); })[0];
     // Sin nada que suene se queda el último, por si lo mandan a seguir; si la página lo quitó, ya no está.
-    else if (actual && (actual.readyState < 1 || !actual.isConnected && !sueltos.has(actual))) actual = null;
+    else if (actual && (actual.readyState < 1 || !actual.isConnected && !sueltos.has(actual))) {
+      if (!enElHueco()) actual = null;
+      else if (!mirarLuego) mirarLuego = setTimeout(function () { mirarLuego = 0; contar(); }, HUECO + 200);
+    }
     return actual;
   }
 
@@ -105,7 +114,7 @@
   HTMLMediaElement.prototype.play = function () { conocer(this); return tocar.apply(this, arguments); };
 
   // La página no se entera de que la escondieron mientras algo suena: si no, YouTube lo para.
-  function suenaAqui() { return !!(actual && sonaron.has(actual) && (actual.isConnected || sueltos.has(actual))); }
+  function suenaAqui() { return !!(actual && sonaron.has(actual) && (actual.isConnected || sueltos.has(actual) || enElHueco())); }
   ['visibilitychange', 'webkitvisibilitychange', 'blur'].forEach(function (que) {
     [window, document].forEach(function (donde) {
       donde.addEventListener(que, function (e) { if ((e.target === window || e.target === document) && suenaAqui()) e.stopImmediatePropagation(); }, true);
