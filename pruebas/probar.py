@@ -976,9 +976,9 @@ def movimiento():
 
 def codigo():
     """El teclado no tapa los botones, y la pantalla para pegar código sale con su nombre."""
+    instalar(False); con_sitio(); raiz()
     # Si no, el emulador se queda con el teclado de la computadora y no enseña el suyo.
-    sh("settings put secure show_ime_with_hard_keyboard 1")
-    instalar(False); con_sitio(); raiz(); abrir(sitio.CASA + "/medir")
+    sh("settings put secure show_ime_with_hard_keyboard 1"); abrir(sitio.CASA + "/medir")
     def donde(x): return [(n.get("text") or "«" + n.get("content-desc") + "»", n.get("bounds")) for n in pantalla() if x in (n.get("text"), n.get("content-desc"))]
     def a_la_vista(x):
         hay = donde(x); print(x, hay); alto = teclado()
