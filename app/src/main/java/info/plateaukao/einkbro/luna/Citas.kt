@@ -86,7 +86,7 @@ object Citas {
 
     /** Verdadero: es el dato y se queda. Falso: repite la frase y se quita. Nulo: falta ver qué sigue. */
     private fun seQueda(antes: String, cita: String, despues: String, completo: Boolean, enLista: Boolean): Boolean? {
-        if (cita.isEmpty() || cita.startsWith("http") || cita.lowercase().let { "palabras copiadas" in it && it.length < 40 }) return false
+        if (cita.isEmpty() || cita.startsWith("http") || cita.length < 60 && MOLDE.containsMatchIn(cita)) return false
         if (espera(antes)) return true
         val repite = repite(cita, antes)
         if (antes.isNotEmpty()) {
@@ -191,6 +191,8 @@ object Citas {
     private const val ABAJO = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₙ"
 
     private val PUNTO = Regex("""^\s*(\d{1,2})[.)]\s+(.*)$""")
+    /** Lo que dice el ejemplo de la instrucción: a veces lo repiten tal cual. */
+    private val MOLDE = Regex("palabras (?:seguidas )?copiadas", RegexOption.IGNORE_CASE)
     private val ENLACE_INVENTADO = Regex("""!?\[{1,3}([^\[\]\n]+)]{1,3} ?\((?:https?:|www\.|//?\w|#)[^()\s]*(?:\([^()\s]*\)?[^()\s]*)*\)?]{0,2}""")
     private val CITA = Regex("""\[\[(.+?)]]""")
 
