@@ -11,6 +11,8 @@ import android.view.ViewGroup
 import androidx.annotation.RequiresApi
 import android.webkit.RenderProcessGoneDetail
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.GeolocationPermissions
@@ -131,7 +133,9 @@ class EBWebChromeClient(
         val callback = chromeCallback
         if (callback == null || !ebWebView.isForeground || unasked != null) return false
         val watcher = WebView(view.context).also { unasked = it }
-        val close = { if (unasked === watcher) { unasked = null; watcher.post { watcher.destroy() } } }
+        // Not watcher.post: it is never attached to a window, so nothing posted on it would run.
+        val main = Handler(Looper.getMainLooper())
+        val close: () -> Unit = { if (unasked === watcher) { unasked = null; main.post { watcher.destroy() } } }
         watcher.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url.toString()
@@ -146,7 +150,7 @@ class EBWebChromeClient(
         (resultMsg.obj as WebViewTransport).webView = watcher
         resultMsg.sendToTarget()
         // The ones that open empty never say where they were going.
-        ebWebView.postDelayed(close, 8000)
+        main.postDelayed(close, 8000)
         return true
     }
 

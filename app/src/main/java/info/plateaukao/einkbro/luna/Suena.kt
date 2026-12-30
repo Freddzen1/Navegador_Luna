@@ -103,7 +103,7 @@ object Suena : KoinComponent {
     /** Los WebView viejos no saben lo de arriba: ahí se mira solo la página, no los cuadros que trae adentro. */
     private class Puente(private val v: EBWebView) {
         @JavascriptInterface
-        fun dice(t: String) { v.post { llega(v, t, true) { v.evaluateJavascript("window.__lunaSuena&&(function(o){__lunaSuena.mandar(o.que,o.dato)})($it)", null) } } }
+        fun dice(t: String) { reloj.post { llega(v, t, true) { v.evaluateJavascript("window.__lunaSuena&&(function(o){__lunaSuena.mandar(o.que,o.dato)})($it)", null) } } }
     }
 
     fun mirarPagina(v: EBWebView) { if (!deCadaCuadro) v.evaluateJavascript(guion, null) }

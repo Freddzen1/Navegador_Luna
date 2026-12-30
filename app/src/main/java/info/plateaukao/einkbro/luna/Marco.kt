@@ -5,8 +5,10 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.webkit.WebView
 import android.widget.FrameLayout
 import androidx.core.view.children
+import info.plateaukao.einkbro.view.EBWebView
 
 /**
  * Donde vive la página. En la ventanita la página sigue midiendo lo mismo, para que no se entere, y se
@@ -40,12 +42,17 @@ class Marco(context: Context) : FrameLayout(context) {
             super.onMeasure(aw, ah)
             ancho = measuredWidth; alto = measuredHeight
         }
-        if (antes != chica) { if (chica) { fondo = background; setBackgroundColor(Color.BLACK) } else background = fondo }
+        if (antes != chica) {
+            if (chica) { fondo = background; setBackgroundColor(Color.BLACK) } else background = fondo
+            // Que tenga pintada también la parte que no se ve: si está en pausa, no se vuelve a pintar sola.
+            for (v in children) (v as? WebView)?.takeIf { (it as? EBWebView)?.isWebViewDestroyed != true }?.settings?.offscreenPreRaster = chica
+        }
     }
 
     override fun onLayout(cambio: Boolean, l: Int, t: Int, r: Int, b: Int) {
         super.onLayout(cambio, l, t, if (chica) l + ancho else r, if (chica) t + alto else b)
         acercar(Suena.cajaDe(this))
+        if (chica && cambio) for (luego in longArrayOf(150, 600, 1500)) postDelayed({ for (v in children) v.invalidate() }, luego)
     }
 
     /** [caja]: el video dentro de la página, en partes de ella. */

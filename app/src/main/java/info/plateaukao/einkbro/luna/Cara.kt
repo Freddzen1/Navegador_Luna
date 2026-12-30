@@ -21,6 +21,7 @@ import android.graphics.Color as ColorAndroid
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -266,9 +267,16 @@ class Cara(private val activity: BrowserActivity, private val albumes: AlbumView
         val arriba = i.getInsets(WindowInsetsCompat.Type.statusBars()).top
         val teclado = if (activity.currentFocus is EBWebView) i.getInsets(WindowInsetsCompat.Type.ime()).bottom else 0
         val barra = if (conPie && !enInicio) i.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom + activity.resources.displayMetrics.density.times(88).toInt() else 0
-        val abajo = maxOf(i.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom, teclado, barra)
+        val abajo = maxOf(botones(i), teclado, barra)
         raiz.setBackgroundColor(colorDePagina)
         if (raiz.paddingTop != arriba || raiz.paddingBottom != abajo) raiz.setPadding(0, arriba, 0, abajo)
+    }
+
+    /** Lo que ocupan los tres botones de Android, si los hay. El 10, al volver de la ventanita, a veces dice que ya no están. */
+    private fun botones(i: WindowInsetsCompat): Int {
+        val alto = i.getInsets(WindowInsetsCompat.Type.tappableElement()).bottom
+        val conGestos = Build.VERSION.SDK_INT != Build.VERSION_CODES.Q || Settings.Secure.getInt(activity.contentResolver, "navigation_mode", 0) == 2
+        return if (alto > 0 || conGestos) alto else i.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
     }
 
     // ── La ventanita ─────────────────────────────────────────────────────
