@@ -11,6 +11,7 @@ import info.plateaukao.einkbro.unit.HelperUnit
 import info.plateaukao.einkbro.view.EBWebView
 import java.text.Normalizer
 import kotlin.coroutines.resume
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -31,6 +32,7 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
 
     private var paginaLeida = ""
     private var textoLeido = ""
+    private var largoLeido = 0
     /** El título y el sitio de lo que se leyó; vacío si no hay página. */
     private var cabecera = ""
 
@@ -171,7 +173,9 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
 
     private suspend fun leer(vista: EBWebView) {
         val url = vista.url.orEmpty()
-        if (url == paginaLeida && cabecera.isNotBlank()) return
+        // La página pudo seguir creciendo después de la primera pregunta: si cambió, se lee otra vez.
+        val largo = withTimeoutOrNull(2_000) { enPagina(vista, "document.body ? document.body.textContent.length : 0").toIntOrNull() } ?: largoLeido
+        if (url == paginaLeida && cabecera.isNotBlank() && abs(largo - largoLeido) <= largoLeido / 20) return
         var texto = withTimeoutOrNull(60_000) { runCatching { vista.getRawText() }.getOrDefault("") }.orEmpty()
         texto = HelperUnit.unescapeJava(texto)
         if (texto.contains("</")) texto = org.jsoup.Jsoup.parse(texto).wholeText()
@@ -179,6 +183,7 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
         val entero = runCatching { JSONTokener(enPagina(vista, todoElTexto())).nextValue() as? String }.getOrNull().orEmpty()
         if (entero.length > texto.length * 2) texto = entero
         paginaLeida = url
+        largoLeido = largo
         textoLeido = sinTrampas(texto).replace(Regex("[ \\t\\u00a0]+"), " ").replace(Regex("\\s*\\n\\s*"), "\n").trim()
         cabecera = "Título: ${sinTrampas(vista.title.orEmpty()).replace(Regex("\\s+"), " ").trim().take(160)}\nSitio: ${sitioDe(url)}\n"
     }
@@ -202,9 +207,15 @@ class Platica(private val puente: PuenteConLuna, private val scope: CoroutineSco
         texto.replace(Regex("\"{3,}"), "\"").replace(Regex("[\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff\\x{e0000}-\\x{e007f}]"), "")
 
     private fun paraLuna() = JSONArray().apply {
-        material().takeIf { it.isNotBlank() }?.let { put(JSONObject().put("role", "system").put("content", it)) }
+        val sistema = material()
+        if (sistema.isNotBlank()) put(JSONObject().put("role", "system").put("content", sistema))
+        // La charla también ocupa lugar. Si no cabe todo, se suelta lo más viejo que se dijo y no la página, que va al principio.
+        var queda = ((puente.contexto - 1400).coerceAtLeast(900) * 3 - sistema.length).coerceIn(0, LETRAS) + (puente.contexto * 3 / 4).coerceIn(1_000, 3_000)
         // La última es la respuesta que se está por escribir.
-        mensajes.drop(desde).dropLast(1).takeLast(9).dropWhile { it.deLuna }.forEach {
+        mensajes.drop(desde).dropLast(1).takeLast(9).asReversed().withIndex().takeWhile { (i, m) ->
+            queda -= m.texto.length.coerceAtMost(1_500)
+            i == 0 || queda >= 0
+        }.map { it.value }.asReversed().dropWhile { it.deLuna }.forEach {
             put(JSONObject().put("role", if (it.deLuna) "assistant" else "user").put("content", if (it.texto.length > 1_500) it.texto.take(1_500) + "…" else it.texto))
         }
     }
