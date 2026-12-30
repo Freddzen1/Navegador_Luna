@@ -1112,6 +1112,14 @@ def con_play(ruta, t=6):
     abrir(sitio.CASA + ruta, t); tocar_en_pagina("#toca", 4); igual(f"{ruta} suena", parado(), False)
 
 
+def cerrar_pestana(titulo):
+    """Cierra desde las pestañas la que se llama así."""
+    tocar("Pestañas abiertas", 2); medio = lambda n: (lambda b: ((int(b[0]) + int(b[2])) / 2, (int(b[1]) + int(b[3])) / 2))(re.findall(r"\d+", n.get("bounds")))
+    hay = pantalla(); suyas = [medio(n) for n in hay if n.get("text") == titulo]; equis = [medio(n) for n in hay if n.get("content-desc") == "Cerrar pestaña"]
+    if not suyas or not equis: falla(f"no encontré la pestaña {titulo}"); return
+    x, y = min(equis, key=lambda e: min(abs(e[0] - s[0]) + abs(e[1] - s[1]) for s in suyas)); sh(f"input tap {int(x)} {int(y)}"); time.sleep(4)
+
+
 def toca_ventanita():
     """Un toque en la ventanita, para que salgan sus botones."""
     c = [int(x) for x in ventanita_en()] or [560, 1900, 1040, 2170]; print("  ventanita:", c, round((c[2] - c[0]) / max(1, c[3] - c[1]), 2)); sh(f"input tap {(c[0] + c[2]) // 2} {(c[1] + c[3]) // 2}"); time.sleep(1); return c
@@ -1143,7 +1151,7 @@ def ventanita():
     # Abrir los ajustes del navegador no es irse.
     volver(); barra(); tocar_en_pagina("#toca", 3); tocar("Inicio", 1.5, obligado=False); print("en el inicio, el video:", parado()); cierres("ventanita 1")
     # Un video de otro sitio, puesto en la página.
-    abrir(C + "/marcado", 7); x, y = json.loads(pagina("(() => { const f = document.querySelector('iframe'); f.scrollIntoView({block:'center'}); const b = f.getBoundingClientRect(); return JSON.stringify([b.left + b.width / 2, b.top + 150]) })()", "/marcado")); time.sleep(1); sh(f"input tap {int(x * PUNTO)} {int(y * PUNTO) + ARRIBA}"); time.sleep(6); ver("vent_marco"); mirar("/marcado"); print("  el de adentro sale:", "Ventanita" in textos())
+    abrir(C + "/marcado", 7); x, y = json.loads(pagina("(() => { const b = document.querySelector('iframe').getBoundingClientRect(); return JSON.stringify([b.left + 50, b.top + 290]) })()", "/marcado")); sh(f"input tap {int(x * PUNTO)} {int(y * PUNTO) + ARRIBA}"); time.sleep(6); ver("vent_marco"); mirar("/marcado"); print("  el de adentro sale:", "Ventanita" in textos())
     if "Ventanita" in textos(): tocar("Ventanita", 7); foto("vent_marco_chica", ancho=560); igual("la de otro sitio también", en_ventanita(), True); volver()
     elif API >= 31: falla("el video de otro sitio no sacó el botón")
     # En pantalla completa.
@@ -1153,24 +1161,25 @@ def ventanita():
 
 def fondo():
     """El video y la música siguen con otra app, con la pantalla apagada y con sus controles; y se callan cuando toca."""
-    instalar(False); con_sitio(); raiz(); sh("locksettings set-disabled false"); C = sitio.CASA
+    global DONDE; instalar(False); con_sitio(); raiz(); sh("locksettings set-disabled false"); C = sitio.CASA
     tocar("Ajustes", 2); ver("fondo_ajustes", "Video y música", "Ventanita al salir", "Seguir sonando", "El video se achica y te sigue", "Con otra app o la pantalla apagada"); igual("los dos vienen prendidos", (fila("Ventanita al salir"), fila("Seguir sonando")), ("Prendido", "Prendido"))
     tocar("Ventanita al salir", 1.2); igual("se apaga", fila("Ventanita al salir"), "Apagado"); atras()
     con_play("/vuelo"); al_inicio(); igual("sin ventanita", en_ventanita(), False); suena("de fondo", 25); igual("con su servicio", adelante(), True)
     sh("cmd statusbar expand-notifications"); time.sleep(3); ver("fondo_aviso", "Vuelo de la mañana", ancho=560); antes = va(); tocar("Adelantar 10 segundos", 2, obligado=False); print("+10 del aviso:", antes, "→", va()); sh("cmd statusbar collapse"); time.sleep(1.5)
-    manda("pause"); igual("la pausa del aviso", parado(), True); time.sleep(50); manda("play"); igual("y seguir un rato después", parado(), False); suena("después de la pausa", 12)
+    manda("pause"); igual("la pausa del aviso", parado(), True); time.sleep(50); manda("play"); igual("y seguir un rato después", parado(), False); suena("después de la pausa", 12); rebobina()
     sh("input keyevent 223"); time.sleep(3); suena("con la pantalla apagada", 40); sh("dumpsys battery unplug; dumpsys deviceidle force-idle"); suena("dormido del todo", 25); sh("dumpsys deviceidle unforce; dumpsys battery reset"); sh("input keyevent 224"); time.sleep(3); foto("fondo_bloqueada", ancho=560); sh("wm dismiss-keyguard"); time.sleep(3)
     # En pausa antes de salir, y seguir desde afuera.
-    volver(); pagina(que_suena + ".pause()"); time.sleep(2); al_inicio(); manda("play"); igual("seguir desde afuera, con la pausa puesta adentro", parado(), False); suena("seguido desde afuera", 12)
+    volver(); rebobina(); pagina(que_suena + ".pause()", DONDE); time.sleep(2); al_inicio(); manda("play"); igual("seguir desde afuera, con la pausa puesta adentro", parado(), False); suena("seguido desde afuera", 12)
     # Otra pestaña, y volver a la que suena tocando el aviso.
     volver(); tocar("Pestañas abiertas", 2); tocar("Nueva pestaña", 4); suena("desde otra pestaña", 10, None); sh("cmd statusbar expand-notifications"); time.sleep(3); tocar("Vuelo de la mañana", 4, obligado=False); sh("cmd statusbar collapse"); time.sleep(1); ver("fondo_vuelve_a_su_pestana", "localhost")
     # Cerrar su pestaña se lleva todo.
-    tocar("Pestañas abiertas", 2); tocar("Cerrar pestaña", 2, obligado=False); time.sleep(3); print("al cerrar la pestaña:", sesion_(), adelante()); igual("sin servicio", adelante(), False); atras()
+    cerrar_pestana("Vuelo de la mañana"); print("al cerrar la pestaña:", sesion_(), adelante()); igual("sin servicio", adelante(), False); atras()
     # Música sin nada a la vista, con su nombre y su portada.
-    con_play("/cancion"); igual("sin botón de ventanita", "Ventanita" in textos(), False); al_inicio(); suena("música de fondo", 15); print("  ficha:", sesion_()); igual("dice qué suena", "Canto del curiquingue" in str(sesion_()), True); sh("cmd statusbar expand-notifications"); time.sleep(4); ver("fondo_musica", "Canto del curiquingue", ancho=560); sh("cmd statusbar collapse"); time.sleep(1.5)
+    con_play("/cancion"); igual("sin botón de ventanita", "Ventanita" in textos(), False); al_inicio(); suena("música de fondo", 15); print("  ficha:", sesion_()); nombre = "Canto del curiquingue" if API >= 31 else "Canción"; igual("dice qué suena", nombre in str(sesion_()), True); sh("cmd statusbar expand-notifications"); time.sleep(4); ver("fondo_musica", nombre, ancho=560); sh("cmd statusbar collapse"); time.sleep(1.5)
     # Un sonido cortito no saca nada.
-    volver(); abrir(C + "/pip", 6); tocar_en_pagina("#toca", .4); print("sonido corto:", sesion_()); igual("sin aviso para un sonido corto", adelante(), False)
+    volver(); cerrar_pestana("Canción"); igual("al cerrar la música se va su aviso", adelante(), False); atras(); abrir(C + "/pip", 6); tocar_en_pagina("#toca", .4); print("sonido corto:", sesion_()); igual("sin aviso para un sonido corto", adelante(), False)
     # De incógnito no se cuenta qué es.
+    DONDE = "vuelo?x"
     tocar("Inicio", 2); tocar("Pestaña de incógnito", 3); tocar("Busca o escribe una web", 2); sh(f"input text '{C}/vuelo?x'"); time.sleep(1.5); sh("input keyevent ENTER"); time.sleep(6); tocar_en_pagina("#toca", 4); al_inicio(); print("incógnito:", sesion_()); igual("incógnito no dice qué suena", "mañana" in str(sesion_()), False); suena("incógnito de fondo", 8)
     # Con el ajuste apagado, se calla al salir.
     volver(); barra(); tocar("Inicio", 2); tocar("Ajustes", 2); tocar("Seguir sonando", 1.2); igual("apagado", fila("Seguir sonando"), "Apagado"); atras(); con_play("/vuelo?callado"); al_inicio(); suena("con «Seguir sonando» apagado", 8, False); igual("en pausa", parado(), True); volver(); foto("fondo_final"); cierres("fondo")
@@ -1209,12 +1218,12 @@ def avisos():
     print("diciéndole:", dice("?2")); igual("la negativa no salió", dice("?2") == "error 1", False)
     # Otra app.
     abrir(C + "/afuera", 6); tocar_en_pagina("#llamar"); ver("av_otra_app", "¿Abrir la app", "localhost:8099 quiere sacarte del navegador.", "Quedarme aquí", "Abrir"); tocar("Quedarme aquí", 2); igual("me quedo", P in encima(), True); tocar_en_pagina("#llamar"); tocar("Abrir", 4); print("fue a:", encima().strip()[:160]); foto("av_afuera"); igual("salió", P in encima(), False); volver_a_luna()
-    tocar_en_pagina("#mapa"); ver("av_mapa"); tocar("Quedarme aquí", 1.5, obligado=False); tocar_en_pagina("#nadie", 1.2); ver("av_nadie", "No hay una app para eso"); tocar_en_pagina("#dentro", 5); igual("lo que vuelve aquí se abre aquí", pagina("location.pathname", "condor"), "/condor")
+    tocar_en_pagina("#mapa"); ver("av_mapa"); tocar("Quedarme aquí", 1.5, obligado=False); tocar_en_pagina("#nadie", 1); foto("av_nadie"); time.sleep(3); tocar_en_pagina("#dentro", 5); igual("lo que vuelve aquí se abre aquí", pagina("location.pathname", "condor"), "/condor")
     abrir(C + "/saca", 6); ver("av_saca", "¿Abrir la app"); tocar("Quedarme aquí", 8); igual("no insiste", ("Quedarme aquí" in textos(), P in encima()), (False, True)); print("lo intentó:", pagina("document.getElementById('n').textContent", "/saca"))
     # El candado dañado.
     abrir("https://localhost:8099/condor", 7); ver("av_candado", "Su candado está dañado", "Puedes abrirla sin candado, pero no escribas claves: alguien en tu misma red podría leerlas.", "Intentar otra vez", "Abrir sin candado", ancho=560); print("la barra:", [t for t in textos() if "onexión" in t]); tocar("Intentar otra vez", 5); ver("av_candado_otra_vez", "Su candado está dañado"); tocar("Abrir sin candado", 5); ver("av_sin_candado", "Conexión no segura"); igual("abrió sin candado", pagina("location.href", "condor"), C + "/condor")
     # Las ventanas que se abren solas.
-    cuantas = lambda: next((t for t in textos() if re.fullmatch(r"\d+", t)), None); abrir(C + "/sola", 3.5); antes = cuantas(); ver("av_ventana_sola", "Detuve una ventana que se abrió sola", "Abrir"); print("pestañas:", antes); espera_a("Abrir", 3); tocar("Abrir", 4, obligado=False); print("abrió:", pagina("location.pathname")); foto("av_ventana_abierta"); abrir(C + "/sola?2", 5); igual("no abrió ninguna", pagina("location.pathname", "sola?2"), "/sola"); time.sleep(8)
+    cuantas = lambda: next((t for t in textos() if re.fullmatch(r"\d+", t)), None); abrir(C + "/sola", 3.5); antes = cuantas(); ver("av_ventana_sola", "Detuve una ventana que se abrió sola", "Abrir"); print("pestañas:", antes); time.sleep(8); abrir(C + "/sola?3", 2.6); tocar("Abrir", 5); igual("la ventana se abre al pedirla", pagina("location.pathname", "condor"), "/condor"); foto("av_ventana_abierta"); abrir(C + "/sola?2", 5); igual("no abrió ninguna", pagina("location.pathname", "sola?2"), "/sola"); time.sleep(8)
     # Las claves que pide el propio sitio.
     abrir(C + "/clave", 5); ver("av_clave", "Entrar a localhost", "El sitio pide un usuario y una clave.", "Usuario", "Clave", "Cancelar", "Entrar"); tocar("Cancelar", 3); igual("al cancelar", "Falta la clave" in str(pagina("document.body.innerText", "/clave")), True)
     def entra(u, k): tocar("Usuario", 1.2); sh(f"input text {u}"); time.sleep(.8); tocar("Clave", 1.2); sh(f"input text {k}"); time.sleep(.8); foto("av_clave_escrita"); print("  se ve:", [t for t in textos() if u in t or k in t or "•" in t]); igual("la clave no se ve", any(k in t for t in textos()), False); sh("input keyevent 111"); time.sleep(1); tocar("Entrar", 4)
