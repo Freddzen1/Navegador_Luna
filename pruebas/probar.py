@@ -38,7 +38,9 @@ def foto(nombre, caja=(0, 0, 1, 1), ancho=420):
 
 def cierres(donde):
     c = adb("logcat", "-b", "crash", "-d")
-    if P in c:
+    # Al escribir un PDF, el WebView de Android 10 recibe un regaño del sistema (señal 35) que no cierra nada.
+    if P in c and "FATAL" not in c and set(re.findall(r"signal (\d+)", c)) == {"35"}: print(f"  regaño, no cierre, en {donde}")
+    elif P in c:
         fallas.append(f"se cerró en {donde}"); print(f"### CIERRE en {donde}\n" + c[:7000])
     adb("logcat", "-b", "crash", "-c")
     w = [l for l in adb("logcat", "-d", "-v", "brief", "prueba:V", "Logos:V", "Lens:V", "GoogleTranslator:V", "AndroidRuntime:E", "ActivityManager:E", "*:S").splitlines() if l and "beginning of" not in l]
@@ -966,6 +968,30 @@ def movimiento():
     sh(f"dumpsys gfxinfo {P} reset"); time.sleep(3); n = cuadros()[1]; print("cuadros en 3 segundos mientras piensa:", n)
     if n > 40: fallas.append(f"sin animaciones y aun así dibuja {n} cuadros")
     tocar("Cerrar", 1); tocar("Pestañas abiertas", 1); ver("quieto_pestanas", "Nueva pestaña", "Trochilidae", "Vultur gryphus", "Cuenca"); escala(1)
+
+
+def codigo():
+    """El teclado no tapa los botones, y la pantalla para pegar código sale con su nombre."""
+    instalar(False); con_sitio(); raiz(); abrir(sitio.CASA + "/medir")
+    def donde(x): return [(n.get("text") or "«" + n.get("content-desc") + "»", n.get("bounds")) for n in pantalla() if x in (n.get("text"), n.get("content-desc"))]
+    def a_la_vista(x):
+        hay = donde(x); print(x, hay); alto = teclado()
+        if not hay or int(re.findall(r"\d+", hay[0][1])[3]) > H - alto + 10: falla(f"«{x}» queda detrás del teclado: {hay}, el teclado mide {alto}")
+    entrar(); buscar_fila("Reserva al pasar de página"); tocar("Reserva al pasar de página", 2); tocar("Altura", 2); foto("codigo_valor"); a_la_vista("Listo"); tocar("Cancelar", 2)
+    for x in ("CSS propio", "JavaScript propio"):
+        buscar_fila(x); tocar(x, .4); foto("codigo_llegando"); time.sleep(2); print("el nombre:", donde(x)); foto("codigo_" + x.split()[0].lower())
+        sh("input tap 540 700"); time.sleep(2); sh("input text hola"); time.sleep(1); foto("codigo_teclado_" + x.split()[0].lower()); a_la_vista("Guardar"); tocar("Cancelar", 2)
+    cierres("codigo")
+
+
+def teclado():
+    """Lo que mide el teclado que está puesto, o 0."""
+    m = re.search(r"mInputShown=(\w+)", sh("dumpsys input_method")); print("  teclado:", m and m[1])
+    if not m or m[1] != "true": return 0
+    t = re.search(r"Window #\d+ Window\{[^}]*InputMethod\}.*?(?=Window #\d+ )", sh("dumpsys window windows"), re.S)
+    r = re.search(r"touchable region=SkRegion\(\((\d+),(\d+),(\d+),(\d+)\)\)", t[0]) if t else None
+    v = re.search(r"mGivenContentInsets=\[\d+,(\d+)\]", t[0]) if t else None
+    print("  mide:", r and r.groups(), v and v[1]); return H - int(r[2] if r else v[1]) if r or v else 0
 
 
 def pelicula(): recorrido(graba, 720, 1600, 280); escala(1)
