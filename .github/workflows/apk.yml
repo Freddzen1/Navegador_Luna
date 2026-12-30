@@ -3,7 +3,7 @@ name: APK
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'pruebas/**', '.github/workflows/prueba.yml']
+    paths-ignore: ['**.md', 'pruebas/**', '.github/workflows/prueba.yml', '.github/workflows/modelo.yml']
   workflow_dispatch:
     inputs:
       unidad: {description: 'Solo las pruebas de unidad, sin sacar APK', type: boolean, default: false}
