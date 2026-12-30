@@ -1313,7 +1313,7 @@ def citas():
         for i in range(14):
             t = textos(); vistos.append(t)
             if i in (2, 4, 6): foto(f"{nombre}_escribe{i}")
-            if "«Copiar»" in t: break
+            if "«Copiar»" in t and "«Parar»" not in t: break
             time.sleep(1)
         print("vueltas:", len(vistos), "| de camino:", [x for v in vistos[-6:-1] for x in v if len(x) > 25][-6:])
         for t in vistos:
