@@ -1540,6 +1540,17 @@ def basevieja():
     abrir("https://en.m.wikipedia.org/wiki/Hummingbird", 10); del_menu("Traducir", 14); foto("bv_traducida"); print("traducciones guardadas:", q("select count(*) from translation_cache")); cierres("al traducir")
 
 
+def sinservicios():
+    """Los servicios de Google se caen mientras la app abre: a la app no le tiene que pasar nada."""
+    print(adb("root").strip()); time.sleep(5); instalar(); sh("logcat -b events -c")
+    for i, espera in enumerate((2, 4, 6, 8, 10)):
+        sh(f"am force-stop {P}"); time.sleep(2); sh(f"am start -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(espera); mio = sh(f"pidof {P}").strip()
+        for _ in range(5): sh("for x in $(pidof com.google.android.gms.persistent com.google.android.gms); do kill -9 $x; done"); time.sleep(1.2)
+        sigue = sh(f"pidof {P}").strip(); print(f"a los {espera} s:", mio, "->", sigue)
+        if not mio or sigue != mio: falla(f"se cerró con los servicios de Google, a los {espera} s")
+    print(sh(f"logcat -d -b events -v brief | grep -E 'am_kill|am_proc_died' | grep {P}").strip()[:1500]); foto("sinservicios"); cierres("sin los servicios")
+
+
 def rastro():
     """Se cierra sola de dos maneras, y al volver a abrirla deja en Descargas por qué, sin nada de lo que se leía."""
     print(adb("root").strip()); time.sleep(5); instalar(); abrir("https://es.wikipedia.org/wiki/Vultur_gryphus", 12)
