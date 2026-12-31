@@ -80,7 +80,7 @@ jobs:
           if [ "${{ matrix.android }}" = nuevo ]; then
             IMG=$("$SDK" --list 2>/dev/null </dev/null | grep "system-images;android-3[5-9].*x86_64" | awk '{print $1}' | grep -E "android-[0-9.]+;google_apis(_ps16k)?;" | sort -V | tail -1)
           elif [ "${{ matrix.android }}" = a03s ]; then
-            IMG="system-images;android-34;google_apis;x86_64"
+            IMG="system-images;android-34;${{ matrix.imagen || 'google_apis' }};x86_64"
           else
             IMG="system-images;android-${{ matrix.android }};google_apis;x86_64"
           fi

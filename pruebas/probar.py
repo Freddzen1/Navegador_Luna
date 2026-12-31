@@ -1492,6 +1492,30 @@ def salidas():
     if API >= 30: print("SALIDAS\n" + "\n".join(l.strip()[:300] for l in sh(f"dumpsys activity exit-info {P}").splitlines() if re.search(r"timestamp|reason|description|importance|pss", l))[:4000])
 
 
+def alabrir():
+    """Los primeros segundos en un celular modesto: recién instalada, sin red, con la app de Luna y vuelta a abrir."""
+    def abre(paso, toca=True, seg=45):
+        sh("logcat -b events -c"); sh("logcat -c"); t0 = time.time(); pid0 = None
+        print("\n#", paso, sh(f"am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n {P}/info.plateaukao.einkbro.activity.BrowserActivity", t=90).strip().replace("\n", " | ")[-160:])
+        if toca: sh(f"input tap {W // 2} {H // 5}")
+        while time.time() - t0 < seg:
+            pid = sh(f"pidof {P}").strip(); pid0 = pid0 or pid
+            m = {k: int(v) // 1024 for k, v in re.findall(r"^\s+(Java Heap|Native Heap|Graphics|TOTAL PSS):?\s+(\d+)", sh(f"dumpsys meminfo {P}"), re.M)}; libre = re.findall(r"MemAvailable:\s+(\d+)", sh("cat /proc/meminfo"))
+            hilos = " ".join(l.split()[-1] + "=" + l.split()[0] for l in sh(f"top -H -b -n 1 -p {pid} -o %CPU,CMDLINE,THREAD 2>/dev/null | tail -n +6 | head -4").splitlines() if len(l.split()) > 1) if pid else ""
+            print(f"  {time.time() - t0:5.1f} s | pid {pid} | {m} | libre {int(libre[0]) // 1024 if libre else '?'} | {hilos}")
+            if pid != pid0: falla(f"{paso}: la app se cerró"); pid0 = pid
+            time.sleep(1.5)
+        foto("al_" + re.sub(r"\W", "_", paso)); como_va(paso); cierres(paso); print("  se ve:", textos()[:8])
+    sh("settings put secure show_ime_with_hard_keyboard 0"); print(sh("dumpsys webviewupdate | grep -iE 'current|valid'").strip()[:900])
+    for i in range(20):
+        if "Success" in adb("install", "-r", "-g", APK, t=200): break
+        time.sleep(4)
+    abre("recién instalada"); sh(f"am force-stop {P}"); time.sleep(2); abre("otra vez", seg=25)
+    print(adb("install", "-r", LUNA).strip()); sh(f"am force-stop {P}"); time.sleep(2); abre("con la app de Luna", seg=25)
+    sh(f"pm clear {P}"); sh("svc wifi disable; svc data disable"); time.sleep(4); abre("de cero y sin internet", seg=30)
+    salidas()
+
+
 def flojo():
     """Un celular modesto, como su A03s: lo de todos los días, mirando si se traba o se cierra."""
     print(sh("dumpsys webviewupdate | grep -i current").strip()); sh("logcat -b events -c"); instalar(); como_va("recién puesta"); foto("flojo_inicio")
