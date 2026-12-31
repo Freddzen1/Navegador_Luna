@@ -120,6 +120,11 @@ jobs:
           if [ "${{ matrix.android }}" = a03s ]; then
             sudo mkdir -p /sys/fs/cgroup/lento && echo "$((${{ matrix.fuerza || 100 }} * 1000)) 100000" | sudo tee /sys/fs/cgroup/lento/cpu.max
             for p in $(pgrep -f qemu-system); do echo "$p" | sudo tee /sys/fs/cgroup/lento/cgroup.procs; done
+            # Cuánto le deja usar Android a cada app: en los celulares modestos es la mitad.
+            if [ -n "${{ matrix.tope }}" ]; then
+              adb root; sleep 4; adb shell "setprop dalvik.vm.heapsize ${{ matrix.tope }}m; setprop dalvik.vm.heapgrowthlimit $((${{ matrix.tope || 256 }} / 2))m; setprop sys.boot_completed 0; stop; sleep 3; start"
+              for i in $(seq 1 60); do [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done; sleep 15
+            fi
             adb shell "cat /proc/meminfo | head -3; wm size; wm density; getprop dalvik.vm.heapgrowthlimit; getprop dalvik.vm.heapsize"
           fi
 
