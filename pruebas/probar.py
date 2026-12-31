@@ -1551,6 +1551,18 @@ def sinservicios():
     print(sh(f"logcat -d -b events -v brief | grep -E 'am_kill|am_proc_died' | grep {P}").strip()[:1500]); foto("sinservicios"); cierres("sin los servicios")
 
 
+def quienpide():
+    """Quién le habla a los servicios de Google cuando la app abre."""
+    print(adb("root").strip()); time.sleep(5); instalar()
+    for vuelta in range(2):
+        sh(f"am force-stop {P}"); time.sleep(2); sh("am trace-ipc start"); sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity", t=90)
+        for _ in range(8): time.sleep(2); print("  unida a:", sorted(set(re.findall(r"com\.google\S+", "\n".join(l for l in sh("dumpsys activity providers").splitlines() if P in l and "->" in l))))[:6], "|", sh(f"dumpsys activity providers com.google.android.gms/.fonts.provider.FontsProvider | grep -E '{P}|->' | head -5").strip()[:300])
+        sh("am trace-ipc stop --dump-file /data/local/tmp/ipc.txt", t=60); x = sh("cat /data/local/tmp/ipc.txt"); i = x.find(P); print("IPC", len(x), i); trozo = x[i:]
+        partes = re.split(r"\n(?=Count: )", trozo); print("pilas:", len(partes)); n = 0
+        for q in partes:
+            if re.search(r"(?i)font|acquire.*provider|getContentProvider", q) and n < 14: n += 1; print("----\n" + q[:1900])
+
+
 def rastro():
     """Se cierra sola de dos maneras, y al volver a abrirla deja en Descargas por qué, sin nada de lo que se leía."""
     print(adb("root").strip()); time.sleep(5); instalar(); abrir("https://es.wikipedia.org/wiki/Vultur_gryphus", 12)
