@@ -473,7 +473,7 @@ def actualizar():
     for k, v in antes.items():
         if k in ("version", "tablas", "ajustes", "otras bases"): continue
         if int(despues.get(k, 0)) < int(v): fallas.append(f"{k}: había {v} y quedan {despues.get(k)}")
-    if despues["version"] != antes["version"]: fallas.append(f"la base pasó de la versión {antes['version']} a {despues['version']}")
+    if int(despues["version"][0]) < int(antes["version"][0]): fallas.append(f"la base pasó de la versión {antes['version']} a {despues['version']}")
     ahora = preferencias(); print("ajustes que cambiaron:", {k: (v[:60], ahora.get(k, "")[:60]) for k, v in ajustados.items() if ahora.get(k) != v}); print("regla después:", regla())
     tocar("Pestañas abiertas", 3); ver("despues_pestanas", "Cometa", "Trochilidae"); atras(); tocar("Inicio", 3)
     ver("despues_inicio", "ebird", "Luna Web"); tocar("Para después", 3, obligado=False); ver("despues_guardado", "Vultur gryphus"); tocar("Favoritos", 2, obligado=False); ver("despues_favoritos", "Vultur gryphus"); atras()
@@ -1514,6 +1514,29 @@ def alabrir():
     print(adb("install", "-r", LUNA).strip()); sh(f"am force-stop {P}"); time.sleep(2); abre("con la app de Luna", seg=25)
     sh(f"pm clear {P}"); sh("svc wifi disable; svc data disable"); time.sleep(4); abre("de cero y sin internet", seg=30)
     salidas()
+
+
+def basevieja():
+    """Lo de su A03s: hubo dos APK con la base en la versión 15 y tablas distintas, y al poner los nuevos encima se cerraba al abrir."""
+    global APK
+    print(adb("root").strip()); time.sleep(5); carpeta = os.path.dirname(APK); nuevo, APK = APK, os.path.join(carpeta, "vieja.apk"); instalar(False)
+    ver_n = lambda: sh(f"dumpsys package {P} | grep versionName").strip(); d = f"/data/data/{P}/databases/einkbro_db"; q = lambda c: sh(f'sqlite3 {d} "{c}"').strip()
+    abre = lambda t: (print(sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity", t=90).strip().replace("\n", " | ")), time.sleep(t))
+    pestanas = lambda: len(json.loads(__import__("html").unescape(re.search('sp_saved_album_info">(.*?)</string', sh(f"cat /data/data/{P}/shared_prefs/{P}_preferences.xml"), re.S)[1])))
+    print("la de en medio:", ver_n()); abrir("https://es.m.wikipedia.org/wiki/Vultur_gryphus"); tocar("Menú", 2); tocar("Favorita", 1.5, obligado=False); atras(); del_menu("Guardar para después"); time.sleep(3); abrir("https://es.m.wikipedia.org/wiki/Trochilidae")
+    sh("input keyevent HOME"); time.sleep(4); sh(f"am force-stop {P}"); time.sleep(1)
+    print(q("""insert into domain_configuration values('localhost','{\\"domain\\":\\"localhost\\",\\"blackFontStyle\\":true}')""")); antes = base("antes"); antes["pestañas"] = pestanas(); huella = q("select identity_hash from room_master_table"); print("huella:", huella); p0 = preferencias()
+    if "translation_cache" in antes["tablas"] or antes["version"] != ["15"] or huella != "04e76da24a275283034f7847600d8b73": falla("esta no es la base de su A03s")
+    print("0.1.67 encima:", adb("install", "-r", os.path.join(carpeta, "media.apk"), t=180).strip(), ver_n()); adb("logcat", "-b", "crash", "-c"); abre(15); c = adb("logcat", "-b", "crash", "-d"); adb("logcat", "-b", "crash", "-c")
+    print("así se cerraba:", "Room cannot verify the data integrity" in c, "| sigue viva:", sh(f"pidof {P}").strip()); foto("bv_cerrada")
+    if "Room cannot verify" not in c: falla("con la 0.1.67 no se cerró: la prueba no repite lo de su A03s")
+    print("la nueva encima:", adb("install", "-r", nuevo, t=180).strip(), ver_n()); sh(f"am force-stop {P}"); abre(20); foto("bv_abierta"); cierres("al abrir la nueva")
+    despues = base("después"); despues["pestañas"] = pestanas(); print("huella:", q("select identity_hash from room_master_table")); p1 = preferencias(); print("ajustes que cambiaron:", {k: (v[:60], p1.get(k, "")[:60]) for k, v in p0.items() if p1.get(k) != v})
+    if "translation_cache" not in despues["tablas"]: falla("la base sigue sin la tabla del traductor")
+    for k, v in antes.items():
+        if k not in ("version", "tablas", "ajustes", "otras bases") and int(despues.get(k, 0)) < int(v): falla(f"{k}: había {v} y quedan {despues.get(k)}")
+    abre(3); sh(f"am force-stop {P}"); time.sleep(2); abre(12); cierres("al abrirla otra vez"); print("textos:", textos()[:10]); print(sh("cat '/sdcard/Download/Luna Web se cerró.txt' 2>&1").strip()[:1500])
+    abrir("https://en.m.wikipedia.org/wiki/Hummingbird", 10); del_menu("Traducir", 14); foto("bv_traducida"); print("traducciones guardadas:", q("select count(*) from translation_cache")); cierres("al traducir")
 
 
 def rastro():

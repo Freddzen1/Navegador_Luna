@@ -67,7 +67,12 @@ jobs:
           mv apk/*.apk apk/luna_web.apk
           # La versión que él ya usa, para poner la nueva encima.
           if [ "${{ matrix.parte }}" = actualizar ]; then
-            gh run download 52841735195 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
+            gh run download 52848331207 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
+          fi
+          # La de su A03s: una de en medio del 29 de diciembre, y encima la 0.1.67.
+          if [ "${{ matrix.parte }}" = basevieja ]; then
+            gh run download 52599967446 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
+            gh run download 52848331207 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/m && mv apk/m/*.apk apk/media.apk
           fi
           if [ "${{ matrix.parte }}" = llaves ]; then
             gh run download 52667242034 -R "$GITHUB_REPOSITORY" -n LunaWeb-x86_64 -D apk/v && mv apk/v/*.apk apk/vieja.apk
