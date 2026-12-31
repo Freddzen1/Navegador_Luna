@@ -5,27 +5,32 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Process
 import io.github.edsuns.adblockclient.AdBlockClient
+import io.github.edsuns.adblockclient.RegexFilterSet
 import io.github.edsuns.adfilter.DownloadState
 import io.github.edsuns.adfilter.Filter
-import io.github.edsuns.adfilter.util.Checksum
+import io.github.edsuns.adfilter.FilterViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.Charset
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
@@ -46,6 +51,12 @@ internal class FilterUpdater(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = HashMap<String, Job>()
+
+    // One list at a time and behind the UI. Three at once took close to 500 MB and
+    // froze a phone with little memory for as long as they lasted.
+    private val oneByOne = Executors.newSingleThreadExecutor { work ->
+        Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT + 4); work.run() }, "ad-lists")
+    }.asCoroutineDispatcher()
 
     /**
      * Ids of filters with a download or installation in progress.
@@ -77,19 +88,32 @@ internal class FilterUpdater(
 
     /**
      * Install a list that ships with the app, so blocking works before (or without)
-     * the first download. [date] is when that copy was fetched, which keeps the
+     * the first download. It comes already processed by the same engine (see
+     * herramientas/armar_lista.cpp), so all that is left is adding its regex rules
+     * and writing it down. [date] is when that copy was fetched, which keeps the
      * regular update due on time.
      */
     @Synchronized
-    fun installBundled(filter: Filter, date: Long, read: () -> ByteArray) {
+    fun installBundled(filter: Filter, date: Long, read: () -> FilterViewModel.Bundled) {
         val id = filter.id
         if (jobs[id]?.isActive == true) return
-        jobs[id] = scope.launch {
+        jobs[id] = scope.launch(oneByOne) {
             try {
-                install(id, read(), date)
+                val list = read()
+                val regex = RegexFilterSet.parse(list.regexRules)
+                binaryDataStore.saveData(id, RegexFilterSet.pack(list.processed, regex))
+                updateFilter(id) {
+                    it.copy(
+                        isEnabled = it.isEnabled || !it.hasDownloaded(),
+                        downloadState = DownloadState.SUCCESS,
+                        updateTime = date,
+                        filtersCount = list.count + regex.size,
+                    )
+                }
+                onInstalled(id)
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 Timber.w(e, "Failed to install bundled filter: $id")
             } finally {
                 finish(id)
@@ -125,17 +149,14 @@ internal class FilterUpdater(
             updateFilter(id) { it.copy(downloadState = DownloadState.FAILED) }
             return
         }
-        install(id, rawData, System.currentTimeMillis())
+        withContext(oneByOne) { install(id, rawData, System.currentTimeMillis()) }
     }
 
     private fun install(id: String, rawData: ByteArray, date: Long) {
         updateFilter(id) { it.copy(downloadState = DownloadState.INSTALLING) }
-        val rawDataName = "_$id"
         try {
-            binaryDataStore.saveData(rawDataName, rawData)
-            val dataStr = String(rawData)
-            val name = extractTitle(dataStr) ?: ""
-            val checksum = Checksum(dataStr).checksumCalc
+            // The title is at the very top; the whole list as text would take twice its size.
+            val name = extractTitle(String(rawData, 0, minOf(rawData.size, 4096))) ?: ""
             val filtersCount = persistFilterData(id, rawData)
             updateFilter(id) {
                 it.copy(
@@ -146,20 +167,15 @@ internal class FilterUpdater(
                     downloadState = DownloadState.SUCCESS,
                     updateTime = date,
                     filtersCount = filtersCount,
-                    checksum = checksum,
                 )
             }
             onInstalled(id)
         } catch (e: CancellationException) {
             throw e
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Also when memory runs out: a list that did not fit is no reason to close the app.
             Timber.w(e, "Failed to install filter: $id")
             updateFilter(id) { it.copy(downloadState = DownloadState.FAILED) }
-        } finally {
-            try {
-                binaryDataStore.clearData(rawDataName)
-            } catch (_: Exception) {
-            }
         }
     }
 

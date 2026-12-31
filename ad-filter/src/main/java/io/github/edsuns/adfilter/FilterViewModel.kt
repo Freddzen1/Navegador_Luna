@@ -70,13 +70,23 @@ interface FilterViewModel {
      */
     fun download(id: String)
 
+    /** A list that ships with the app, already processed by the engine when it was built. */
+    class Bundled(
+        /** What the engine loads. */
+        val processed: ByteArray,
+        /** How many rules it holds. */
+        val count: Int,
+        /** Its regex rules, one per line: those are matched in Kotlin. */
+        val regexRules: String,
+    )
+
     /**
      * Install a list that ships with the app.
      * @param id [Filter.id]
      * @param date when that copy of the list was fetched
-     * @param read reads its raw text; called off the main thread
+     * @param read reads it; called off the main thread
      */
-    fun installBundled(id: String, date: Long, read: () -> ByteArray)
+    fun installBundled(id: String, date: Long, read: () -> Bundled)
 
     /**
      * Cancel download task.

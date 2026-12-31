@@ -52,7 +52,8 @@ class AdBlockClient(override val id: String) : Client {
      */
     fun loadBasicData(data: ByteArray, preserveRules: Boolean = false) {
         rawDataPointer = loadBasicData(nativeClientPointer, data, preserveRules)
-        regexFilters = RegexFilterSet.parse(String(data, Charsets.UTF_8))
+        // Line by line: the whole list as one text would take twice its size.
+        regexFilters = data.inputStream().bufferedReader().useLines { RegexFilterSet.parse(it) }
     }
 
     override var isGenericElementHidingEnabled: Boolean

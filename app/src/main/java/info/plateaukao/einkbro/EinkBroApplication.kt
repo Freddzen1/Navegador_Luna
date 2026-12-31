@@ -13,6 +13,7 @@ import info.plateaukao.einkbro.browser.Javascript
 import info.plateaukao.einkbro.database.BookmarkManager
 import info.plateaukao.einkbro.database.RecordRepository
 import info.plateaukao.einkbro.luna.ListasDeAnuncios
+import info.plateaukao.einkbro.luna.Rastro
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.search.suggestion.SearchSuggestionViewModel
 import info.plateaukao.einkbro.data.remote.InstapaperRepository
@@ -27,6 +28,7 @@ import io.github.edsuns.adfilter.AdFilter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import info.plateaukao.einkbro.viewmodel.ActionModeMenuViewModel
 import info.plateaukao.einkbro.viewmodel.ExternalSearchViewModel
@@ -87,6 +89,7 @@ class EinkBroApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Rastro.empezar(this)
 
         startKoin {
             androidContext(this@EinkBroApplication)
@@ -125,7 +128,10 @@ class EinkBroApplication : Application() {
         // and shouldIntercept blocks nothing.
         appScope.launch(Dispatchers.IO) {
             filter.setEnabled(config.browser.adBlock)
-            ListasDeAnuncios(this@EinkBroApplication, sp, filter.viewModel).preparar()
+            val viejas = ListasDeAnuncios(this@EinkBroApplication, sp, filter.viewModel).preparar()
+            // Ponerlas al día es trabajo pesado: que espere a que ya estés navegando.
+            if (viejas.isNotEmpty()) delay(60_000)
+            viejas.forEach(filter.viewModel::download)
         }
     }
 

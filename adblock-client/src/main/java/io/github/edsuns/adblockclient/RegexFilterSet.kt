@@ -86,10 +86,12 @@ class RegexFilterSet private constructor(
         val EMPTY = RegexFilterSet(emptyList(), emptyList())
 
         /** Collects the regex rules out of a raw filter list. */
-        fun parse(rawList: CharSequence): RegexFilterSet {
+        fun parse(rawList: CharSequence): RegexFilterSet = parse(rawList.lineSequence())
+
+        fun parse(lines: Sequence<String>): RegexFilterSet {
             val block = ArrayList<RegexRule>()
             val exception = ArrayList<RegexRule>()
-            for (line in rawList.lineSequence()) {
+            for (line in lines) {
                 val rule = RegexRule.parse(line.trim()) ?: continue
                 if (rule.isException) exception.add(rule) else block.add(rule)
             }

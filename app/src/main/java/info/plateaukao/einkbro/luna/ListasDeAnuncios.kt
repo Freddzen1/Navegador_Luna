@@ -7,7 +7,7 @@ import androidx.core.content.edit
 import io.github.edsuns.adfilter.FilterViewModel
 
 /**
- * Las listas del bloqueador de anuncios. Vienen dentro del APK, así que bloquea
+ * Las listas del bloqueador de anuncios. Vienen dentro del APK y ya armadas, así que bloquea
  * desde la primera vez que se abre; después se ponen al día solas.
  */
 class ListasDeAnuncios(
@@ -19,7 +19,9 @@ class ListasDeAnuncios(
         val url = "https://filters.adtidy.org/extension/chromium/filters/$numero.txt"
     }
 
-    fun preparar() {
+    /** Devuelve las que ya toca poner al día. */
+    fun preparar(): List<String> {
+        val viejas = ArrayList<String>()
         // Se apunta cuáles ya se pusieron: una lista que se borra a mano no vuelve.
         val puestas = sp.getStringSet(K_PUESTAS, emptySet()).orEmpty().toMutableSet()
         for (lista in LISTAS) {
@@ -28,21 +30,26 @@ class ListasDeAnuncios(
                 actual == null && lista.url in puestas -> continue
                 actual == null -> instalar(filtros.addFilter(lista.nombre, lista.url).id, lista)
                 !actual.hasDownloaded() -> instalar(actual.id, lista)
-                tocaActualizar(actual.updateTime) -> filtros.download(actual.id)
+                tocaActualizar(actual.updateTime) -> viejas += actual.id
             }
             puestas += lista.url
         }
         sp.edit { putStringSet(K_PUESTAS, puestas) }
+        return viejas
     }
 
+    private fun leer(cual: String) = context.assets.open("$CARPETA/$cual").bufferedReader().use { it.readText().trim() }
+
     private fun instalar(id: String, lista: Lista) {
-        val archivo = "$CARPETA/${lista.numero}.txt"
-        val fecha = runCatching {
-            context.assets.open("$CARPETA/fecha.txt").bufferedReader().use { it.readText().trim().toLong() }
-        }.getOrNull()
+        val fecha = runCatching { leer("fecha.txt").toLong() }.getOrNull()
         // Sin la copia de adentro (una compilación hecha a mano), se baja.
         if (fecha == null) filtros.download(id)
-        else filtros.installBundled(id, fecha) { context.assets.open(archivo).use { it.readBytes() } }
+        else filtros.installBundled(id, fecha) {
+            FilterViewModel.Bundled(
+                context.assets.open("$CARPETA/${lista.numero}.dat").use { it.readBytes() },
+                leer("${lista.numero}.cuantas").toInt(), leer("${lista.numero}.regex"),
+            )
+        }
     }
 
     /** Cada semana con Wi-Fi; con datos móviles, solo si ya pasó un mes. */

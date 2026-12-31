@@ -29,7 +29,8 @@ internal class FilterDataLoader(
                 } else {
                     detector.addClient(client)
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Also when memory runs out: going without this list beats closing the app.
                 Timber.w(e, "Failed to load filter data: $id")
             }
         } else {

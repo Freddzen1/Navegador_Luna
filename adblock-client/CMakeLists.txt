@@ -26,6 +26,10 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=hidden -fvisibility-inlines
 # drop the unwinder and exception tables too (~20 KB per ABI).
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-exceptions -fno-rtti -fno-unwind-tables -fno-asynchronous-unwind-tables")
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -fvisibility=hidden -ffunction-sections -fdata-sections")
+# The lists that ship with the app are processed on the build machine (see
+# herramientas/armar_lista.cpp) and hashed over chars, which are signed on x86 and
+# unsigned on ARM. The same sign everywhere makes the same bytes mean the same.
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -funsigned-char")
 # Packed relative relocations (valid from API 23; the NDK only auto-enables
 # them at API 30+): .rela.dyn was 33 KB of the arm64 .so, packing cuts it to
 # a few KB per ABI.

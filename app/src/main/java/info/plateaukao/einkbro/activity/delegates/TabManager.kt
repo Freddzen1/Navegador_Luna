@@ -19,6 +19,7 @@ import info.plateaukao.einkbro.browser.AlbumController
 import info.plateaukao.einkbro.browser.BrowserContainer
 import info.plateaukao.einkbro.browser.LazyAlbumController
 import info.plateaukao.einkbro.database.BookmarkManager
+import info.plateaukao.einkbro.luna.Rastro
 import info.plateaukao.einkbro.preference.AlbumInfo
 import info.plateaukao.einkbro.preference.ConfigManager
 import info.plateaukao.einkbro.unit.BrowserUnit
@@ -141,7 +142,8 @@ class TabManager(
         newWebView: EBWebView,
     ) {
         preloadedWebView = null
-        if (enablePreloadWebView) {
+        // Tener una página de repuesto abre más rápido la siguiente, pero en un celular modesto pesa más de lo que ayuda.
+        if (enablePreloadWebView && !Rastro.deAPoco) {
             newWebView.postDelayed({
                 if (preloadedWebView == null) {
                     preloadedWebView = createWebView(false)
