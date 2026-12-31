@@ -1516,6 +1516,22 @@ def alabrir():
     salidas()
 
 
+def rastro():
+    """Se cierra sola de dos maneras, y al volver a abrirla deja en Descargas por qué, sin nada de lo que se leía."""
+    print(adb("root").strip()); time.sleep(5); instalar(); abrir("https://es.wikipedia.org/wiki/Vultur_gryphus", 12)
+    leer = lambda: sh("cat '/sdcard/Download/Luna Web se cerró.txt' 2>&1").strip()
+    abre = lambda t=10: (sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"), time.sleep(t))
+    if "Luna Web 0" in leer(): falla("dejó un rastro sin haberse cerrado")
+    sh(f"am crash {P}"); time.sleep(4); print("sin abrir:", leer()[:200]); abre(); r = leer(); print("--- código\n" + r[:2500])
+    if "Fallo del código" not in r or "at android" not in r: falla("no dejó el rastro de un fallo del código")
+    print("vuelve con:", textos()[:6]); sh(f"kill -SEGV $(pidof {P})"); time.sleep(8); abre(); r = leer(); print("--- motor\n" + r[:3500])
+    if "SIGSEGV" not in r or ".so" not in r: falla("no dejó el rastro de un fallo del motor")
+    if re.search(r"https?://|gryphus|wikipedia", r): falla("el rastro cuenta lo que se leía")
+    if len(sh("ls /sdcard/Download | grep -c 'se cerr'").strip()) and sh("ls /sdcard/Download | grep -c 'se cerr'").strip() != "1": falla("dejó más de un archivo")
+    sh(f"am force-stop {P}"); time.sleep(2); abre(8); foto("rastro")
+    if leer() != r: falla("cerrarla a propósito cambió el rastro")
+
+
 def flojo():
     """Un celular modesto, como su A03s: lo de todos los días, mirando si se traba o se cierra."""
     print(sh("dumpsys webviewupdate | grep -i current").strip()); sh("logcat -b events -c"); instalar(); como_va("recién puesta"); foto("flojo_inicio")
