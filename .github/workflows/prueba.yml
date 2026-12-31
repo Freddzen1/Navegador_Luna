@@ -79,6 +79,8 @@ jobs:
           SDK=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager | head -1)
           if [ "${{ matrix.android }}" = nuevo ]; then
             IMG=$("$SDK" --list 2>/dev/null </dev/null | grep "system-images;android-3[5-9].*x86_64" | awk '{print $1}' | grep -E "android-[0-9.]+;google_apis(_ps16k)?;" | sort -V | tail -1)
+          elif [ "${{ matrix.android }}" = a03s ]; then
+            IMG="system-images;android-34;google_apis;x86_64"
           else
             IMG="system-images;android-${{ matrix.android }};google_apis;x86_64"
           fi
@@ -99,7 +101,13 @@ jobs:
           echo no | avdmanager create avd -n p -k "$IMG" -d pixel_6 --force
           sed -i -E '/^(hw.lcd.(width|height|density)|skin.(name|path|dynamic))/d' "$ANDROID_AVD_HOME/p.avd/config.ini"
           printf 'hw.lcd.width=1080\nhw.lcd.height=2400\nhw.lcd.density=420\nskin.name=1080x2400\nskin.path=1080x2400\nskin.dynamic=yes\n' >> "$ANDROID_AVD_HOME/p.avd/config.ini"
-          nohup emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 \
+          memoria=4096; nucleos=4
+          # Uno modesto, como el A03s: pantalla de 720x1600, poca memoria y, después de prender, poco procesador.
+          if [ "${{ matrix.android }}" = a03s ]; then
+            memoria=${{ matrix.memoria || 2048 }}; nucleos=2
+            sed -i -e 's/1080x2400/720x1600/' -e 's/lcd.width=1080/lcd.width=720/' -e 's/lcd.height=2400/lcd.height=1600/' -e 's/density=420/density=300/' "$ANDROID_AVD_HOME/p.avd/config.ini"
+          fi
+          nohup emulator -avd p -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory $memoria -cores $nucleos \
             -change-locale es-EC -timezone America/Guayaquil > /tmp/emulador.log 2>&1 &
           for i in $(seq 1 90); do
             [ "$(timeout 5 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break
@@ -109,6 +117,11 @@ jobs:
           tail -20 /tmp/emulador.log; adb devices
           [ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]
           sleep 10
+          if [ "${{ matrix.android }}" = a03s ]; then
+            sudo mkdir -p /sys/fs/cgroup/lento && echo "$((${{ matrix.fuerza || 100 }} * 1000)) 100000" | sudo tee /sys/fs/cgroup/lento/cpu.max
+            for p in $(pgrep -f qemu-system); do echo "$p" | sudo tee /sys/fs/cgroup/lento/cgroup.procs; done
+            adb shell "cat /proc/meminfo | head -3; wm size; wm density; getprop dalvik.vm.heapgrowthlimit; getprop dalvik.vm.heapsize"
+          fi
 
       - name: Probar
         timeout-minutes: 28

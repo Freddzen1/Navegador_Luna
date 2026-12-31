@@ -24,8 +24,8 @@ def sh(c, **k): return adb("shell", c, **k)
 
 
 API = int(sh("getprop ro.build.version.sdk").strip() or 0)
-W, H = 1080, 2400
-PUNTO = 2.625  # píxeles por dp
+W, H = map(int, (re.findall(r"(\d+)x(\d+)", sh("wm size")) or [(1080, 2400)])[-1])
+PUNTO = int((re.findall(r": (\d+)", sh("wm density")) or [420])[-1]) / 160  # píxeles por dp
 ARRIBA = 142 if API >= 31 else 63  # donde empieza la página, debajo de la hora
 
 
@@ -1470,6 +1470,58 @@ def halley():
     boton_de_luna(6); tocar("Resúmemela en cortito", 12); foto("halley_luna")
     # Al pedirle algo a Luna, el lector queda puesto en la página: se le pide otra vez lo mismo que se le mandó.
     print("LECTOR", pagina("""(()=>{const a=new Readability(document.cloneNode(true)).parse();if(!a)return 'nada';const b=new DOMParser().parseFromString(a.content,'text/html').body;b.querySelectorAll('p,li,h1,h2,h3,h4,h5,h6,tr,dt,dd,blockquote,figure,figcaption,pre,div,section,br').forEach(e=>e.before('\\n'));b.querySelectorAll('td,th').forEach(e=>e.before(' '));return b.textContent.replace(/\\s*\\n\\s*/g,'\\n').trim().slice(0,12000)})()""", "Halley"))
+
+
+def como_va(paso, desde=[0.0]):
+    """Qué notó Android en este paso: si la app dejó de contestar, si se cerró, si faltó memoria, cuánto ocupa."""
+    van = [l for l in sh("logcat -d -b events -v brief").splitlines() if re.search(r"am_(anr|crash|proc_died|kill|low_memory|mem_factor)|killinfo|lmk", l) and re.search(P + "|webview|low_memory|lowmem|killinfo", l)]
+    raros = [l for l in sh("logcat -d -v brief Choreographer:I OpenGLRenderer:I ActivityManager:W EBWebViewClient:E chromium:E AndroidRuntime:E libc:F DEBUG:F lowmemorykiller:I LunaWeb:V '*:S'").splitlines() if re.search(r"Skipped|Davey|ANR|renderer|lowmem|Kill|FATAL|Exception|LunaWeb", l)]
+    mem = sh(f"dumpsys meminfo {P}"); cifras = {k: int(v) // 1024 for k, v in re.findall(r"^\s+(Java Heap|Native Heap|Graphics|TOTAL PSS|TOTAL):?\s+(\d+)", mem, re.M)}
+    libre = re.findall(r"MemAvailable:\s+(\d+)", sh("cat /proc/meminfo")); pid = sh(f"pidof {P}").strip()
+    print(f"== {paso} | pid {pid} | {cifras} MB | libre {int(libre[0]) // 1024 if libre else '?'} MB")
+    for l in van[-12:]: print("   aviso:", l[:260])
+    saltos = [int(x) for l in raros for x in re.findall(r"Skipped (\d+) frames", l)]
+    if saltos: print("   cuadros perdidos:", saltos[-20:], "el peor,", max(saltos) * 16, "ms")
+    for l in [l for l in raros if "Skipped" not in l][-12:]: print("   ", l[:240])
+    sh("logcat -b events -c"); sh("logcat -c")
+    return van
+
+
+def salidas():
+    """Por qué se cerró antes, contado por Android."""
+    if API >= 30: print("SALIDAS\n" + "\n".join(l.strip()[:300] for l in sh(f"dumpsys activity exit-info {P}").splitlines() if re.search(r"timestamp|reason|description|importance|pss", l))[:4000])
+
+
+def flojo():
+    """Un celular modesto, como su A03s: lo de todos los días, mirando si se traba o se cierra."""
+    print(sh("dumpsys webviewupdate | grep -i current").strip()); sh("logcat -b events -c"); instalar(); como_va("recién puesta"); foto("flojo_inicio")
+    hoy = time.time(); tocar("Busca o escribe una web", 0, obligado=False); print("textos", textos()[:12], round(time.time() - hoy, 1)); foto("flojo_buscar"); como_va("al tocar la búsqueda"); atras(2)
+    for nombre, url in (("wikipedia", "https://es.wikipedia.org/wiki/Ecuador"), ("google", "https://www.google.com/search?q=colibr%C3%AD+de+ecuador"), ("comercio", "https://www.elcomercio.com/"), ("universo", "https://www.eluniverso.com/"), ("accuweather", "https://www.accuweather.com/es/ec/cuenca/127869/weather-forecast/127869")):
+        abrir(url, 16); foto("flojo_" + nombre); como_va(nombre)
+        for _ in range(4): sh(f"input swipe {W//2} {H*3//4} {W//2} {H//4} 200"); time.sleep(.6)
+        time.sleep(3); como_va(nombre + ", al bajar")
+    abrir("https://es.wikipedia.org/wiki/Vultur_gryphus", 14); boton_de_luna(8); foto("flojo_luna"); como_va("Luna abierta"); tocar("Resúmemela en cortito", 20, obligado=False); foto("flojo_resumen"); como_va("Luna resumió"); tocar("Cerrar", 3, obligado=False)
+    for i in range(3): sh("input keyevent HOME"); time.sleep(4); sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(6)
+    como_va("salir y volver"); foto("flojo_volver")
+    sh(f"am force-stop {P}"); time.sleep(3); print(sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity").strip().replace("\n", " | ")); time.sleep(12); como_va("cerrada y abierta otra vez"); foto("flojo_otra_vez")
+    salidas(); cierres("flojo")
+
+
+def sinmemoria():
+    """Android le quita la memoria a la página: la app tiene que seguir viva y volver a cargarla."""
+    print(adb("root").strip()); time.sleep(5); instalar(); hojas = lambda: [l.split()[1] for l in sh("ps -A -o USER,PID,NAME").splitlines() if "sandboxed_process" in l]
+    def matar(paso, espera=9):
+        antes = sh(f"pidof {P}").strip(); van = hojas(); print(paso, "| procesos de página:", van)
+        for p in van: sh(f"kill -9 {p}")
+        time.sleep(espera); ahora = sh(f"pidof {P}").strip(); foto("mem_" + re.sub(r"\W", "_", paso)); como_va(paso); print("   se ve:", textos()[:14], "| página:", pagina("location.href + ' ' + document.body.innerText.length"))
+        if antes != ahora: falla(f"{paso}: la app se cerró ({antes} → {ahora})")
+        cierres(paso)
+    matar("en el inicio")
+    abrir("https://es.wikipedia.org/wiki/Vultur_gryphus", 12); matar("con una página")
+    abrir("https://es.wikipedia.org/wiki/Grallaria_ridgelyi", 12); abrir("https://es.wikipedia.org/wiki/Ecuador", 12); matar("con tres pestañas"); time.sleep(12)
+    boton_de_luna(6); tocar("Resúmemela en cortito", 2, obligado=False); matar("con Luna contestando"); tocar("Cerrar", 2, obligado=False)
+    sh("input keyevent HOME"); time.sleep(3); matar("desde afuera"); sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"); time.sleep(12); foto("mem_volver"); como_va("al volver"); print("   se ve:", textos()[:14], "| página:", pagina("location.href + ' ' + document.body.innerText.length"))
+    salidas(); cierres("sinmemoria")
 
 
 globals()[PARTE]()
