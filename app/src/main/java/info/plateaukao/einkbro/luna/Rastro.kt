@@ -63,7 +63,8 @@ object Rastro {
         val nacio = notas.getLong(K_NACIO, 0)
         val ahora = System.currentTimeMillis()
         val java = cierre(context).takeIf { it.exists() }?.readText()
-        val otros = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) segunAndroid(context, visto) else emptyList()
+        // La primera vez no mira para atrás: esos cierres son de una versión que ya no está.
+        val otros = if (visto > 0 && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) segunAndroid(context, visto) else emptyList()
         notas.edit(commit = true) { putLong(K_VISTO, ahora); putLong(K_NACIO, ahora) }
         if (java == null && otros.isEmpty()) return
 
