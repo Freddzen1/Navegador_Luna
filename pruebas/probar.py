@@ -1565,6 +1565,7 @@ def rastro():
     if len(sh("ls /sdcard/Download | grep -c 'se cerr'").strip()) and sh("ls /sdcard/Download | grep -c 'se cerr'").strip() != "1": falla("dejó más de un archivo")
     sh(f"am force-stop {P}"); time.sleep(2); abre(8); foto("rastro")
     if leer() != r: falla("cerrarla a propósito cambió el rastro")
+    adb("logcat", "-b", "crash", "-c")  # los dos cierres fueron a propósito
 
 
 def flojo():
