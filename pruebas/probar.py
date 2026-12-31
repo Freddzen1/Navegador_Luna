@@ -1535,7 +1535,8 @@ def basevieja():
     if "translation_cache" not in despues["tablas"]: falla("la base sigue sin la tabla del traductor")
     for k, v in antes.items():
         if k not in ("version", "tablas", "ajustes", "otras bases") and int(despues.get(k, 0)) < int(v): falla(f"{k}: había {v} y quedan {despues.get(k)}")
-    abre(3); sh(f"am force-stop {P}"); time.sleep(2); abre(12); cierres("al abrirla otra vez"); print("textos:", textos()[:10]); print(sh("cat '/sdcard/Download/Luna Web se cerró.txt' 2>&1").strip()[:1500])
+    abre(3); sh(f"am force-stop {P}"); time.sleep(2); abre(12); cierres("al abrirla otra vez"); print("textos:", textos()[:10]); r = sh("cat '/sdcard/Download/Luna Web se cerró.txt' 2>&1").strip(); print(r[:1500])
+    if "Luna Web 0" in r: falla("dejó un rastro de los cierres de antes")
     abrir("https://en.m.wikipedia.org/wiki/Hummingbird", 10); del_menu("Traducir", 14); foto("bv_traducida"); print("traducciones guardadas:", q("select count(*) from translation_cache")); cierres("al traducir")
 
 
@@ -1545,8 +1546,8 @@ def rastro():
     leer = lambda: sh("cat '/sdcard/Download/Luna Web se cerró.txt' 2>&1").strip()
     abre = lambda t=10: (sh(f"am start -W -n {P}/info.plateaukao.einkbro.activity.BrowserActivity"), time.sleep(t))
     if "Luna Web 0" in leer(): falla("dejó un rastro sin haberse cerrado")
-    sh(f"am crash {P}"); time.sleep(4); print("sin abrir:", leer()[:200]); abre(); r = leer(); print("--- código\n" + r[:2500])
-    if "Fallo del código" not in r or "at android" not in r: falla("no dejó el rastro de un fallo del código")
+    adb("logcat", "-b", "crash", "-c"); sh(f"am crash $(pidof {P})"); time.sleep(4); print("sin abrir:", leer()[:200]); abre(); r = leer(); print("--- código\n" + r[:2500])
+    if "Fallo del código" not in r or "android.app" not in r: falla("no dejó el rastro de un fallo del código")
     print("vuelve con:", textos()[:6]); sh(f"kill -SEGV $(pidof {P})"); time.sleep(8); abre(); r = leer(); print("--- motor\n" + r[:3500])
     if "SIGSEGV" not in r or ".so" not in r: falla("no dejó el rastro de un fallo del motor")
     if re.search(r"https?://|gryphus|wikipedia", r): falla("el rastro cuenta lo que se leía")
