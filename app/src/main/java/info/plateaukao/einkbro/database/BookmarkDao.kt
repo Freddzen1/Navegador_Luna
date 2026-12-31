@@ -49,7 +49,7 @@ import java.util.concurrent.ConcurrentHashMap
         UserScriptValue::class,
         TranslationCache::class,
     ],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -306,6 +306,14 @@ class BookmarkManager(private val context: Context) : KoinComponent {
         }
     }
 
+    // Two builds shared number 15: the first had no `translation_cache`, the next ones had it back.
+    // Whichever is on the phone, this leaves the same tables.
+    private val migration15To16: Migration = object : Migration(15, 16) {
+        override fun migrate(database: SupportSQLiteDatabase) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS `translation_cache` (`textHash` TEXT NOT NULL, `targetLanguage` TEXT NOT NULL, `translateApi` TEXT NOT NULL, `translatedText` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, PRIMARY KEY(`textHash`, `targetLanguage`, `translateApi`))")
+        }
+    }
+
     val database = Room.databaseBuilder(context, AppDatabase::class.java, "einkbro_db")
         .addMigrations(migration1To2)
         .addMigrations(migration2To3)
@@ -321,6 +329,7 @@ class BookmarkManager(private val context: Context) : KoinComponent {
         .addMigrations(migration12To13)
         .addMigrations(migration13To14)
         .addMigrations(migration14To15)
+        .addMigrations(migration15To16)
         .build()
 
     val bookmarkDao = database.bookmarkDao()
